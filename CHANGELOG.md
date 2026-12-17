@@ -2,6 +2,19 @@
 
 All notable changes to `xyz-kernel` are documented here.
 
+## [1.0.0-alpha.2] - 2026-12-17
+### Added
+- **Local Sovereign Memory Studio & Auto Multi-Volume `.xyze` Vaults** (`cmd/xyz-memory/`): Loopback-only (`127.0.0.1`) visual web UI with random HttpOnly session cookies, drag-and-drop import, automatic multi-volume AES-256-GCM sharding (`vol-0001.xyze`, ...), cross-volume search, folder batch import (`import-folder`), 1-click sanitized Markdown handoff excerpts, and 1-click privacy-stripped Wisdom Capsules (`POST /api/wisdom-capsule`).
+- **Zero-Dependency Read-Only MCP Stdio Server** (`cmd/xyz-memory/mcp.go`): Plug local encrypted `.xyze` memory directly into Claude Desktop, Cursor, Antigravity, Codex, Windsurf, and any MCP client (`xyz_memory_stats` + `xyz_memory_search`).
+- **5-Source Cross-AI Memory Migration Converters** (`scripts/memory/`): Pure Python stdlib converters for ChatGPT, Claude, Codex, Claude Code, and plain text with source-preserving deduplication.
+- **Small / Medium / Large XYZ Tri-Spiral Evolution Router** (`kernel/tri_spiral.go`): Privacy-gated, falsifiable wisdom promotion across personal, guild, and universal core tiers with preserved `FailedLessons`.
+- **Tamper-Proof Evidence Circuit & Family Oral-History Acceptance Drill** (`scripts/evidence_gate.py`, `scripts/regressions.json`, `scripts/family_handoff.sh`): Enforces mandatory regression execution and source-tree digest stability.
+- **Live Limit-Cone Compass & Noise-Filtered Git Hotspot Analyzer** (`kernel/limit_cone_live.go`, `cmd/xyz-hyper/hotspot_git.go`): Live micro-kernel hardware readings plus noise-filtered complexity x churn, temporal coupling, and change amplification analysis.
+- **Bilingual Global Front Door & Multi-OS Release Packaging**: Full `README.md` + `README.zh-CN.md`, updated `llms.txt`, GitHub Discussions, Tri-Spiral issue labels, and multi-OS prebuilt `xyz-memory` + `xyz-hyper` release artifacts.
+
+### Fixed & Hardened
+- **Independent Multi-Agent Audit Fixes**: Web Crypto Ed25519 signature + gunzip-bomb verification (`verifiers/web/xyz-browser-verifier.html`), in-memory private capsule assembly, stale public wish cache invalidation, concurrent HTTP state races, duplicate evidence self-promotion prevention, durable runtime external receipt idempotency, frozen-ancestor CoW conflict detection, private wish withdrawal after cold restart, CRDT concurrent care offers, exact integer-unit bounty splitting, durable-first WAL publish with mid-log corruption detection, auto-resizing `NanoIndex`, JEPA frozen-baseline drift guardrails, and native Windows ACL / coarse-clock / `listVaultVolumes` fixes (all 3 OSes green on GitHub Actions).
+
 ## [0.3.0] - 2026-12-15
 ### Added
 - **Persistent P2P Care Node & Warm Human App** (`kernel/p2p_care_node.go`, `cmd/xyz-hyper/warm_app.go`): Disk-persistent Ed25519 identity, 2-node HTTP/TCP CRDT sync, two-step wish-maker-only gratitude confirmation, Timebank mutual-aid credits, 3-share Loved-Ones Social Key Recovery, and a daylight-ivory everyday human app (`xyz-hyper app`).

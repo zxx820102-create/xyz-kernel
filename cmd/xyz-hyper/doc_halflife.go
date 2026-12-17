@@ -15,11 +15,15 @@ var mdLinkRe = regexp.MustCompile(`\[[^\]]+\]\(([^)\s]+)\)`)
 func CheckDocBrokenLinks(repoRoot string) []string {
 	bootDocs := []string{
 		"README.md",
+		"README.zh-CN.md",
+		"CONTRIBUTING.md",
 		"AGENTS.md",
 		"CLAUDE.md",
 		"GEMINI.md",
 		"llms.txt",
 		"docs/START-HERE.md",
+		"docs/EVIDENCE-CIRCUIT.md",
+		"scripts/memory/README.md",
 	}
 	var broken []string
 	for _, rel := range bootDocs {
