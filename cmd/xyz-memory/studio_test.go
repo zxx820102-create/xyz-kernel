@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -244,5 +245,69 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	}
 	if resEmpty, err := searchVaultDir(filepath.Join(dir, "missing-vault"), key, "", "", 5); err != nil || resEmpty.Total != 0 {
 		t.Fatalf("missing vault dir should return 0: %+v %v", resEmpty, err)
+	}
+
+	// Cover wisdom capsule sanitization endpoint + CLI import-folder batch ingestion.
+	srcFolder := filepath.Join(dir, "batch-src")
+	if err := os.MkdirAll(srcFolder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rawNote := "contact me at user@example.com or /" + "Users" + "/demo/file and 13812345678"
+	if err := os.WriteFile(filepath.Join(srcFolder, "n1.md"), []byte(rawNote), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcFolder, "skip.bin"), []byte("ignored"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := run([]string{"import-folder", "--key", keyPath, "--dir", vaultDir, "--from", srcFolder, "--source", "text"}, bytes.NewReader(nil), &out, false, false); err != nil {
+		t.Fatalf("CLI import-folder: %v", err)
+	}
+	if !strings.Contains(out.String(), "files=1 added=1") {
+		t.Fatalf("unexpected import-folder output: %q", out.String())
+	}
+	sr2, err := searchVaultDir(vaultDir, key, "contact me", "text", 5)
+	if err != nil || len(sr2.Matches) != 1 {
+		t.Fatalf("search imported folder note: %+v %v", sr2, err)
+	}
+	wBody, _ := json.Marshal(map[string][]string{"ids": {sr2.Matches[0].ID}})
+	reqW := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", bytes.NewReader(wBody))
+	reqW.Header.Set("X-XYZ-Memory-Token", tok)
+	rW := httptest.NewRecorder()
+	h.ServeHTTP(rW, reqW)
+	if rW.Code != http.StatusOK || strings.Contains(rW.Body.String(), "user@example.com") || strings.Contains(rW.Body.String(), "13812345678") || !strings.Contains(rW.Body.String(), "[redacted-email]") {
+		t.Fatalf("wisdom capsule sanitization failed: %d %s", rW.Code, rW.Body.String())
+	}
+	reqWBad := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":[]}`))
+	reqWBad.Header.Set("X-XYZ-Memory-Token", tok)
+	rWBad := httptest.NewRecorder()
+	h.ServeHTTP(rWBad, reqWBad)
+	if rWBad.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on empty wisdom ids, got %d", rWBad.Code)
+	}
+	if err := importFolderToDir(vaultDir, filepath.Join(dir, "no-such-dir"), "text", key, &out); err == nil {
+		t.Fatalf("expected error on missing src folder")
+	}
+	emptyDir := filepath.Join(dir, "empty-src")
+	_ = os.MkdirAll(filepath.Join(emptyDir, "subdir"), 0o755)
+	_ = os.WriteFile(filepath.Join(emptyDir, "empty.md"), []byte(""), 0o600)
+	if err := importFolderToDir(vaultDir, emptyDir, "text", key, &out); err != errFormat {
+		t.Fatalf("expected errFormat on empty src folder, got %v", err)
+	}
+	reqWUnauth := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["x"]}`))
+	rWUnauth := httptest.NewRecorder()
+	h.ServeHTTP(rWUnauth, reqWUnauth)
+	if rWUnauth.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on unauth wisdom-capsule, got %d", rWUnauth.Code)
+	}
+	reqWMiss := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["`+strings.Repeat("e", 64)+`"]}`))
+	reqWMiss.Header.Set("X-XYZ-Memory-Token", tok)
+	rWMiss := httptest.NewRecorder()
+	h.ServeHTTP(rWMiss, reqWMiss)
+	if rWMiss.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on unknown wisdom-capsule id, got %d", rWMiss.Code)
+	}
+	if _, err := buildWisdomCapsule(vaultDir, wrongKey, []string{sr2.Matches[0].ID}); err == nil {
+		t.Fatalf("expected error on wrong key buildWisdomCapsule")
 	}
 }

@@ -77,6 +77,7 @@ const studioHTML = `<!doctype html>
 <div class="bar" id="bar">
   <span id="selCount">已选 0 条</span>
   <button class="primary" id="copyBtn">复制安全交接摘录</button>
+  <button class="soft" id="wisdomBtn">提炼脱敏经验胶囊</button>
   <button class="soft" id="clearBtn">清空</button>
 </div>
 
@@ -151,6 +152,13 @@ $('copyBtn').onclick = async () => {
   if (!r.ok) { $('msg').textContent = '生成摘录失败'; return; }
   const text = await r.text();
   try { await navigator.clipboard.writeText(text); $('msg').textContent = '已复制安全交接摘录到剪贴板，可直接发给新窗口或新 AI'; }
+  catch { $('msg').textContent = text; }
+};
+$('wisdomBtn').onclick = async () => {
+  const r = await fetch('/api/wisdom-capsule', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [...selected]}) });
+  if (!r.ok) { $('msg').textContent = '提炼经验胶囊失败'; return; }
+  const text = await r.text();
+  try { await navigator.clipboard.writeText(text); $('msg').textContent = '已复制脱敏经验胶囊（已自动遮蔽邮箱/路径/手机号），可安全反哺中/大 XYZ'; }
   catch { $('msg').textContent = text; }
 };
 doSearch();

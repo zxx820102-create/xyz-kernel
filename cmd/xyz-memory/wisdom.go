@@ -1,0 +1,97 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+var (
+	reEmail     = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+	reUnixHome  = regexp.MustCompile("/" + "Users" + `/[^/\s"']+|/` + "home" + `/[^/\s"']+|/` + "Volumes" + `/[^/\s"']+`)
+	reLongPhone = regexp.MustCompile(`\b1[3-9]\d{9}\b`)
+)
+
+// sanitizeForWisdom strips obvious personal identifiers (emails, local home/volume paths,
+// mobile numbers) before exporting a user-selected wisdom capsule for Medium/Large XYZ.
+func sanitizeForWisdom(s string) string {
+	s = reEmail.ReplaceAllString(s, "[redacted-email]")
+	s = reUnixHome.ReplaceAllString(s, "[redacted-path]")
+	s = reLongPhone.ReplaceAllString(s, "[redacted-phone]")
+	return strings.TrimSpace(s)
+}
+
+// buildWisdomCapsule distills ONLY user-selected encrypted records into a privacy-stripped
+// Markdown/template capsule ready to share with a team (Medium XYZ) or public repo (Large XYZ).
+func buildWisdomCapsule(dir string, key [32]byte, ids []string) (string, error) {
+	byID, _, _, err := loadAllVolumeRecords(dir, key)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("# XYZ 脱敏经验胶囊（可反哺中 XYZ / 大 XYZ · 原件仍锁在本地）\n\n")
+	b.WriteString("- 适用前提：仅含本人勾选并自动脱敏的条目（已自动遮蔽邮箱、本机路径与手机号）\n")
+	b.WriteString("- 证伪条件：请补充一条能证明旧做法失败、新做法通过的最小反例\n\n")
+	b.WriteString("## 提炼条目\n")
+	count := 0
+	for _, id := range ids {
+		r, ok := byID[id]
+		if !ok {
+			continue
+		}
+		count++
+		clean := sanitizeForWisdom(strings.ReplaceAll(r["text"], "\n", " "))
+		fmt.Fprintf(&b, "- [%s | %s | id:%s] %s\n", r["source"], r["role"], id[:12], clean)
+	}
+	if count == 0 {
+		return "", errUnknown
+	}
+	return b.String(), nil
+}
+
+// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
+// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
+func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Writer) error {
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		return err
+	}
+	var all []record
+	filesRead := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(e.Name()))
+		if ext != ".md" && ext != ".txt" && ext != ".jsonl" && ext != ".json" {
+			continue
+		}
+		p := filepath.Join(srcDir, e.Name())
+		fi, err := e.Info()
+		if err != nil || fi.Size() <= 0 || fi.Size() > maxStudioImport {
+			continue
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		rows, err := parseDirectInput(source, e.Name(), raw)
+		if err != nil {
+			continue
+		}
+		filesRead++
+		all = append(all, rows...)
+	}
+	if len(all) == 0 {
+		return errFormat
+	}
+	added, skipped, written, err := ingestRecordsToDir(vaultDir, key, all, maxRecords)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d\n", filesRead, added, skipped, written)
+	return err
+}

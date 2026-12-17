@@ -22,6 +22,7 @@ var (
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
+  import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio`)
 	errTTY     = errors.New("private display requires a terminal")
@@ -29,7 +30,7 @@ var (
 )
 
 type options struct {
-	command, key, in, out, id, with, dir, listen string
+	command, key, in, out, id, with, dir, listen, from, source string
 }
 
 func parse(args []string) (options, error) {
@@ -37,17 +38,18 @@ func parse(args []string) (options, error) {
 		return options{}, errUsage
 	}
 	fields := map[string][]string{
-		"init-key":   {"--key"},
-		"import":     {"--key", "--out"},
-		"verify":     {"--key", "--in"},
-		"list":       {"--key", "--in"},
-		"find":       {"--key", "--in"},
-		"merge":      {"--key", "--in", "--with", "--out"},
-		"show":       {"--key", "--in", "--id"},
-		"drop":       {"--key", "--in", "--id", "--out"},
-		"import-dir": {"--key", "--dir"},
-		"stats-dir":  {"--key", "--dir"},
-		"studio":     {"--key", "--dir"},
+		"init-key":      {"--key"},
+		"import":        {"--key", "--out"},
+		"verify":        {"--key", "--in"},
+		"list":          {"--key", "--in"},
+		"find":          {"--key", "--in"},
+		"merge":         {"--key", "--in", "--with", "--out"},
+		"show":          {"--key", "--in", "--id"},
+		"drop":          {"--key", "--in", "--id", "--out"},
+		"import-dir":    {"--key", "--dir"},
+		"import-folder": {"--key", "--dir", "--from", "--source"},
+		"stats-dir":     {"--key", "--dir"},
+		"studio":        {"--key", "--dir"},
 	}
 	required, ok := fields[args[0]]
 	if !ok {
@@ -67,7 +69,7 @@ func parse(args []string) (options, error) {
 		}
 		flags[name] = value
 	}
-	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"]}
+	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"]}
 	if o.id != "" && !digest.MatchString(o.id) {
 		return options{}, errUsage
 	}
@@ -165,6 +167,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	}
 	if o.command == "import-dir" {
 		return runImportDir(o.dir, key, stdin, out)
+	}
+	if o.command == "import-folder" {
+		return importFolderToDir(o.dir, o.from, o.source, key, out)
 	}
 	if o.command == "stats-dir" {
 		return runStatsDir(o.dir, key, out)

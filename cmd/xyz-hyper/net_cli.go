@@ -319,5 +319,15 @@ func runLiveNervousOrganism() {
 	fmt.Printf("[JEPA] request_action=%d trained=%v (sample coverage only, no action applied)\n", rcpt.JEPAAction, ns.JEPA.IsTrained())
 	fmt.Printf("[Self-Audit  ] EncBoundary=%v | MutantKill=%.0f%% | RealityObs=%s | TopGap=%s (%.2f)\n",
 		audit.EncryptionBoundary, audit.MutantKillRate*100, audit.RealityObsID, audit.TopPhysicalGapName, audit.TopPhysicalGapLog)
+	ts := core.NewTriSpiralRouter()
+	if wc, wErr := ts.PublishSmall(core.WisdomCapsule{
+		Domain: "memory", AuthorID: "node-a", Problem: "single vault cap", Method: "multi-vol shard", Counterexample: "20k cap test",
+	}); wErr == nil {
+		_, _ = ts.PromoteToMedium(wc.ID, "node-b", true)
+		_, _ = ts.PromoteToLarge(wc.ID, "node-c", 5.0, true)
+		_, _ = ts.AbsorbIntoSmall(wc.ID)
+	}
+	sCnt, mCnt, lCnt, fCnt := ts.Counts()
+	fmt.Printf("[Tri-Spiral  ] small=%d medium=%d large=%d failed_lessons=%d\n", sCnt, mCnt, lCnt, fCnt)
 	fmt.Printf("========================================================================\n")
 }

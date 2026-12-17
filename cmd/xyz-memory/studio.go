@@ -134,6 +134,29 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		_, _ = w.Write([]byte(md))
 	})
 
+	mux.HandleFunc("/api/wisdom-capsule", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || !studioAuthed(r, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		var req struct {
+			IDs []string `json:"ids"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil || len(req.IDs) == 0 {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		capMD, err := buildWisdomCapsule(dir, key, req.IDs)
+		mu.Unlock()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(capMD))
+	})
+
 	return mux
 }
 
