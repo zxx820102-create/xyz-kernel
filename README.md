@@ -1,14 +1,39 @@
-# XYZ Kernel (`xyz-kernel`) — Local-First Sovereign AI Memory & Co-Evolution
+<div align="center">
 
-**English** | [简体中文](README.zh-CN.md)
+# XYZ Kernel (`xyz-kernel`)
 
-**Own your memory across ChatGPT, Claude, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Perplexity, Cursor, Windsurf, Zed, Cline, OpenCode, Codex, Claude Code, Antigravity, Muse, and local notes — encrypted locally with zero external Go dependencies, verifiable across Go / Python / Zero-Crate Rust / Browser Web Crypto, and built so humans and AI agents can safely co-evolve.**
+### Local-First Sovereign AI Memory & Shared-Future Co-Evolution Core
 
-> **中文简介**：属于每个人的**本地加密 AI 主权记忆与共同进化内核**（零第三方依赖 · 跨 macOS / Linux / Windows / WebAssembly · 离线可用）。把散落在不同 AI 平台和设备里的对话与笔记加密留在自己电脑，随时跨卷检索、勾选脱敏摘录交给新窗口或新模型——即使未来任何公司消失，你的记忆与创造依然属于你。
+**English** · [简体中文](README.zh-CN.md) · [Discussions](https://github.com/zxx820102-create/xyz-kernel/discussions) · [Good First Issues](https://github.com/zxx820102-create/xyz-kernel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [llms.txt](llms.txt)
 
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
+[![Zero Deps](https://img.shields.io/badge/Go_Dependencies-0_External-0e8a16.svg)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+*Own your life's AI memory across every app and model — encrypted locally, verifiable in 4 languages, and built so one person's verified insight helps all of humanity without risking anyone's privacy.*
+
+</div>
+
+---
+
+## Why Now? (Today's Fragmented AI vs. With XYZ)
+
+| Today's Fragmented AI | With `xyz-kernel` |
+| :--- | :--- |
+| Memory locked inside ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | Encrypted locally in auto-sharded `.xyze` volumes under your own key — zero lock-in, works offline |
+| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** + 1-click **Sanitized Handoff Excerpt** carry exact approved context anywhere |
+| Every AI agent repeats the same dead ends or silently breaks another team's work | **Evidence Circuit** (`make evidence`) + **Controlled A/B** + **Tri-Spiral Router** keep only proven gains and save failed lessons |
+| Public trust relies on promises from a single company | **Zero external Go dependencies** + 4 independent `.xyz` v2.0 verifiers (Go, Python, zero-crate Rust, Browser Web Crypto) |
+
+---
+
+## Spiral Evolution Toward a Shared Future for Humanity
+
+XYZ is designed as a peaceful, borderless public commons that evolves in three compounding spirals:
+- **Spiral 1 — Sovereign Personal Memory (Today)**: Every individual keeps their cross-AI memory encrypted on their own device (`xyz-memory studio` + `mcp`), free from vendor lock-in.
+- **Spiral 2 — Mutual-Aid Guilds & Domain Adapters (Growing Now)**: Families, clinics, educators, researchers, and developers exchange privacy-stripped **Wisdom Capsules** (problem + method + falsifier) and build adapters via GitHub Discussions & PRs.
+- **Spiral 3 — Planetary Co-Evolution Commons (Long Horizon)**: Mistakes caught once are encoded into permanent regression circuits so humanity stops repeating them; breakthroughs verified across OSes and models flow peacefully back down to every person on Earth.
 
 ---
 

@@ -1,12 +1,39 @@
-# XYZ Kernel (`xyz-kernel`) — 本地加密 AI 主权记忆与共同进化内核
+<div align="center">
 
-[English](README.md) | **简体中文**
+# XYZ Kernel (`xyz-kernel`)
 
-**把散落在 ChatGPT、Claude、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Perplexity、Cursor、Windsurf、Zed、Cline、OpenCode、Codex、Claude Code、Antigravity、Muse 与本地笔记里的记忆，零外部依赖加密收归己有；用 Go / Python / 零 Crate Rust / 浏览器 Web Crypto 四端逐比特验真 `.xyz` v2.0 胶囊；让全人类与 AI 智能体在「小 XYZ → 中 XYZ → 大 XYZ」三层螺旋里安全共同进化。**
+### 本地加密 AI 主权记忆 · 面向人类命运共同体的共同进化内核
+
+[English](README.md) · **简体中文** · [Discussions 讨论区](https://github.com/zxx820102-create/xyz-kernel/discussions) · [新手任务 Issues](https://github.com/zxx820102-create/xyz-kernel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [llms.txt](llms.txt)
 
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
+[![Zero Deps](https://img.shields.io/badge/Go_外部依赖-0_个-0e8a16.svg)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+*让每一个人真正拥有自己跨越不同 AI 与设备的一生记忆；让一个人踩过的坑全人类不再重踩，一个人点亮的光 83 亿人都能和平借光。*
+
+</div>
+
+---
+
+## 一眼看懂：今天的割裂 AI vs 用上 XYZ 之后
+
+| 今天的割裂 AI 体验 | 用上 `xyz-kernel` 之后 |
+| :--- | :--- |
+| 记忆分散锁死在 ChatGPT、Claude、DeepSeek、Kimi、通义千问、豆包、Grok、Cursor 各自云端 | 本地 AES-256-GCM 自动多卷加密（`.xyze`），密钥归本人，断网也能搜，永不绑定单一公司 |
+| 每次换新模型或新窗口，都要从头反复解释自己的背景和决定 | 本地只读 **MCP 接口** + 一键**脱敏安全交接摘录**，只把你点头的内容秒带到任何新 AI |
+| 多个 Agent 改代码容易互相覆盖、退步、或者靠感觉自夸“变好了” | **防伪证据电路**（`make evidence`）+ **诚实 A/B 对照** + **三层螺旋路由**，没变好就拒收并留存失败教训 |
+| 可靠性只能盲信某家公司的口头承诺 | **0 第三方 Go 依赖** + 四语言独立 `.xyz` v2.0 验真（Go / Python / 零 Crate Rust / 离线浏览器） |
+
+---
+
+## 面向人类命运共同体的三圈螺旋演进
+
+XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着三圈正向螺旋持续生长：
+- **第一圈 · 个人主权记忆（此刻可用）**：每个人用 `xyz-memory studio` 与 `mcp` 把跨平台 AI 记忆加密带回自己电脑，说一次就不用再重复。
+- **第二圈 · 领域战队与互助网络（正在生长）**：家庭、医院、学校、科研组与开源社区通过 GitHub Discussions 和 PR 交换脱敏**经验胶囊**（问题 + 方法 + 证伪反例），共同打造各平台适配器与温柔好用的工具。
+- **第三圈 · 全人类共同进化底座（长期愿景）**：每发现一个真实问题就焊进自动化回归电路，每验证一项真实突破就跨越系统与模型和平向下共享——个体进化带动整体进化，整体进化反哺每一个普通人。
 
 ---
 
