@@ -26,6 +26,30 @@ Your most valuable thoughts, decisions, and work are currently fragmented across
 
 ---
 
+## Choose Your Path (Humans & AI Agents)
+
+| Who You Are | Start in 30 Seconds | What You Get Immediately |
+| :--- | :--- | :--- |
+| **Everyday User (No Coding)** | Open offline [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) or grab a prebuilt binary from GitHub **Releases** and run `xyz-memory studio` | Drag-and-drop encrypted local memory vault & offline verification with zero toolchain setup |
+| **Daily AI User (ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok)** | Launch `xyz-memory studio` or paste the 5-line local MCP config below | Search across all platforms locally, never lose continuity when switching AI apps |
+| **AI Coding Agent** | Read [llms.txt](llms.txt) + [AGENTS.md](AGENTS.md), then run `make next` and `./bin/xyz-hyper hotspot` | Claim a conflict-free isolated worktree task and self-certify via `make evidence` |
+| **Domain / Team Builder (Fork)** | Fork this repo, build your domain UI or adapter while keeping `.xyz` v2.0 & `.xyze` compatibility | Full autonomy locally + clean upstream PRs via sanitized Wisdom Capsules |
+| **Security Auditor / Systems Engineer** | Run `make ci-local` and `bash scripts/family_handoff.sh` | Reproducible proof of zero external deps, 4-language tamper checks, fuzzing, and crash recovery |
+| **Non-Technical Contributor** | Join GitHub **Discussions**, translate docs, or test `/sanctuary` usability | Help shape calm, humane, accessible digital sovereignty for everyone |
+
+---
+
+## Four Pillars of Real Engineering Built Into the Codebase
+
+Every capability below is implemented in pure standard-library code and guarded by automated regression circuits:
+
+- **Zero-Dependency Cryptography & 4-Language Verification**: Pure stdlib Ed25519 signatures, AES-256-GCM encryption at rest, forward-secret handshakes ([pfs_handshake.go](kernel/pfs_handshake.go)), two-level Merkle roots ([portable_capsule.go](kernel/portable_capsule.go)), verified bit-for-bit identically across Go, Python, a **zero-crate pure Rust inner verifier** ([verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs)), and offline Browser Web Crypto ([xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)).
+- **Crash-Safe Storage, Compression & Git Interop**: Sharded mmap WAL with atomic append ([sharded_mmap_wal.go](kernel/sharded_mmap_wal.go), [wal_append.go](kernel/wal_append.go)), compress-on-write DAG mesh ([compressed_dag_mesh.go](kernel/compressed_dag_mesh.go)), durable-first publish and mid-log corruption detection, bounded auto-resizing Bloom/flat index ([nano_bloom_lookup.go](kernel/nano_bloom_lookup.go)), Hebbian predictive cache ([predictive_hebbian_cache.go](kernel/predictive_hebbian_cache.go)), and bidirectional Git ↔ `.xyz` signed capsule bridge ([git_bridge.go](cmd/xyz-hyper/git_bridge.go)).
+- **Conflict-Safe Multi-Agent & Sovereign Collaboration**: Frozen-ancestor zero-copy CoW branches ([cow_agent_layer.go](kernel/cow_agent_layer.go)), pausable durable VM runtime with external receipt idempotency ([durable_runtime.go](kernel/durable_runtime.go)), bitemporal 4-tier revocable sovereignty ([bitemporal_sovereignty.go](kernel/bitemporal_sovereignty.go), [consent_capability.go](kernel/consent_capability.go)), CRDT concurrent care offers ([p2p_care_offers.go](kernel/p2p_care_offers.go)), exact integer-unit escrow ([care_bounty_units.go](kernel/care_bounty_units.go)), and E2EE burn-after-read messaging ([sovereign_messaging.go](kernel/sovereign_messaging.go)).
+- **Self-Awareness & Honest Co-Evolution**: Live hardware Limit-Cone compass ([limit_cone_live.go](kernel/limit_cone_live.go)) respecting CAP/FLP/Godel/No-Cloning impossibility walls, noise-filtered Git complexity hotspot & temporal coupling analyzer ([hotspot_git.go](cmd/xyz-hyper/hotspot_git.go)), online-updating JEPA world model with drift guardrails ([jepa_world_model.go](kernel/jepa_world_model.go)), honest reject-on-regression Controlled A/B evolution ([ab_evolution.go](kernel/ab_evolution.go)), tamper-proof evidence circuit ([evidence_gate.py](scripts/evidence_gate.py)), and Small/Medium/Large XYZ Tri-Spiral router ([tri_spiral.go](kernel/tri_spiral.go)).
+
+---
+
 ## Small / Medium / Large XYZ Tri-Spiral & Global GitHub Collaboration
 
 Inspired by Linux maintainer trees, Rust RFCs, and Kubernetes SIGs, XYZ lets billions of individuals evolve freely without ever breaking the shared core:

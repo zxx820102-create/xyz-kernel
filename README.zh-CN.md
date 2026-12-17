@@ -24,6 +24,30 @@
 
 ---
 
+## 你是谁？选一条最顺手的路径进入
+
+| 你的角色与意图 | 30 秒直接做什么 | 你会立刻得到什么 |
+| :--- | :--- | :--- |
+| **普通人 / 不会写代码** | 打开离线浏览器验真页 [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)，或在 GitHub **Releases** 下载对应系统的单文件直接运行 `xyz-memory studio` | 不用装开发工具，本机打开网页就能拖入笔记、加密保存与验真 |
+| **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory studio` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
+| **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
+| **想 Fork 造行业版 / 团队中 XYZ** | Fork 本仓，按自己行业定制界面或适配器，底层继续沿用 `.xyz` v2.0 与 `.xyze` 协议 | 自主演化不卡壳，好方法提炼成脱敏经验胶囊通过 PR 反哺大 XYZ |
+| **安全研究员 / 系统架构师** | 直接跑 `make ci-local` 与 `bash scripts/family_handoff.sh`，抽查源码与 4 语言篡改对拍 | 不用听宣传，亲自在本地复现全部反例、模糊测试与零依赖安全边界 |
+| **非技术共建者 / 星际疗愈同行者** | 前往 GitHub **Discussions** 提真实体验反馈、翻译其他语言首页、试用 `/sanctuary` 极简静室 | 帮这套底座真正做到普通人好用、温暖、有尊严 |
+
+---
+
+## 源码里真正落地的四大硬核工程智慧
+
+这不是一份概念文档——下面每一项都已写成零外部依赖的可运行代码，并受自动化回归电路保护：
+
+- **全栈零依赖密码学与四端逐比特验真**：纯标准库 Ed25519 签名、AES-256-GCM 静态加密、前向保密握手（[pfs_handshake.go](kernel/pfs_handshake.go)）、两层 Merkle 树（[portable_capsule.go](kernel/portable_capsule.go)），配合 Python、**零第三方 Crate 纯手写 Rust 完整内层验真器**（含纯 Rust gunzip 与 Ed25519，[verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs)）和浏览器 Web Crypto（[xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)）做跨语言篡改对拍。
+- **贴近硬件的崩溃安全存储与检索引擎**：多分片 Mmap WAL 与原子追加（[sharded_mmap_wal.go](kernel/sharded_mmap_wal.go)、[wal_append.go](kernel/wal_append.go)）、写入即压缩 DAG 网格（[compressed_dag_mesh.go](kernel/compressed_dag_mesh.go)）、写失败拒发布与中部坏行防截断、有界探测自动扩容布隆平铺索引（[nano_bloom_lookup.go](kernel/nano_bloom_lookup.go)）、赫布预测热缓存（[predictive_hebbian_cache.go](kernel/predictive_hebbian_cache.go)），以及双向 Git ↔ `.xyz` 签名胶囊桥（[git_bridge.go](cmd/xyz-hyper/git_bridge.go)）。
+- **防崩协作、离线收敛与隐私主权协议**：冻结祖先 CoW 零拷贝分支防父干静默覆盖（[cow_agent_layer.go](kernel/cow_agent_layer.go)）、可暂停/跨 Agent 迁移持久化虚拟机与外部回执幂等去重（[durable_runtime.go](kernel/durable_runtime.go)）、双时间四层可撤回主权同意链（[bitemporal_sovereignty.go](kernel/bitemporal_sovereignty.go)、[consent_capability.go](kernel/consent_capability.go)）、CRDT 并发互助候选集（[p2p_care_offers.go](kernel/p2p_care_offers.go)）、整数最小单位精确分账（[care_bounty_units.go](kernel/care_bounty_units.go)）与端到端加密/阅后即焚私信（[sovereign_messaging.go](kernel/sovereign_messaging.go)）。
+- **自我觉知与诚实进化系统**：本机实测硬件极限锥罗盘（[limit_cone_live.go](kernel/limit_cone_live.go)，显式敬畏 CAP/FLP/哥德尔/不可克隆四道不可能之墙）、滤噪 Git 复杂度热点 × 时间耦合 × 变化放大分析器（[hotspot_git.go](cmd/xyz-hyper/hotspot_git.go)）、在线学习且带漂移防线的 JEPA 世界模型（[jepa_world_model.go](kernel/jepa_world_model.go)）、不赢就诚实拒收的隔离 A/B 对照进化（[ab_evolution.go](kernel/ab_evolution.go)）、防删测防跳测的证据电路（[evidence_gate.py](scripts/evidence_gate.py)）以及小/中/大三层螺旋路由器（[tri_spiral.go](kernel/tri_spiral.go)）。
+
+---
+
 ## 大 / 中 / 小 XYZ 三层螺旋与全球 GitHub 协作机制
 
 借鉴 Linux 内核分层维护树、Rust RFC 反例评审与 Kubernetes SIG 协作机制，XYZ 把“每个人的自由演化”与“全人类公共底座的永不崩溃”统一起来：
