@@ -25,13 +25,16 @@ var (
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
+  start                          zero-flag quickstart (auto-creates local key & vault, opens Studio)
+  key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
+  key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
   mcp --dir DIR                  run read-only MCP stdio server for Claude/Cursor/Antigravity/Codex`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )
 
 type options struct {
-	command, key, in, out, id, with, dir, listen, from, source string
+	command, key, in, out, id, with, dir, listen, from, source, s1, s2 string
 }
 
 func parse(args []string) (options, error) {
@@ -51,6 +54,9 @@ func parse(args []string) (options, error) {
 		"import-folder": {"--key", "--dir", "--from", "--source"},
 		"stats-dir":     {"--key", "--dir"},
 		"studio":        {"--key", "--dir"},
+		"start":         {},
+		"key-split":     {"--key"},
+		"key-recover":   {"--key", "--s1", "--s2"},
 		"mcp":           {"--key", "--dir"},
 	}
 	required, ok := fields[args[0]]
@@ -58,7 +64,7 @@ func parse(args []string) (options, error) {
 		return options{}, errUsage
 	}
 	maxLen := 1 + 2*len(required)
-	if args[0] == "studio" && len(args) == maxLen+2 {
+	if (args[0] == "studio" || args[0] == "start") && len(args) == maxLen+2 {
 		required = append(append([]string(nil), required...), "--listen")
 	} else if len(args) != maxLen {
 		return options{}, errUsage
@@ -71,7 +77,7 @@ func parse(args []string) (options, error) {
 		}
 		flags[name] = value
 	}
-	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"]}
+	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"], flags["--s1"], flags["--s2"]}
 	if o.id != "" && !digest.MatchString(o.id) {
 		return options{}, errUsage
 	}
@@ -154,7 +160,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	if o.command == "find" && (!inTTY || !outTTY) {
 		return errTTY
 	}
-	if (o.command == "show" || o.command == "list") && !outTTY {
+	if (o.command == "show" || o.command == "list" || o.command == "key-split") && !outTTY {
 		return errTTY
 	}
 	if (o.command == "import" || o.command == "import-dir") && inTTY {
@@ -163,9 +169,30 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	if o.command == "init-key" {
 		return initialize(o.key)
 	}
+	if o.command == "key-recover" {
+		recKey, err := recoverKey2Of3(o.s1, o.s2)
+		if err != nil {
+			return err
+		}
+		return writeRecoveredKey(o.key, recKey)
+	}
+	if o.command == "start" {
+		kp, vd, err := prepareStartPaths("")
+		if err != nil {
+			return err
+		}
+		k, err := loadKey(kp)
+		if err != nil {
+			return err
+		}
+		return serveStudio(vd, k, o.listen, out)
+	}
 	key, err := loadKey(o.key)
 	if err != nil {
 		return err
+	}
+	if o.command == "key-split" {
+		return runKeySplit(key, out)
 	}
 	if o.command == "import-dir" {
 		return runImportDir(o.dir, key, stdin, out)

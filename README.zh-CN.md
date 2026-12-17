@@ -105,14 +105,14 @@ flowchart LR
 # 1. 编译零依赖本地记忆工具（纯 Go 标准库）
 go build -o bin/xyz-memory ./cmd/xyz-memory
 
-# 2. 在仓库外生成你自己的 32 字节本地密钥（切勿放进 Git！）
-./bin/xyz-memory init-key --key ~/xyz-demo.key
+# 2. 一个词直接启动（自动在系统私有目录初始化密钥与分卷库，并在 127.0.0.1 拉起可视化记忆室）
+./bin/xyz-memory start
 
-# 3. 启动仅本机可访问的「XYZ 主权记忆室」可视化界面
-./bin/xyz-memory studio --key ~/xyz-demo.key --dir ~/xyz-demo-vault
+# 可选防丢保险：把本地密钥拆成 3 份离线恢复份额（任意 2 份即可还原，单份 0 信息泄露！）
+./bin/xyz-memory key-split --key ~/.config/xyz-memory/owner.key
 ```
 
-打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 `.md`、`.txt`、`.jsonl` 或 `xyz.memory.v1` 文件，自动去重并按卷加密入库，跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
+打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
 批量导入整夹笔记或官方导出包：
 ```bash

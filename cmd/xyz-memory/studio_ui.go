@@ -48,7 +48,7 @@ const studioHTML = `<!doctype html>
   </header>
 
   <section class="card">
-    <div class="drop" id="drop">拖入 .md / .txt / .jsonl / xyz.memory.v1 文件，或点击选择文件（自动去重并按卷加密）</div>
+    <div class="drop" id="drop">拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）</div>
     <input type="file" id="file" hidden />
     <textarea id="note" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
     <div class="row">

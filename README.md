@@ -101,14 +101,14 @@ Run all commands from inside the cloned `xyz-kernel` directory (the folder conta
 # 1. Build the zero-dependency personal memory tool (pure Go stdlib)
 go build -o bin/xyz-memory ./cmd/xyz-memory
 
-# 2. Create a local 32-byte encryption key (kept outside this repo!)
-./bin/xyz-memory init-key --key ~/xyz-demo.key
+# 2. One-word launch (auto-creates private key & vault in your OS config dir, opens Studio on 127.0.0.1)
+./bin/xyz-memory start
 
-# 3. Launch the loopback-only Local Sovereign Memory Studio
-./bin/xyz-memory studio --key ~/xyz-demo.key --dir ~/xyz-demo-vault
+# Optional: split your key into 3 offline 2-of-3 recovery shares (give 1 to family, 1 on paper, 1 on USB!)
+./bin/xyz-memory key-split --key ~/.config/xyz-memory/owner.key
 ```
 
-Open the printed `http://127.0.0.1:.../ ?token=...` link in your browser to drag-and-drop `.md`, `.txt`, `.jsonl`, or `xyz.memory.v1` files, search across encrypted volumes, and copy sanitized handoff excerpts or wisdom capsules for any new AI window.
+Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
 For batch folder import or structured ChatGPT/Claude ZIP exports:
 ```bash

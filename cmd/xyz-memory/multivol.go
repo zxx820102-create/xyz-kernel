@@ -255,6 +255,12 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 	sum := sha256.Sum256(raw)
 	srcSHA := hex.EncodeToString(sum[:])
 
+	if strings.HasSuffix(strings.ToLower(filename), ".json") || trimmed[0] == '[' || trimmed[0] == '{' {
+		if parsed, ok := tryParsePlatformExportJSON(source, srcSHA, trimmed); ok {
+			return parsed, nil
+		}
+	}
+
 	if strings.HasSuffix(strings.ToLower(filename), ".jsonl") {
 		var rows []record
 		sc := bufio.NewScanner(bytes.NewReader(raw))
