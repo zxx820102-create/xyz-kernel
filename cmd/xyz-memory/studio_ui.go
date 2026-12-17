@@ -56,6 +56,14 @@ const studioHTML = `<!doctype html>
         <option value="text">笔记 / 摘录</option>
         <option value="chatgpt">ChatGPT</option>
         <option value="claude">Claude</option>
+        <option value="deepseek">DeepSeek</option>
+        <option value="kimi">Kimi</option>
+        <option value="qwen">通义千问 Qwen</option>
+        <option value="doubao">豆包 Doubao</option>
+        <option value="glm">智谱 GLM</option>
+        <option value="gemini">Gemini</option>
+        <option value="grok">Grok</option>
+        <option value="muse">Muse</option>
         <option value="codex">Codex</option>
         <option value="claude-code">Claude Code</option>
       </select>

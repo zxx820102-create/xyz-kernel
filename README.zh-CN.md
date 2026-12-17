@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-**把散落在 ChatGPT、Claude、Codex、Claude Code、Grok、Antigravity 与本地笔记里的记忆，零外部依赖加密收归己有；用 Go / Python / 零 Crate Rust / 浏览器 Web Crypto 四端逐比特验真 `.xyz` v2.0 胶囊；让全人类与 AI 智能体在「小 XYZ → 中 XYZ → 大 XYZ」三层螺旋里安全共同进化。**
+**把散落在 ChatGPT、Claude、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Perplexity、Cursor、Windsurf、Zed、Cline、OpenCode、Codex、Claude Code、Antigravity、Muse 与本地笔记里的记忆，零外部依赖加密收归己有；用 Go / Python / 零 Crate Rust / 浏览器 Web Crypto 四端逐比特验真 `.xyz` v2.0 胶囊；让全人类与 AI 智能体在「小 XYZ → 中 XYZ → 大 XYZ」三层螺旋里安全共同进化。**
 
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
@@ -19,6 +19,30 @@
 - **到处验得真（`.xyz` v2.0）**：标准开放容器格式，由 Go、Python、零第三方库 Rust 与离线浏览器 Web Crypto 四套独立实现逐比特一致验真，并支持 Ed25519 签名与防解压炸弹保护。
 - **真由本人做主**：主权记忆室严格只绑本机 `127.0.0.1`、带随机 `HttpOnly` 口令，支持勾选条目一键生成脱敏摘录或经验胶囊（自动遮蔽邮箱、本机路径与手机号），原件永远不离开你的电脑。
 - **越用越好、不把系统改崩（小 / 中 / 大 XYZ 三层螺旋）**：个人节点自由演化，只向上共享经过脱敏且带证伪反例的经验胶囊；进入公共主干前必须过非作者复核、真实 A/B 对照与防伪回归电路（`make evidence`）。
+
+- **为什么区分 `.xyz` 与 `.xyze`？** 两者底层是**同一套 `.xyz` 胶囊格式**；`.xyze`（`E` = Encrypted 加密）只是在最外层加了 AES-256-GCM 锁并用扩展名做**肉眼防呆**——让你一眼分清“可以公开分享验真的 `.xyz`”和“绝对私密锁在本地的 `.xyze`”，绝不会手滑发错。
+
+---
+
+## 大 / 中 / 小 XYZ 三层螺旋与全球 GitHub 协作机制
+
+借鉴 Linux 内核分层维护树、Rust RFC 反例评审与 Kubernetes SIG 协作机制，XYZ 把“每个人的自由演化”与“全人类公共底座的永不崩溃”统一起来：
+
+```mermaid
+flowchart LR
+  S["小 XYZ · 个人主权节点\n本地加密 .xyze · 自由定制界面与工作流"]
+  M["中 XYZ · 团队 / 学科 / 行业分支\nGitHub Discussions / PR · 脱敏经验胶囊 + 非作者反例复核"]
+  L["大 XYZ · 全人类极简公共内核\nmain 主干 · make evidence + 三端 CI + A/B 实测"]
+  S -->|"勾选提炼脱敏经验胶囊\n(隐私硬拦截 + 证伪条件)"| M
+  M -->|"非作者独立核验 + 真实收益\n(未通过则记入失败教训)"| L
+  L -->|"和平向下吸收\n(不覆盖个人本地定制)"| S
+```
+
+| 螺旋层级 | 谁在参与 | 在 GitHub 怎么协作 | 彼此如何互助 |
+| :--- | :--- | :--- | :--- |
+| **小 XYZ（个人）** | 83 亿普通人、独立开发者、任何本地 AI 窗口 | 用 `xyz-memory studio` / `mcp` 在本机自由进化；按需 Fork 自己的定制版 | 改坏只影响自己，绝不拖垮他人；遇到好方法一键提炼脱敏经验胶囊 |
+| **中 XYZ（领域/战队）** | 家庭、科研组、开源社区、各行业适配器团队 | 在 GitHub **Discussions** 讨论，用 `medium-xyz` / `memory-adapter` / `ai-agent-ready` 标签领任务提 PR | 帮个人把零散灵感沉淀成带反例、可复现的模块，并互相复核 |
+| **大 XYZ（公共底座）** | 全球维护者与跨模型独立复核者 | 合并 `main` 必须全绿通过 `make evidence`、0 外部依赖、0 泄露、0 告警与三系统 CI | 永远保持极简稳定，让所有小/中 XYZ 无缝互通、随时继承最新成果 |
 
 ---
 
@@ -52,7 +76,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 
 ## 怎样接进你正在用的各种 AI（Claude / Cursor / Antigravity / Codex / Grok / Muse）？
 
-- **支持 MCP 的本地 AI 客户端**（Claude Desktop、Cursor、Antigravity、Codex、Windsurf 等）：`xyz-memory` 内置零依赖只读 MCP 协议服务，填一段本地配置就能让 AI 在本机直接搜索你的加密 `.xyze` 卷，原件绝不上传云端：
+- **支持 MCP 的本地 AI 客户端**（Claude Desktop、Cursor、Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等）：`xyz-memory` 内置零依赖只读 MCP 协议服务，填一段本地配置就能让 AI 在本机直接搜索你的加密 `.xyze` 卷，原件绝不上传云端：
 ```json
 {
   "mcpServers": {
@@ -63,7 +87,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
   }
 }
 ```
-- **网页版 AI**（ChatGPT、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory studio`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，直接粘贴过去即可。
+- **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory studio`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，直接粘贴过去即可。
 - **AI 爬虫与多智能体入口**：详见 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)。
 
 ---
