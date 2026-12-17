@@ -16,18 +16,17 @@ import (
 	"sync"
 )
 
-// UnifiedUltimateStore fuses ALL four storage breakthroughs into ONE cohesive engine:
+// UnifiedUltimateStore combines three layers:
 //  1. 16-Shard Parallel Crash-Safe WAL + Checkpointed Zero-Copy Mmap (sub-millisecond cold start)
 //  2. Write-Native Compression (50x+ on structured text; smart bypass on incompressible bytes)
 //  3. Golden Encryption Boundary at Rest:
 //     - Public records stay open & content-deduplicated
 //     - Private records are sealed with per-record AES-256-GCM before touching disk!
-//  4. 0-Alloc NanoIndex fast lookup (sub-50ns in-memory hot path)
 type UnifiedUltimateStore struct {
-	dir       string
-	sharded   *ShardedMmapWAL
-	mesh      *CompressedDAGMesh
-	nano      *NanoIndex
+	dir     string
+	sharded *ShardedMmapWAL
+	mesh    *CompressedDAGMesh
+
 	hebbian   *PredictiveHebbianMemory // Anticipatory predictive-coding hot read cache
 	pubMu     sync.RWMutex
 	pubIdx    map[string]pubEntry // normalised key -> spelling + RawSHA256 of its blob in mesh
@@ -58,10 +57,10 @@ func OpenUnifiedUltimateStore(dir string, numShards int, masterKey *[32]byte) (*
 		return nil, err
 	}
 	u := &UnifiedUltimateStore{
-		dir:       dir,
-		sharded:   sh,
-		mesh:      NewCompressedDAGMesh(),
-		nano:      NewNanoIndex(16384),
+		dir:     dir,
+		sharded: sh,
+		mesh:    NewCompressedDAGMesh(),
+
 		hebbian:   NewPredictiveHebbianMemory(),
 		pubIdx:    make(map[string]pubEntry),
 		privBlobs: make(map[string][]byte),
@@ -95,44 +94,56 @@ func OpenUnifiedUltimateStore(dir string, numShards int, masterKey *[32]byte) (*
 		_ = sh.Close()
 		return nil, err
 	}
+	sh.invalidatePublic = u.invalidatePublic
 	return u, nil
 }
 
-// PutPublic writes an open, write-native compressed, deduplicated record into both the 16-shard
-// durable WAL and the 0-alloc NanoIndex (NEVER wastes CPU encrypting public knowledge!).
+// PutPublic persists key membership only. The caller must maintain and replay
+// the public body log (e.g. DistributedWishSea). Private bodies use PutPrivate.
 func (u *UnifiedUltimateStore) PutPublic(key string, payload []byte) (string, error) {
-	if err := checkWALKey(strings.ToLower(strings.TrimSpace(key))); err != nil {
-		return "", err // refuse before any blob is written
+	k := normPubKey(key)
+	if k == "" {
+		return "", ErrBadWALKey
 	}
-	sb := u.mesh.PutBlobNativeCompressed(payload)
-	if err := u.sharded.PutDurable(key, true); err != nil {
+	if err := checkWALKey(k); err != nil {
 		return "", err
 	}
-	u.pubMu.Lock()
-	u.nano.Insert(key, uint32(sb.RawSize))
-	if u.hebbian != nil {
-		u.hebbian.StoreCold(normPubKey(key), payload)
+	sh := u.sharded.shardFor(k)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	if err := sh.putLocked(k, true); err != nil {
+		return "", err
 	}
-	u.pubIdx[normPubKey(key)] = pubEntry{raw: key, sha: sb.RawSHA256}
-	u.pubMu.Unlock()
-	return sb.RawSHA256, nil
+	return u.cachePublic(key, payload), nil
+}
+
+func (u *UnifiedUltimateStore) cachePublic(key string, payload []byte) string {
+	sb := u.mesh.PutBlobNativeCompressed(payload)
+	k := normPubKey(key)
+	u.pubMu.Lock()
+	defer u.pubMu.Unlock()
+	if u.hebbian != nil {
+		u.hebbian.StoreCold(k, payload)
+	}
+	u.pubIdx[k] = pubEntry{raw: key, sha: sb.RawSHA256}
+	return sb.RawSHA256
 }
 
 // restorePublic re-fills the in-memory read path (mesh blob, hot/cold cache, key->hash map) for a key
 // whose index entry is still live on disk. It writes nothing to disk: it is how a cold restart gets the
 // body of a public record back from a log the caller owns (e.g. the public wish log).
 func (u *UnifiedUltimateStore) restorePublic(key string, payload []byte) bool {
-	if _, live := u.sharded.GetLockFree(key); !live {
+	k := normPubKey(key)
+	sh := u.sharded.shardFor(k)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	if _, live := sh.eng.Get(k); !live {
 		return false
 	}
-	sb := u.mesh.PutBlobNativeCompressed(payload)
-	u.pubMu.Lock()
-	u.nano.Insert(key, uint32(sb.RawSize))
-	if u.hebbian != nil {
-		u.hebbian.StoreCold(normPubKey(key), payload)
-	}
-	u.pubIdx[normPubKey(key)] = pubEntry{raw: key, sha: sb.RawSHA256}
-	u.pubMu.Unlock()
+	// The owner replay supplied the original spelling for a live checkpoint
+	// hash. checkCoverage still guards against incomplete source logs.
+	sh.live[k] = struct{}{}
+	u.cachePublic(key, payload)
 	return true
 }
 
@@ -154,7 +165,7 @@ func (u *UnifiedUltimateStore) GetPublic(key string) (val []byte, predictedHot b
 	defer u.pubMu.RUnlock()
 	key = normPubKey(key)
 	if val, hot, ok := u.hebbian.Access(key); ok {
-		return val, hot, true
+		return append([]byte(nil), val...), hot, true
 	}
 	e, known := u.pubIdx[key]
 	if !known {
@@ -169,7 +180,7 @@ func (u *UnifiedUltimateStore) GetPublic(key string) (val []byte, predictedHot b
 	}
 	u.hebbian.StoreCold(key, raw)
 	val, _, ok = u.hebbian.Access(key)
-	return val, false, ok
+	return append([]byte(nil), val...), false, ok
 }
 
 // Forget makes a public record unreadable for good: a tombstone (WAL "F" line) is written first, so the
@@ -177,9 +188,12 @@ func (u *UnifiedUltimateStore) GetPublic(key string) (val []byte, predictedHot b
 // The body blob stays in the in-memory mesh (content-addressed, may be shared) and dies with the process;
 // nothing can reach it any more because the key no longer resolves.
 func (u *UnifiedUltimateStore) Forget(key string) error {
-	if err := u.sharded.ForgetDurable(key, true); err != nil {
-		return err
-	}
+	return u.sharded.ForgetDurable(key, true)
+}
+
+// invalidatePublic runs in the same shard critical section as the WAL
+// tombstone. Never call back into the shard from this hook.
+func (u *UnifiedUltimateStore) invalidatePublic(key string) {
 	nk := normPubKey(key)
 	u.pubMu.Lock()
 	e, had := u.pubIdx[nk]
@@ -192,7 +206,6 @@ func (u *UnifiedUltimateStore) Forget(key string) error {
 			u.hebbian.Forget(e.raw)
 		}
 	}
-	return nil
 }
 
 // ForgetPrivate removes a sealed private record for good: the key's lines are dropped from

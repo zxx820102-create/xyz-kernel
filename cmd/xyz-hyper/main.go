@@ -56,6 +56,7 @@ func buildCommandTable() map[string]func([]string) {
 		"next":         func(a []string) { runNextTaskCLI(".", a[2:]) },
 		"onboard":      func(a []string) { runOnboard(".", len(a) >= 3 && a[2] == "--json") },
 		"sig":          func(a []string) { runSigLookup("./kernel", argOr(a, 2, "")) },
+		"jepa-replay":  cmdJEPAReplay,
 		"recall":       cmdRecall,
 		"doctor":       cmdDoctor,
 		"workspace":    cmdWorkspace,
@@ -98,6 +99,7 @@ func printFriendlyHelp() {
 	fmt.Println("  xyz-hyper sig <word>  Sub-5ms Go function signature lookup")
 	fmt.Println("  xyz-hyper recall <term>  Search the bundled chain sample or XYZ_CHAIN_TSV (literal, JSON results)")
 	fmt.Println("  xyz-hyper app         Start the local Warm PWA (Wishes, Bounties, Guilds, DM); loopback only, token-protected (--lan + XYZ_APP_TOKEN to open to LAN)")
+	fmt.Println("  xyz-hyper jepa-replay <observed|synthetic>  Score then learn from JSONL on stdin, offline (jepa-replay help)")
 	fmt.Println("  xyz-hyper sim sample  Draw simulated people (fixed seed) with one real goal each")
 	fmt.Println("  xyz-hyper trial       Blind A/B test of software/UI/text: register, assign, analyze, unblind (no medical trials)")
 	fmt.Println("  xyz-hyper heal [addr] Start the local Healing Portal (default 127.0.0.1:8799)")

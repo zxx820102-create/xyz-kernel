@@ -2,22 +2,12 @@ package kernel
 
 import (
 	"math"
+	"sync"
 )
 
-// JEPAWorldModel implements a zero-dependency Joint Embedding Predictive Architecture (JEPA)
-// fused with Dual-Hemisphere Brain Executive Control, Body Organ Homeostasis, and Fractal/Mycorrhizal
-// Topology Folding.
-//
-// Core architectural insight (why JEPA beats raw token/byte prediction for living systems):
-//   - Raw observations (16D) contain 8 true vital organ signals + 8 unpredictable noise channels
-//     (jitter, random IDs, background OS chatter). Autoregressive raw-space predictors waste capacity
-//     trying to predict unpredictable noise.
-//   - JEPA projects observations into a compact 6D abstract latent space via Context Encoder E_theta,
-//     uses an EMA Target Encoder E_bar_theta (stop-gradient) + VICReg variance-covariance regularization
-//     to guarantee zero representation collapse, and predicts future states in LATENT space via
-//     Action-Conditioned Predictor P_phi(s_t, a_t) -> s_hat_{t+1}.
-//   - The Prefrontal Cortex (MPC planner) simulates all candidate actions in latent space in microseconds
-//     and picks the minimum-energy intervention toward the healthy homeostatic organ attractor.
+// The fixed projection and action-specific online predictor are a small
+// experimental model. Only the predictor is trained. No representation
+// collapse prevention, external telemetry or automatic deployment is implied.
 const (
 	JEPAObsDim    = 16 // 8 vital organ channels + 8 stochastic noise channels
 	JEPALatentDim = 6  // compact abstract latent state dimension
@@ -45,7 +35,10 @@ type LatentVec [JEPALatentDim]float64
 
 // JEPAWorldModel holds Context Encoder, EMA Target Encoder, Action-Conditioned Predictor,
 // and the healthy homeostatic attractor in latent space.
+// Use a pointer. Configure exported fields before sharing the model;
+// use the methods for concurrent observation and inference.
 type JEPAWorldModel struct {
+	mu sync.RWMutex
 	// Context Encoder weights: LatentDim x ObsDim
 	EncW [JEPALatentDim][JEPAObsDim]float64
 	EncB [JEPALatentDim]float64
@@ -74,7 +67,7 @@ func NewJEPAWorldModel() *JEPAWorldModel {
 		EMADecay: 0.95,
 		LR:       0.06,
 	}
-	// Deterministic Xavier-like initialization focused on full 16D input (learns to ignore noise dims 8..15)
+	// Deterministic Xavier-like initialization focused on full 16D input
 	for i := 0; i < JEPALatentDim; i++ {
 		for j := 0; j < JEPAObsDim; j++ {
 			angle := float64((i+1)*(j+3)) * 0.731
@@ -111,6 +104,12 @@ func (m *JEPAWorldModel) EncodeContext(obs OrganSnapshot) LatentVec {
 
 // EncodeTarget maps future observation x_{t+1} -> stable target latent s_{t+1} via EMA E_bar_theta.
 func (m *JEPAWorldModel) EncodeTarget(obs OrganSnapshot) LatentVec {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.encodeTarget(obs)
+}
+
+func (m *JEPAWorldModel) encodeTarget(obs OrganSnapshot) LatentVec {
 	var out LatentVec
 	for i := 0; i < JEPALatentDim; i++ {
 		sum := m.TargetB[i]
@@ -124,6 +123,12 @@ func (m *JEPAWorldModel) EncodeTarget(obs OrganSnapshot) LatentVec {
 
 // PredictLatent runs the residual action-conditioned predictor P_phi(s_t, a_t) -> s_hat_{t+1}.
 func (m *JEPAWorldModel) PredictLatent(s LatentVec, action OrganAction) LatentVec {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.predictLatent(s, action)
+}
+
+func (m *JEPAWorldModel) predictLatent(s LatentVec, action OrganAction) LatentVec {
 	a := int(action)
 	if a < 0 || a >= JEPAActionCnt {
 		a = 0
@@ -150,10 +155,16 @@ func LatentEnergy(a, b LatentVec) float64 {
 }
 
 // PrefrontalPlanMPC executes dual-hemisphere planning:
-//  1. Cerebellum Reflex: if any critical organ drops below 0.25, immediately triggers protective reflex.
-//  2. Prefrontal Cortex (JEPA MPC): simulates all 6 candidate actions in 6D latent space and selects
+//  1. Cerebellum Reflex: if either critical channel drops below 0.25, immediately triggers protective reflex.
+//  2. Prefrontal Cortex (JEPA MPC): compares eligible actions in 6D latent space and selects
 //     the action whose predicted latent state has minimum energy to the healthy homeostatic attractor.
 func (m *JEPAWorldModel) PrefrontalPlanMPC(current OrganSnapshot) (bestAction OrganAction, bestEnergy float64, usedReflex bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.prefrontalPlanMPC(current)
+}
+
+func (m *JEPAWorldModel) prefrontalPlanMPC(current OrganSnapshot) (bestAction OrganAction, bestEnergy float64, usedReflex bool) {
 	// Cerebellum fast reflex for acute organ distress
 	if current[3] < 0.25 { // Immune/security breach reflex
 		return ActionAuditImmune, 0, true
@@ -163,12 +174,16 @@ func (m *JEPAWorldModel) PrefrontalPlanMPC(current OrganSnapshot) (bestAction Or
 	}
 
 	sCur := m.EncodeContext(current)
-	sGoal := m.EncodeTarget(m.HealthyObs)
+	sGoal := m.encodeTarget(m.HealthyObs)
 
 	bestAction = ActionHold
 	bestEnergy = math.MaxFloat64
 	for a := 0; a < JEPAActionCnt; a++ {
-		sNext := m.PredictLatent(sCur, OrganAction(a))
+		// Compare observed interventions against an observed baseline only.
+		if a != int(ActionHold) && (m.ActionSamples[ActionHold] == 0 || m.ActionSamples[a] == 0) {
+			continue
+		}
+		sNext := m.predictLatent(sCur, OrganAction(a))
 		e := LatentEnergy(sNext, sGoal)
 		if e < bestEnergy {
 			bestEnergy = e
@@ -178,28 +193,44 @@ func (m *JEPAWorldModel) PrefrontalPlanMPC(current OrganSnapshot) (bestAction Or
 	return bestAction, bestEnergy, false
 }
 
-// IsTrained reports whether at least two distinct actions have observed real transitions.
+// IsTrained indicates coverage of Hold plus at least one other action.
+// It says nothing about provenance, generalization or evidence of benefit.
 func (m *JEPAWorldModel) IsTrained() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.isTrained()
+}
+
+func (m *JEPAWorldModel) isTrained() bool {
 	seen := 0
 	for _, n := range m.ActionSamples {
 		if n > 0 {
 			seen++
 		}
 	}
-	return seen >= 2
+	return m.ActionSamples[ActionHold] > 0 && seen >= 2
 }
 
 // ObserveTransition performs one online SGD update of the action-conditioned predictor P_phi
-// on a real observed transition (prevObs, action -> nextObs) and advances the EMA target encoder.
+// on a caller-supplied transition and advances the EMA target encoder.
+// Returns NaN without mutating the model for invalid actions or non-finite inputs.
 func (m *JEPAWorldModel) ObserveTransition(prevObs, nextObs OrganSnapshot, action OrganAction) float64 {
 	a := int(action)
-	if a < 0 || a >= JEPAActionCnt {
-		a = 0
+	if a < 0 || a >= JEPAActionCnt || !validObservation(prevObs) || !validObservation(nextObs) {
+		return math.NaN()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if math.IsNaN(m.LR) || math.IsInf(m.LR, 0) || math.IsNaN(m.EMADecay) {
+		return math.NaN()
 	}
 	sCur := m.EncodeContext(prevObs)
-	sTgt := m.EncodeTarget(nextObs)
-	sPred := m.PredictLatent(sCur, OrganAction(a))
+	sTgt := m.encodeTarget(nextObs)
+	sPred := m.predictLatent(sCur, action)
 	errVal := LatentEnergy(sPred, sTgt)
+	if math.IsNaN(errVal) || math.IsInf(errVal, 0) {
+		return math.NaN()
+	}
 
 	lr := m.LR
 	if lr <= 0 {
@@ -230,6 +261,17 @@ func (m *JEPAWorldModel) ObserveTransition(prevObs, nextObs OrganSnapshot, actio
 
 // PlanWithHonesty runs PrefrontalPlanMPC and explicitly reports whether the predictor has been trained.
 func (m *JEPAWorldModel) PlanWithHonesty(current OrganSnapshot) (OrganAction, float64, bool, bool) {
-	act, energy, reflex := m.PrefrontalPlanMPC(current)
-	return act, energy, reflex, m.IsTrained()
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	act, energy, reflex := m.prefrontalPlanMPC(current)
+	return act, energy, reflex, m.isTrained()
+}
+
+func validObservation(s OrganSnapshot) bool {
+	for _, v := range s {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return false
+		}
+	}
+	return true
 }

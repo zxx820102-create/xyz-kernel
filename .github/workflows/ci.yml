@@ -3,9 +3,9 @@ name: XYZ Cross-OS Self-Certifying CI
 # Public open-source CI: free & unlimited on GitHub Actions for public repositories.
 # Routine local self-certification also runs in ~20s via `make ci-local`.
 on:
+  workflow_call:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -24,11 +24,14 @@ jobs:
     steps:
       - name: Checkout clean source
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Go (zero external deps)
         uses: actions/setup-go@v7
         with:
-          go-version: '1.23'
+          go-version: 'stable'
           cache: false
 
       - uses: actions/setup-node@v4
@@ -38,6 +41,12 @@ jobs:
       - name: Web verifier (Node Web Crypto, repository vectors)
         if: runner.os == 'Linux'
         run: node verifiers/web/vectors.cjs
+
+      - name: Require named regressions and reject missing or skipped cases
+        if: runner.os == 'Linux'
+        env:
+          XYZ_REGRESSION_BASE: ${{ github.event.pull_request.base.sha }}
+        run: make evidence
 
       - name: Chain golden (synthetic TSV only, Go standard library)
         run: go test -count=1 ./kernel/chain ./cmd/xyz-hyper -run '^TestChain'
@@ -77,10 +86,11 @@ jobs:
           GOOS=js GOARCH=wasm go build -o /dev/null ./kernel
 
       - name: Continuous Security Fuzzing (Path + Capsule + VM)
+        shell: bash
         run: |
-          go test -fuzz=FuzzSanitizeCapsulePath -fuzztime=3s ./kernel
-          go test -fuzz=FuzzVerifyAndGunzipCapsule -fuzztime=3s ./kernel
-          go test -fuzz=FuzzExecuteXYZLang -fuzztime=3s ./kernel
+          go test -run='^$' -fuzz=FuzzSanitizeCapsulePath -fuzztime=3s ./kernel
+          go test -run='^$' -fuzz=FuzzVerifyAndGunzipCapsule -fuzztime=3s ./kernel
+          go test -run='^$' -fuzz=FuzzExecuteXYZLang -fuzztime=3s ./kernel
 
       - name: Build CLI + Pack & Verify Universal .xyz v2.0 (Go + Python + Rust)
         shell: bash

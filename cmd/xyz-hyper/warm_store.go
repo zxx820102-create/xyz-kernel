@@ -14,14 +14,19 @@ func loadWarmBounties(path string) (*core.CareBountyBook, error) {
 	if err != nil {
 		return nil, err
 	}
-	if book == nil {
-		book = core.NewCareBountyBook()
+	// Seed only an absent file. An existing empty book may already have a balance.
+	if book != nil {
+		if err := book.CheckBountyBook(); err != nil {
+			return nil, err
+		}
+		return book, nil
 	}
-	if len(book.Bounties) == 0 {
-		book.Credit("我", 100.0)
-		now := time.Now().Unix()
-		_, err = book.PostBounty("我", warmDemoBountyTitle, 30.0, now, now+86400*7, 3600)
+	book = core.NewCareBountyBook()
+	if err := book.CreditChecked("我", 100.0); err != nil {
+		return nil, err
 	}
+	now := time.Now().Unix()
+	_, err = book.PostBounty("我", warmDemoBountyTitle, 30.0, now, now+86400*7, 3600)
 	return book, err
 }
 

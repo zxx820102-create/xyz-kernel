@@ -230,17 +230,37 @@ func (n *P2PCareNode) passWarmHeartLocked(s *healing.Spiral, source string, w Ca
 }
 
 func (n *P2PCareNode) ConfirmWarmCare(id, thanks string) (CareWish, error) {
+	return n.ConfirmWarmOffer(id, thanks, nil)
+}
+
+// ConfirmWarmOffer signs only the author's selected response. Legacy callers
+// can omit the choice for single responses. Restore the full list on failure.
+func (n *P2PCareNode) ConfirmWarmOffer(id, thanks string, choice *CareOffer) (CareWish, error) {
 	if err := healing.EthicsCheck(thanks); err != nil {
 		return CareWish{}, err
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	if w, ok := n.state.Wishes[id]; ok && w.Status == "offered" {
-		if _, err := warmReturn(healing.New(), w); err != nil {
-			return CareWish{}, err
+	w, ok := n.state.Wishes[id]
+	if !ok || w.Status != "offered" {
+		if ok && choice != nil && w.primaryOffer() != *choice {
+			return CareWish{}, ErrCareOfferChoice
 		}
+		return n.confirmLocked(id, n.state.NodeID, thanks)
 	}
-	return n.confirmLocked(id, n.state.NodeID, thanks)
+	selected, err := w.chooseOffer(choice)
+	if err != nil {
+		return CareWish{}, err
+	}
+	if _, err := warmReturn(healing.New(), selected); err != nil {
+		return CareWish{}, err
+	}
+	n.state.Wishes[id] = selected
+	result, err := n.confirmLocked(id, n.state.NodeID, thanks)
+	if err != nil {
+		n.state.Wishes[id] = w
+	}
+	return result, err
 }
 
 // StrangerSelfLoops 是只读取数：用节点已落盘的愿与心重放出一条 healing.Spiral 事件流，

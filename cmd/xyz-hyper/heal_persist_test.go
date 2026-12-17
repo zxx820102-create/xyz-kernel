@@ -1,13 +1,15 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
+
+	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
 func TestHealPersistFailure(t *testing.T) {
@@ -17,22 +19,25 @@ func TestHealPersistFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := s.sea.PublicRootHex()
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		if err := os.Mkdir(filepath.Join(dir, "public_wishes.jsonl"), 0700); err != nil {
-			t.Fatal(err)
-		}
-	} else {
-		if err := os.Chmod(dir, 0500); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(dir, 0700); err != nil {
-				t.Error(err)
-			}
-		})
+	// Use the same deterministic obstruction on every OS, including privileged CI.
+	logPath := filepath.Join(dir, "public_wishes.jsonl")
+	if err := os.Mkdir(logPath, 0700); err != nil {
+		t.Fatal(err)
 	}
 	checkHealPersistFailure(t, s, root)
 	if err := s.sea.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// A failed write must never look successful. A restart while the directory
+	// still occupies the log path must be rejected, not mistaken for an empty log.
+	if broken, err := NewHealingPortalServer(dir); err == nil {
+		_ = broken.sea.Close()
+		t.Fatal("reopened with an unreadable log")
+	} else if !errors.Is(err, core.ErrWishLogCorrupt) {
+		t.Fatalf("unexpected restart error: %v", err)
+	}
+	// Only remove the empty directory injected by this test in its TempDir.
+	if err := os.Remove(logPath); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := NewHealingPortalServer(dir)
@@ -40,7 +45,7 @@ func TestHealPersistFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.sea.Close()
-	if reopened.sea.PublicRootHex() != root {
+	if reopened.sea.PublicRootHex() != root || len(reopened.sea.PublicWishes()) != 0 {
 		t.Fatal("failed wish replayed")
 	}
 }

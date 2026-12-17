@@ -4,38 +4,62 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
 
-// DurableCheckpoint captures the complete, portable, resumable execution state of an XYZ-Lang
-// agent (absorbing Psychoscript's pausable bytecode runtime + Temporal's durable event log):
-//   - Can be serialized directly inside a universal .xyz v2.0 file on Mac, paused mid-task,
-//     transferred to another agent/model/device, and resumed from the EXACT next instruction!
-//   - IdemReceipts guarantee external side effects NEVER execute twice on crash/replay.
-//   - Security invariant: permissions are NEVER blindly restored from a snapshot; resuming
-//     ALWAYS re-checks the caller's live RevokedPerms / GrantedPerms!
+// DurableCheckpoint captures portable execution state. Receipts in a checkpoint
+// cannot protect an older snapshot if the process died after dispatch. Use a
+// receiver that durably deduplicates operations across all retries (ExecuteOnce).
 type DurableCheckpoint struct {
-	TaskID       string            `json:"task_id"`
-	CodeSHA      string            `json:"code_sha"`
-	Source       string            `json:"source"`
-	IP           int               `json:"ip"` // exact next instruction to resume from
-	Stack        []string          `json:"stack"`
-	XStore       map[string]string `json:"x_store"`
-	FuelUsed     int               `json:"fuel_used"`
-	Completed    bool              `json:"completed"`
-	FinalOutput  string            `json:"final_output,omitempty"`
-	IdemReceipts map[string]string `json:"idem_receipts"` // idem_key -> cached result (0 duplicate side effects!)
-	EventLog     []string          `json:"event_log"`
-	StateDigest  string            `json:"state_digest"`
+	TaskID       string               `json:"task_id"`
+	CodeSHA      string               `json:"code_sha"`
+	Source       string               `json:"source"`
+	IP           int                  `json:"ip"` // exact next instruction to resume from
+	Stack        []string             `json:"stack"`
+	XStore       map[string]string    `json:"x_store"`
+	FuelUsed     int                  `json:"fuel_used"`
+	Completed    bool                 `json:"completed"`
+	FinalOutput  string               `json:"final_output,omitempty"`
+	IdemReceipts map[string]string    `json:"idem_receipts"` // legacy cache scoped to this task
+	EventLog     []string             `json:"event_log"`
+	StateDigest  string               `json:"state_digest"`
+	Pending      *PendingExternalCall `json:"pending_external_call,omitempty"`
+}
+
+// ErrExternalOutcomeUnknown means the instruction must not advance until
+// the receiver confirms the original result. Preserve the current checkpoint.
+var ErrExternalOutcomeUnknown = errors.New("ERR_EXTERNAL_OUTCOME_UNKNOWN")
+
+type PendingExternalCall struct {
+	ID          string `json:"id"`
+	RequestHash string `json:"request_hash"`
+	Receiver    bool   `json:"receiver"`
+}
+
+// ExternalOperation.ID is stable for a (TaskID, IdemKey) pair. The host
+// must scope task IDs to its trusted tenant and keep the same receiver
+// throughout the task, including recovery from older snapshots.
+type ExternalOperation struct {
+	ID, RequestHash                      string
+	TaskID, IdemKey, Permission, Payload string
 }
 
 // RuntimePolicy defines live authorization on the resuming host (re-verified on EVERY resume!).
 type RuntimePolicy struct {
-	AllowedPerms  map[string]bool
+	AllowedPerms map[string]bool
+	// Legacy callbacks require unique keys per immutable request. They
+	// cannot close the gap between execution and a separate ledger write.
 	ExternalExec  func(perm, idemKey, payload string) (string, error)
 	LookupReceipt func(taskID, idemKey string) (receipt string, found bool)
 	RecordReceipt func(taskID, idemKey, receipt string) error
+	// ExecuteOnce takes precedence over ExternalExec and unbound caches.
+	// The receiver must durably commit the effect and receipt atomically
+	// by ID, reject a changed RequestHash, and return the same receipt on
+	// replay. Retain records for the entire snapshot replay horizon.
+	// If set, RecordReceipt is an optional, idempotent secondary write.
+	ExecuteOnce func(ExternalOperation) (string, error)
 }
 
 func computeCheckpointDigest(cp *DurableCheckpoint) string {
@@ -50,7 +74,8 @@ func computeCheckpointDigest(cp *DurableCheckpoint) string {
 		FuelUsed     int
 		Completed    bool
 		FinalOutput  string
-	}{cp.TaskID, cp.CodeSHA, cp.IP, cp.Stack, cp.XStore, cp.IdemReceipts, cp.EventLog, cp.FuelUsed, cp.Completed, cp.FinalOutput})
+		Pending      *PendingExternalCall `json:",omitempty"`
+	}{cp.TaskID, cp.CodeSHA, cp.IP, cp.Stack, cp.XStore, cp.IdemReceipts, cp.EventLog, cp.FuelUsed, cp.Completed, cp.FinalOutput, cp.Pending})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -72,50 +97,85 @@ func NewDurableCheckpoint(taskID, source string) *DurableCheckpoint {
 	return cp
 }
 
-// StepDurable executes up to `stepBudget` instructions starting from cp.IP (pausing cleanly
-// when stepBudget is reached so the checkpoint can be saved into a .xyz file and migrated!).
-// Supports all XYZ-Lang ops PLUS:
-//
-//	EXT.CALL <perm>|<idemKey>|<payload> : executes an authorized, idempotent external action.
-//	  - If idemKey is already in IdemReceipts, returns cached receipt with ZERO duplicate side effect!
-//	  - Otherwise MUST pass live RuntimePolicy.AllowedPerms[perm] (cannot resurrect revoked perms!).
-func execDurableExtCall(cp *DurableCheckpoint, arg string, policy RuntimePolicy) error {
-	fields := strings.SplitN(arg, "|", 3)
-	if len(fields) != 3 {
-		return fmt.Errorf("ERR_BAD_EXT_CALL:%s", arg)
-	}
-	perm, idemKey, payload := fields[0], fields[1], fields[2]
-	if cached, alreadyDone := cp.IdemReceipts[idemKey]; alreadyDone {
-		cp.Stack = append(cp.Stack, cached)
-		cp.EventLog = append(cp.EventLog, "IDEM_REPLAY:"+idemKey)
-		return nil
+func externalDigest(domain, a, b string) string {
+	h := sha256.New()
+	writeLP(h, domain)
+	writeLP(h, a)
+	writeLP(h, b)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func (cp *DurableCheckpoint) acceptReceipt(key, result, event string) {
+	cp.Pending = nil
+	cp.IdemReceipts[key] = result
+	cp.Stack = append(cp.Stack, result)
+	cp.EventLog = append(cp.EventLog, event+key)
+}
+
+func replayLegacyReceipt(cp *DurableCheckpoint, key string, policy RuntimePolicy) bool {
+	if result, ok := cp.IdemReceipts[key]; ok && cp.Pending == nil {
+		cp.acceptReceipt(key, result, "IDEM_REPLAY:")
+		return true
 	}
 	if policy.LookupReceipt != nil {
-		if persisted, found := policy.LookupReceipt(cp.TaskID, idemKey); found {
-			cp.IdemReceipts[idemKey] = persisted
-			cp.Stack = append(cp.Stack, persisted)
-			cp.EventLog = append(cp.EventLog, "LEDGER_REPLAY:"+idemKey)
-			return nil
+		if result, ok := policy.LookupReceipt(cp.TaskID, key); ok {
+			cp.acceptReceipt(key, result, "LEDGER_REPLAY:")
+			return true
 		}
 	}
+	return false
+}
+
+func execDurableExtCall(cp *DurableCheckpoint, arg string, policy RuntimePolicy) error {
+	fields := strings.SplitN(arg, "|", 3)
+	if len(fields) != 3 || cp.TaskID == "" || fields[0] == "" || fields[1] == "" || cp.IdemReceipts == nil {
+		return fmt.Errorf("ERR_BAD_EXT_CALL")
+	}
+	perm, key, payload := fields[0], fields[1], fields[2]
 	if !policy.AllowedPerms[perm] {
 		return fmt.Errorf("ERR_PERMISSION_REVOKED_OR_DENIED:%s", perm)
 	}
-	if policy.ExternalExec == nil {
-		return fmt.Errorf("ERR_NO_EXT_EXECUTOR")
+	op := ExternalOperation{
+		ID:          externalDigest("xyz-operation-v1", cp.TaskID, key),
+		RequestHash: externalDigest("xyz-request-v1", perm, payload),
+		TaskID:      cp.TaskID, IdemKey: key, Permission: perm, Payload: payload,
 	}
-	res, exErr := policy.ExternalExec(perm, idemKey, payload)
-	if exErr != nil {
-		return exErr
+	pending := PendingExternalCall{ID: op.ID, RequestHash: op.RequestHash, Receiver: policy.ExecuteOnce != nil}
+	if cp.Pending != nil && *cp.Pending != pending {
+		return ErrExternalOutcomeUnknown
 	}
-	if policy.RecordReceipt != nil {
-		if rErr := policy.RecordReceipt(cp.TaskID, idemKey, res); rErr != nil {
-			return fmt.Errorf("ERR_RECEIPT_PERSIST_RECONCILE_REQUIRED:%w", rErr)
+	if !pending.Receiver {
+		if replayLegacyReceipt(cp, key, policy) {
+			return nil
+		}
+		if cp.Pending != nil {
+			return ErrExternalOutcomeUnknown
+		}
+		if policy.ExternalExec == nil {
+			return fmt.Errorf("ERR_NO_EXT_EXECUTOR")
 		}
 	}
-	cp.IdemReceipts[idemKey] = res
-	cp.Stack = append(cp.Stack, res)
-	cp.EventLog = append(cp.EventLog, "EXT_EXEC:"+idemKey)
+	cp.Pending = &pending
+	return dispatchExternal(cp, op, policy)
+}
+
+func dispatchExternal(cp *DurableCheckpoint, op ExternalOperation, policy RuntimePolicy) error {
+	var result string
+	var err error
+	if policy.ExecuteOnce != nil {
+		result, err = policy.ExecuteOnce(op)
+	} else {
+		result, err = policy.ExternalExec(op.Permission, op.IdemKey, op.Payload)
+	}
+	if err != nil {
+		return fmt.Errorf("%w:%w", ErrExternalOutcomeUnknown, err)
+	}
+	if policy.RecordReceipt != nil {
+		if err := policy.RecordReceipt(op.TaskID, op.IdemKey, result); err != nil {
+			return fmt.Errorf("ERR_RECEIPT_PERSIST_RECONCILE_REQUIRED:%w:%w", ErrExternalOutcomeUnknown, err)
+		}
+	}
+	cp.acceptReceipt(op.IdemKey, result, "EXT_EXEC:")
 	return nil
 }
 
@@ -152,6 +212,7 @@ func StepDurable(cp *DurableCheckpoint, stepBudget int, policy RuntimePolicy) (s
 			}
 		} else if op == "EXT.CALL" {
 			if extErr := execDurableExtCall(cp, arg, policy); extErr != nil {
+				cp.StateDigest = computeCheckpointDigest(cp)
 				return stepsRun, false, extErr
 			}
 		} else if op == "HALT" {

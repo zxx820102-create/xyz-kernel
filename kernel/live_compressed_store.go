@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"unicode/utf8"
 )
 
 // LiveCompressedShardedStore unifies our 16-shard crash-safe WAL with our Write-Native
@@ -24,8 +25,9 @@ type LiveCompressedShardedStore struct {
 }
 
 type compShard struct {
-	mu      sync.Mutex
-	walPath string
+	appendLog walAppender
+	mu        sync.Mutex
+	walPath   string
 }
 
 type compWALRecord struct {
@@ -57,67 +59,102 @@ func OpenLiveCompressedShardedStore(dir string, numShards int) (*LiveCompressedS
 		}
 		st.shards[i] = &compShard{walPath: filepath.Join(sDir, "dag.wal")}
 	}
-	// Replay all shards in parallel to reconstruct compressed blobs & DAG nodes from disk
+	// Parallel scan. A failed scan never publishes a partially recovered store.
 	var wg sync.WaitGroup
-	var mu sync.Mutex
-	var records []compWALRecord
-	for i := 0; i < numShards; i++ {
+	failures := make([]error, len(st.shards))
+	for i, sh := range st.shards {
 		wg.Add(1)
-		go func(sh *compShard) {
+		go func(i int, sh *compShard) {
 			defer wg.Done()
-			f, err := os.Open(sh.walPath)
-			if err != nil {
-				return
-			}
-			defer f.Close()
-			sc := bufio.NewScanner(f)
-			sc.Buffer(make([]byte, 64*1024), 8*1024*1024)
-			var local []compWALRecord
-			for sc.Scan() {
-				var rec compWALRecord
-				if json.Unmarshal(sc.Bytes(), &rec) == nil && rec.Node.NodeID != "" {
-					local = append(local, rec)
-				}
-			}
-			mu.Lock()
-			records = append(records, local...)
-			mu.Unlock()
-		}(st.shards[i])
+			failures[i] = st.replay(sh.walPath)
+		}(i, sh)
 	}
 	wg.Wait()
-
-	for _, rec := range records {
-		wireBytes, err := base64.StdEncoding.DecodeString(rec.WireB64)
+	for _, err := range failures {
 		if err != nil {
-			continue
+			return nil, err
 		}
-		sb := StoredBlob{
-			RawSHA256:  rec.Node.Payload,
-			RawSize:    rec.RawSize,
-			WireSize:   len(wireBytes),
-			Compressed: rec.Compressed,
-			WireData:   wireBytes,
+	}
+	for id, n := range st.mesh.nodes {
+		if err := st.mesh.checkRefs(n.Parents, n.Links); err != nil {
+			return nil, fmt.Errorf("dag node %s: %w", id, err)
 		}
-		st.mesh.mu.Lock()
-		if _, exists := st.mesh.blobs[sb.RawSHA256]; !exists {
-			st.mesh.blobs[sb.RawSHA256] = sb
-			st.mesh.totalRawB += int64(sb.RawSize)
-			st.mesh.totalWireB += int64(sb.WireSize)
-		}
-		st.mesh.nodes[rec.Node.NodeID] = rec.Node
-		st.mesh.mu.Unlock()
 	}
 	return st, nil
+}
+
+const maxDAGRecord = 8 << 20
+
+func (s *LiveCompressedShardedStore) replay(path string) error {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64<<10), maxDAGRecord)
+	unterminated := false
+	sc.Split(splitWALLines(&unterminated))
+	line := 0
+	for sc.Scan() {
+		line++
+		if unterminated {
+			return fmt.Errorf("%s:%d: incomplete DAG record", path, line)
+		}
+		if err := s.replayRecord(sc.Bytes()); err != nil {
+			return fmt.Errorf("%s:%d: %w", path, line, err)
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return fmt.Errorf("%s:%d: %w", path, line+1, err)
+	}
+	return nil
+}
+
+func (s *LiveCompressedShardedStore) replayRecord(raw []byte) error {
+	var rec compWALRecord
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		return err
+	}
+	n := rec.Node
+	if rec.RawSize < 0 || rec.RawSize > MaxDecompressedBytes {
+		return fmt.Errorf("invalid blob length")
+	}
+	wire, err := base64.StdEncoding.DecodeString(rec.WireB64)
+	if err != nil {
+		return err
+	}
+	sb := StoredBlob{RawSHA256: n.Payload, RawSize: rec.RawSize, WireSize: len(wire), Compressed: rec.Compressed, WireData: wire}
+	if _, err := sb.verifiedRaw(); err != nil {
+		return err
+	}
+	expected := buildMeshNode(n.Kind, n.Author, n.Parents, n.Payload, n.Links)
+	if expected.NodeID != n.NodeID {
+		return fmt.Errorf("invalid DAG node ID")
+	}
+	s.mesh.publishNode(expected, sb)
+	return nil
 }
 
 // PutNodeDurable compresses payload ONCE at write time, persists the already-compressed record
 // to its deterministic shard WAL (16-way parallel write), and indexes it in the live Merkle DAG.
 func (s *LiveCompressedShardedStore) PutNodeDurable(kind, author string, parents []string, payloadRaw []byte, links map[string]string) (DAGMeshNode, error) {
-	node, err := s.mesh.AddMeshNode(kind, author, parents, payloadRaw, links)
-	if err != nil {
+	if len(payloadRaw) > MaxDecompressedBytes || !utf8.ValidString(kind) || !utf8.ValidString(author) {
+		return DAGMeshNode{}, fmt.Errorf("invalid DAG payload or metadata")
+	}
+	for rel := range links {
+		if !utf8.ValidString(rel) {
+			return DAGMeshNode{}, fmt.Errorf("invalid DAG relation")
+		}
+	}
+	if err := s.mesh.checkRefs(parents, links); err != nil {
 		return DAGMeshNode{}, err
 	}
-	sb, _ := s.mesh.GetWireReadyBlob(node.Payload)
+	sb := s.mesh.prepareBlob(payloadRaw)
+	node := buildMeshNode(kind, author, parents, sb.RawSHA256, links)
 	sh := s.shards[fnv64a(node.NodeID)&s.mask]
 	rec := compWALRecord{
 		Node:       node,
@@ -127,18 +164,16 @@ func (s *LiveCompressedShardedStore) PutNodeDurable(kind, author string, parents
 	}
 	line, err := json.Marshal(rec)
 	if err != nil {
-		return node, err
+		return DAGMeshNode{}, err
+	}
+	if len(line) >= maxDAGRecord {
+		return DAGMeshNode{}, fmt.Errorf("DAG record exceeds replay limit")
 	}
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
-	f, err := os.OpenFile(sh.walPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return node, err
+	if err := sh.appendLog.append(sh.walPath, append(line, '\n'), true); err != nil {
+		return DAGMeshNode{}, err
 	}
-	_, wErr := f.Write(append(line, '\n'))
-	cErr := f.Close()
-	if wErr != nil {
-		return node, wErr
-	}
-	return node, cErr
+	s.mesh.publishNode(node, sb)
+	return node, nil
 }

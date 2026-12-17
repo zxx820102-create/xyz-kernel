@@ -36,6 +36,9 @@ func (sh *walShard) checkCoverage() error {
 func (sh *walShard) compact() error {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
+	if sh.appendLog.blocked != nil {
+		return sh.appendLog.blocked
+	}
 	if len(sh.live) == 0 {
 		return nil
 	}

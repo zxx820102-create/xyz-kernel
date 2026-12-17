@@ -15,6 +15,7 @@ type NanoIndex struct {
 	bloom FastBloom64K
 	slots []nanoSlot
 	mask  uint64
+	used  int
 }
 
 func mixHashesFoldASCII(s string) (h1, h2, h3, kh uint64) {
@@ -42,6 +43,8 @@ func mixHashesFoldASCII(s string) (h1, h2, h3, kh uint64) {
 
 // NewNanoIndex builds a flat, zero-pointer-chase, 0-alloc open-addressed L1-Bloom index.
 func NewNanoIndex(expectedKeys int) *NanoIndex {
+	// A sizing hint must not overflow or force a very large allocation.
+	expectedKeys = min(max(expectedKeys, 0), 1<<20)
 	capPow2 := 16
 	for capPow2 < expectedKeys*2+16 {
 		capPow2 <<= 1
@@ -58,21 +61,39 @@ func (n *NanoIndex) Insert(token string, docID uint32) {
 	n.bloom.bits[h2>>6] |= 1 << (h2 & 63)
 	n.bloom.bits[h3>>6] |= 1 << (h3 & 63)
 
-	slot := kh & n.mask
-	for {
+	n.addSlot(nanoSlot{hash: kh, docID: docID, count: 1})
+}
+
+// A sizing hint is not a capacity limit. Preserve the first ID and the
+// entire count when rehashing. The Bloom bit positions are size-independent.
+func (n *NanoIndex) addSlot(item nanoSlot) {
+	slot := item.hash & n.mask
+	for probes := 0; probes < len(n.slots); probes++ {
 		cur := &n.slots[slot]
-		if cur.hash == 0 {
-			cur.hash = kh
-			cur.docID = docID
-			cur.count = 1
+		if cur.hash == item.hash {
+			cur.count += item.count
 			return
 		}
-		if cur.hash == kh {
-			cur.count++
+		if cur.hash == 0 {
+			if n.used >= len(n.slots)/2 {
+				break
+			}
+			*cur = item
+			n.used++
 			return
 		}
 		slot = (slot + 1) & n.mask
 	}
+	old := n.slots
+	n.slots = make([]nanoSlot, max(16, len(old)*2))
+	n.mask = uint64(len(n.slots) - 1)
+	n.used = 0
+	for _, x := range old {
+		if x.hash != 0 {
+			n.addSlot(x)
+		}
+	}
+	n.addSlot(item)
 }
 
 // LookupZeroAlloc performs a case-insensitive O(1) lookup with ZERO heap allocations (0 B/op).
@@ -84,7 +105,7 @@ func (n *NanoIndex) LookupZeroAlloc(token string) (docID uint32, count uint32, f
 		return 0, 0, false
 	}
 	slot := kh & n.mask
-	for {
+	for probes := 0; probes < len(n.slots); probes++ {
 		cur := &n.slots[slot]
 		if cur.hash == 0 {
 			return 0, 0, false
@@ -94,4 +115,5 @@ func (n *NanoIndex) LookupZeroAlloc(token string) (docID uint32, count uint32, f
 		}
 		slot = (slot + 1) & n.mask
 	}
+	return 0, 0, false
 }

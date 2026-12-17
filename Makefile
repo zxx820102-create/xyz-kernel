@@ -29,7 +29,12 @@ next: build
 finish:
 	gofmt -w ./kernel ./cmd ./examples
 	$(MAKE) verify-all
+	$(MAKE) evidence
 	@echo "ALL GREEN — SAFE TO COMMIT & OPEN PR!"
+
+.PHONY: evidence
+evidence:
+	python3 -IB scripts/evidence_gate.py
 
 ci-local:
 	bash scripts/ci_local.sh

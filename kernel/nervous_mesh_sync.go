@@ -29,9 +29,15 @@ func (c *CivilizationNervousSystem) SyncTwoNodesOverLiveTCP(tmpDir string) (Mult
 	if err != nil {
 		return MultiNodeSyncReceipt{}, err
 	}
-	_, _ = nodeA.PutNodeDurable("shared-seed", "wish", nil, []byte("xyz-civilization-common-ancestor"), nil)
-	_, _ = nodeB.PutNodeDurable("shared-seed", "wish", nil, []byte("xyz-civilization-common-ancestor"), nil)
-	_, _ = nodeA.PutNodeDurable("new-healing-delta", "wish", nil, []byte("fresh-interstellar-delta-only-on-nodeA"), nil)
+	if _, err := nodeA.PutNodeDurable("shared-seed", "wish", nil, []byte("xyz-civilization-common-ancestor"), nil); err != nil {
+		return MultiNodeSyncReceipt{}, err
+	}
+	if _, err := nodeB.PutNodeDurable("shared-seed", "wish", nil, []byte("xyz-civilization-common-ancestor"), nil); err != nil {
+		return MultiNodeSyncReceipt{}, err
+	}
+	if _, err := nodeA.PutNodeDurable("new-healing-delta", "wish", nil, []byte("fresh-interstellar-delta-only-on-nodeA"), nil); err != nil {
+		return MultiNodeSyncReceipt{}, err
+	}
 
 	hsA, err := NewEphemeralHandshake()
 	if err != nil {

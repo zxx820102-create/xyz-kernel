@@ -46,6 +46,10 @@ func persistFailed(err error) bool {
 }
 
 func warmWriteError(w http.ResponseWriter, err error) {
+	if errors.Is(err, core.ErrCareOfferChoice) {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
 	if persistFailed(err) {
 		http.Error(w, "写盘失败，这次没有保存："+err.Error(), http.StatusInternalServerError)
 		return
@@ -138,7 +142,11 @@ func warmWarmthText(loveIndex float64, list []core.CareWish) string {
 
 // warmCreditsText formats the balance exactly as /api/state reports it (my_credits).
 func warmCreditsText(balance float64) string {
-	return fmt.Sprintf("我的可用积分：%.1f", balance)
+	value := strings.TrimRight(fmt.Sprintf("%.4f", balance), "0")
+	if strings.HasSuffix(value, ".") {
+		value += "0"
+	}
+	return "我的可用积分：" + value
 }
 
 // warmTimebankText is the mutual-aid credit this node earned by helping others, keyed by its node id.
@@ -223,8 +231,9 @@ func registerWarmWishRoutes(mux *http.ServeMux, node *core.P2PCareNode, self war
 
 	mux.HandleFunc("/api/confirm", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			WishID    string `json:"wish_id"`
-			Gratitude string `json:"gratitude"`
+			WishID    string          `json:"wish_id"`
+			Gratitude string          `json:"gratitude"`
+			Choice    *core.CareOffer `json:"choice"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.WishID == "" {
 			http.Error(w, "参数不完整", http.StatusBadRequest)
@@ -239,7 +248,13 @@ func registerWarmWishRoutes(mux *http.ServeMux, node *core.P2PCareNode, self war
 		if gratitude == "" {
 			gratitude = warmDefaultGratitude
 		}
-		cw, err := node.ConfirmWarmCare(req.WishID, gratitude)
+		var cw core.CareWish
+		var err error
+		if req.Choice == nil {
+			cw, err = node.ConfirmWarmCare(req.WishID, gratitude)
+		} else {
+			cw, err = node.ConfirmWarmOffer(req.WishID, gratitude, req.Choice)
+		}
 		if err != nil {
 			warmWriteError(w, err)
 			return

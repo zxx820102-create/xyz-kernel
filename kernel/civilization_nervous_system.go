@@ -18,7 +18,7 @@ import (
 //  4. Immutable Immune Execution (immune_upgrade.go): Panic-safe sandbox + non-author atomic swap
 //  5. Anticipatory Storage (unified_ultimate_store.go): 16-shard WAL + Write-Native Compression + Hebbian Prefetch
 //  6. Homeostasis + Brain + DNA Evolution (homeostasis_pid.go + jepa_world_model.go + living_organism_dna.go):
-//     Live telemetry continuously trains JEPA & drives elitist XY×XX DNA evolution back into the live system!
+//     JEPA requires explicit feedback. Candidate scores alone do not establish a production gain.
 type CivilizationNervousSystem struct {
 	mu           sync.RWMutex
 	Store        *UnifiedUltimateStore

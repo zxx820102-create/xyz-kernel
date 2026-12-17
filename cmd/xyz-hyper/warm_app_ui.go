@@ -69,10 +69,10 @@ const warmHumanAppHTML = `<!doctype html>
 
   <div id="tab-bounties" class="panel">
     <div class="card">
-      <div class="meta" style="margin-bottom:10px;"><span>托管悬赏 · 支持多人按贡献分赏、到期自动安全兜底</span><span id="myCredits" class="badge">我的可用积分：读取中…</span><span id="myTimebank" class="badge">我帮人得到的互助积分：读取中…</span></div>
+      <div class="meta" style="margin-bottom:10px;"><span>本机悬赏 · 发布后会锁定积分。此页面暂不支持结算或自动退款。</span><span id="myCredits" class="badge">我的可用积分：读取中…</span><span id="myTimebank" class="badge">我帮人得到的互助积分：读取中…</span></div>
       <div class="row">
         <input type="text" id="btTitle" style="flex:1" placeholder="发布一件值得一起完成的互助悬赏…" />
-        <input type="number" id="btAmt" style="width:90px;max-width:100%" value="15" />
+        <input type="number" id="btAmt" min="0.0001" step="0.0001" style="width:90px;max-width:100%" value="15" />
         <button class="primary" onclick="postBounty()">托管发布</button>
       </div>
     </div>
@@ -177,7 +177,7 @@ function renderWishes(d) {
   wishes.forEach(w => {
     const el = part(wl, 'div', 'item', '');
     part(el, 'div', 'item-body', w.text);
-    if (w.offer_message) part(el, 'div', 'offer-box', '来自 ' + w.offer_name + ' 的回应：' + w.offer_message);
+    if (w.status !== 'offered' && w.offer_message) part(el, 'div', 'offer-box', '来自 ' + w.offer_name + ' 的回应：' + w.offer_message);
     if (w.status === 'confirmed' && w.gratitude_note) part(el, 'div', 'offer-box', '许愿人的回信：' + w.gratitude_note);
     const row = part(el, 'div', 'meta', '来自 ' + (w.author_name || '朋友'));
     row.style.marginTop = '10px';
@@ -192,8 +192,15 @@ function renderWishes(d) {
         '已由许愿者感恩确认 · ' + w.helper_name + ' 获 1.0 积分' :
         '已确认 · 未计入真实互助（同一台电脑上的代帮，或旧记录）');
     } else if (w.status === 'offered') {
-      if (token) part(row, 'button', 'primary', '收到帮助 · 写一句回信', () => confirmCare(w.id));
-      else if (own) part(row, 'span', 'meta', '请回到许愿时的那个浏览器确认');
+      const offers = [w, ...(w.other_offers || [])];
+      if (!token && own) part(row, 'span', 'meta', '请回到许愿时的那个浏览器确认');
+      if (token && offers.length > 1) part(el, 'p', 'meta', '请选择你实际收到的帮助。只能确认一份，也可以先不选。');
+      if (offers.length === 8) part(el, 'p', 'meta', '已达到同时保留的回应上限，可能还有未列出的回应。');
+      offers.forEach(o => {
+        const who = (o.offer_name || '一位同行者') + (offers.length > 1 ? ' · ' + o.offer_by : '');
+        const box = part(el, 'div', 'offer-box', '来自 ' + who + ' 的回应：' + (o.offer_message || ''));
+        if (token) part(box, 'button', 'primary', '收到帮助 · 写一句回信', () => confirmCare(w.id, o));
+      });
     } else if (!token) {
       part(row, 'button', 'soft', '我来伸手帮一把', () => offerHelp(w.id));
       if (source && !own) part(row, 'button', 'soft', '把收到的心传下去', () => offerHelp(w.id, source));
@@ -269,19 +276,21 @@ async function offerHelp(id, source) {
   if (!r.ok) { alert(await r.text()); return; }
   refresh();
 }
-async function confirmCare(id) {
-  const note = prompt('想对帮你的人说一句什么？（可以留空）');
+async function confirmCare(id, o) {
+  const choice = {offer_by:o.offer_by, offer_name:o.offer_name, offer_message:o.offer_message};
+  const note = prompt('确认收到了「' + (o.offer_name || '一位同行者') + '」的帮助？可以写一句回信，也可以取消。');
   if (note === null) return;
   const r = await fetch('/api/confirm', {method:'POST', redirect:'error',
     headers:{'Content-Type':'application/json','X-Warm-Self':stored('warm-owner:' + id) || ''},
-    body:JSON.stringify({wish_id:id, gratitude:note.trim()})});
-  if (!r.ok) { alert(await r.text()); return; }
+    body:JSON.stringify({wish_id:id, gratitude:note.trim(), choice})});
+  if (!r.ok) { alert(await r.text()); if (r.status === 409) refresh(); return; }
   refresh();
 }
 async function postBounty() {
   const title = document.getElementById('btTitle').value.trim(); const amount = parseFloat(document.getElementById('btAmt').value);
-  if (!title || !amount) return;
-  await fetch('/api/bounty/post', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, amount})});
+  if (!title || !(amount > 0) || !document.getElementById('btAmt').checkValidity()) { alert('请输入标题和正数积分，最多保留四位小数。'); return; }
+  const result = await fetch('/api/bounty/post', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, amount})});
+  if (!result.ok) { alert(await result.text()); return; }
   document.getElementById('btTitle').value = ''; refresh();
 }
 async function verifyTask(id) {

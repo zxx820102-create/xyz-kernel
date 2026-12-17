@@ -43,11 +43,15 @@ type ShardedMmapWAL struct {
 	dir    string
 	mask   uint64
 	shards []*walShard
+	// Installed only by the owning store before publication. Runs under the
+	// shard lock after a successful tombstone, before a new put can interleave.
+	invalidatePublic func(key string)
 }
 
 type walShard struct {
 	recovered       *MmapZeroCopyIndex // hash-only base, owned by eng
-	afterCheckpoint func() error       // per-shard fault injection before WAL reset
+	appendLog       walAppender
+	afterCheckpoint func() error // per-shard fault injection before WAL reset
 	id              int
 	mu              sync.Mutex
 	walPath         string
@@ -243,6 +247,10 @@ func (sh *walShard) recoverFromDisk() error {
 		rawLine := sc.Text()
 		op, key, ok := parseWALLine(rawLine)
 		if !ok {
+			// A damaged middle record is not a torn tail. Never discard its suffix.
+			if sc.Scan() {
+				return fmt.Errorf("wal %s: interior corruption at byte %d", sh.walPath, validBytes)
+			}
 			tornTail = true
 			break
 		}
@@ -295,20 +303,12 @@ func (s *ShardedMmapWAL) PutDurable(key string, syncDisk bool) error {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 
-	f, err := os.OpenFile(sh.walPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
+	return sh.putLocked(k, syncDisk)
+}
+
+func (sh *walShard) putLocked(k string, syncDisk bool) error {
+	if err := sh.appendLog.append(sh.walPath, []byte(formatWALLine("P", k)), syncDisk); err != nil {
 		return err
-	}
-	_, wErr := f.WriteString(formatWALLine("P", k))
-	if wErr == nil && syncDisk {
-		wErr = f.Sync()
-	}
-	cErr := f.Close()
-	if wErr != nil {
-		return wErr
-	}
-	if cErr != nil {
-		return cErr
 	}
 	sh.eng.Put(k)
 	sh.live[k] = struct{}{}
@@ -328,23 +328,14 @@ func (s *ShardedMmapWAL) ForgetDurable(key string, syncDisk bool) error {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 
-	f, err := os.OpenFile(sh.walPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
+	if err := sh.appendLog.append(sh.walPath, []byte(formatWALLine("F", k)), syncDisk); err != nil {
 		return err
-	}
-	_, wErr := f.WriteString(formatWALLine("F", k))
-	if wErr == nil && syncDisk {
-		wErr = f.Sync()
-	}
-	cErr := f.Close()
-	if wErr != nil {
-		return wErr
-	}
-	if cErr != nil {
-		return cErr
 	}
 	sh.eng.Forget(k)
 	delete(sh.live, k)
+	if s.invalidatePublic != nil {
+		s.invalidatePublic(key)
+	}
 	return nil
 }
 

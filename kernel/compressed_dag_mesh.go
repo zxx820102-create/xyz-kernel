@@ -57,19 +57,20 @@ func NewCompressedDAGMesh() *CompressedDAGMesh {
 // PutBlobNativeCompressed compresses ONCE at write time (skipping compression if incompressible)
 // and deduplicates by uncompressed SHA-256.
 func (m *CompressedDAGMesh) PutBlobNativeCompressed(raw []byte) StoredBlob {
+	sb := m.prepareBlob(raw)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.publishBlob(sb)
+}
+
+// Preparing a write never makes it visible to readers or child nodes.
+func (m *CompressedDAGMesh) prepareBlob(raw []byte) StoredBlob {
 	sum := sha256.Sum256(raw)
 	id := hex.EncodeToString(sum[:])
-
-	m.mu.RLock()
-	if existing, ok := m.blobs[id]; ok {
-		m.mu.RUnlock()
-		m.mu.Lock()
-		m.dedupHits++
-		m.mu.Unlock()
-		return existing
+	prior, ok := m.GetWireReadyBlob(id)
+	if ok {
+		return prior
 	}
-	m.mu.RUnlock()
-
 	var sb StoredBlob
 	if ShouldBypassCompression(raw) {
 		wire := make([]byte, len(raw))
@@ -109,27 +110,32 @@ func (m *CompressedDAGMesh) PutBlobNativeCompressed(raw []byte) StoredBlob {
 		}
 	}
 
-	m.mu.Lock()
-	if existing, ok := m.blobs[id]; ok {
+	return sb
+}
+
+// Caller holds the mesh lock.
+func (m *CompressedDAGMesh) publishBlob(sb StoredBlob) StoredBlob {
+	if prior, ok := m.blobs[sb.RawSHA256]; ok {
 		m.dedupHits++
-		m.mu.Unlock()
-		return existing
+		return prior
 	}
-	m.blobs[id] = sb
+	m.blobs[sb.RawSHA256] = sb
 	m.totalRawB += int64(sb.RawSize)
 	m.totalWireB += int64(sb.WireSize)
-	m.mu.Unlock()
 	return sb
 }
 
 // ReadBlobRaw transparently inflates a write-native compressed blob and verifies its SHA-256.
 func (m *CompressedDAGMesh) ReadBlobRaw(rawSHA string) ([]byte, error) {
-	m.mu.RLock()
-	sb, ok := m.blobs[rawSHA]
-	m.mu.RUnlock()
+	sb, ok := m.GetWireReadyBlob(rawSHA)
 	if !ok {
 		return nil, fmt.Errorf("ERR_BLOB_NOT_FOUND:%s", rawSHA)
 	}
+	return sb.verifiedRaw()
+}
+
+func (sb StoredBlob) verifiedRaw() ([]byte, error) {
+	rawSHA := sb.RawSHA256
 	var out []byte
 	if sb.Compressed {
 		gr, err := gzip.NewReader(bytes.NewReader(sb.WireData))
@@ -146,7 +152,7 @@ func (m *CompressedDAGMesh) ReadBlobRaw(rawSHA string) ([]byte, error) {
 		copy(out, sb.WireData)
 	}
 	sum := sha256.Sum256(out)
-	if hex.EncodeToString(sum[:]) != rawSHA {
+	if len(out) != sb.RawSize || hex.EncodeToString(sum[:]) != rawSHA {
 		return nil, fmt.Errorf("ERR_BLOB_CORRUPT:%s", rawSHA)
 	}
 	return out, nil
@@ -164,22 +170,41 @@ func (m *CompressedDAGMesh) GetWireReadyBlob(rawSHA string) (StoredBlob, bool) {
 // AddMeshNode attaches a multi-parent, semantically-linked node to the Merkle DAG.
 // Validates that all referenced parents and payload blobs exist (fail-closed DAG integrity).
 func (m *CompressedDAGMesh) AddMeshNode(kind, author string, parents []string, payloadRaw []byte, links map[string]string) (DAGMeshNode, error) {
-	sb := m.PutBlobNativeCompressed(payloadRaw)
+	if err := m.checkRefs(parents, links); err != nil {
+		return DAGMeshNode{}, err
+	}
+	sb := m.prepareBlob(payloadRaw)
+	node := buildMeshNode(kind, author, parents, sb.RawSHA256, links)
+	m.publishNode(node, sb)
+	return node, nil
+}
 
+func (m *CompressedDAGMesh) publishNode(n DAGMeshNode, sb StoredBlob) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.publishBlob(sb)
+	m.nodes[n.NodeID] = n
+}
 
+// References are append-only. On restart check them after loading every shard.
+func (m *CompressedDAGMesh) checkRefs(parents []string, links map[string]string) error {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	for _, p := range parents {
 		if _, ok := m.nodes[p]; !ok {
-			return DAGMeshNode{}, fmt.Errorf("ERR_MISSING_PARENT_NODE:%s", p)
+			return fmt.Errorf("ERR_MISSING_PARENT_NODE:%s", p)
 		}
 	}
 	for rel, target := range links {
 		if _, ok := m.nodes[target]; !ok {
-			return DAGMeshNode{}, fmt.Errorf("ERR_MISSING_LINK_TARGET:%s->%s", rel, target)
+			return fmt.Errorf("ERR_MISSING_LINK_TARGET:%s->%s", rel, target)
 		}
 	}
 
+	return nil
+}
+
+func buildMeshNode(kind, author string, parents []string, payloadID string, links map[string]string) DAGMeshNode {
 	sortedParents := append([]string(nil), parents...)
 	sort.Strings(sortedParents)
 
@@ -188,7 +213,7 @@ func (m *CompressedDAGMesh) AddMeshNode(kind, author string, parents []string, p
 	writeLP(h, "xyz-dag-node-v2")
 	writeLP(h, kind)
 	writeLP(h, author)
-	writeLP(h, sb.RawSHA256)
+	writeLP(h, payloadID)
 	for _, p := range sortedParents {
 		writeLP(h, p)
 	}
@@ -214,11 +239,10 @@ func (m *CompressedDAGMesh) AddMeshNode(kind, author string, parents []string, p
 		Kind:    kind,
 		Author:  author,
 		Parents: sortedParents,
-		Payload: sb.RawSHA256,
+		Payload: payloadID,
 		Links:   cpLinks,
 	}
-	m.nodes[nodeID] = node
-	return node, nil
+	return node
 }
 
 // MeshStats reports write-native compression savings and graph topology size.

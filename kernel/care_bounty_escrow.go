@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"math"
+	"maps"
 )
 
 // BountySubmission represents one helper's real contribution toward a shared Care Bounty.
@@ -45,23 +45,51 @@ func NewCareBountyBook() *CareBountyBook {
 	}
 }
 
+// Credit retains the original no-result API. Invalid credits have no effect.
+// New callers should use CreditChecked to receive the reason.
 func (b *CareBountyBook) Credit(actorID string, amount float64) {
-	if actorID != "" && amount > 0 {
-		b.Balances[actorID] += amount
+	_ = b.CreditChecked(actorID, amount)
+}
+
+func (b *CareBountyBook) CreditChecked(actorID string, amount float64) error {
+	if actorID == "" || b.Balances == nil || amount <= 0 {
+		return fmt.Errorf("ERR_BOUNTY_INVALID_ARGS")
 	}
+	units, err := bountyUnits(amount)
+	if err != nil {
+		return err
+	}
+	next, err := addBountyUnits(b.Balances[actorID], units)
+	if err != nil {
+		return err
+	}
+	b.Balances[actorID] = next
+	return nil
 }
 
 // PostBounty locks `amount` from sponsor's Care Credits into escrow until settled or refunded.
 func (b *CareBountyBook) PostBounty(sponsorID, title string, amount float64, nowUnix, deadlineUnix, graceSec int64) (*CareBounty, error) {
-	if sponsorID == "" || title == "" || amount <= 0 || deadlineUnix <= nowUnix {
+	if sponsorID == "" || title == "" || amount <= 0 || deadlineUnix <= nowUnix || !validBountyExpiry(deadlineUnix, graceSec) || b.Balances == nil || b.Bounties == nil {
 		return nil, fmt.Errorf("ERR_BOUNTY_INVALID_ARGS")
 	}
-	if b.Balances[sponsorID] < amount {
-		return nil, fmt.Errorf("ERR_BOUNTY_INSUFFICIENT_CREDITS: have=%.2f need=%.2f", b.Balances[sponsorID], amount)
+	lock, err := bountyUnits(amount)
+	if err != nil {
+		return nil, err
 	}
-	b.Balances[sponsorID] -= amount
+	have, err := balanceUnits(b.Balances[sponsorID])
+	if err != nil {
+		return nil, err
+	}
+	if have < lock {
+		return nil, fmt.Errorf("ERR_BOUNTY_INSUFFICIENT_CREDITS: have=%.4f need=%.4f", b.Balances[sponsorID], amount)
+	}
+
 	sum := sha256.Sum256([]byte(fmt.Sprintf("xyz-bounty-v1|%s|%s|%.4f|%d", sponsorID, title, amount, nowUnix)))
 	id := hex.EncodeToString(sum[:8])
+	if _, exists := b.Bounties[id]; exists {
+		return nil, fmt.Errorf("ERR_BOUNTY_DUPLICATE")
+	}
+	b.Balances[sponsorID] = bountyAmount(have - lock)
 	bt := &CareBounty{
 		ID:           id,
 		SponsorID:    sponsorID,
@@ -79,7 +107,7 @@ func (b *CareBountyBook) PostBounty(sponsorID, title string, amount float64, now
 // SubmitWork lets any number of independent helpers participate in the same bounty before deadline.
 func (b *CareBountyBook) SubmitWork(bountyID, helperID, summary string, nowUnix int64) error {
 	bt, ok := b.Bounties[bountyID]
-	if !ok {
+	if !ok || bt == nil {
 		return fmt.Errorf("ERR_BOUNTY_NOT_FOUND:%s", bountyID)
 	}
 	if bt.Status != "open" {
@@ -91,6 +119,9 @@ func (b *CareBountyBook) SubmitWork(bountyID, helperID, summary string, nowUnix 
 	if helperID == "" || helperID == bt.SponsorID || summary == "" {
 		return fmt.Errorf("ERR_BOUNTY_INVALID_HELPER_OR_SELF")
 	}
+	if bt.Submissions == nil {
+		bt.Submissions = make(map[string]BountySubmission)
+	}
 	bt.Submissions[helperID] = BountySubmission{HelperID: helperID, Summary: summary, SubmittedAt: nowUnix}
 	return nil
 }
@@ -99,7 +130,7 @@ func (b *CareBountyBook) SubmitWork(bountyID, helperID, summary string, nowUnix 
 // one or more verified submitters according to sponsor-chosen weights (eliminating winner-takes-all!).
 func (b *CareBountyBook) AwardSplit(bountyID, callerID string, shares map[string]float64) (map[string]float64, error) {
 	bt, ok := b.Bounties[bountyID]
-	if !ok {
+	if !ok || bt == nil {
 		return nil, fmt.Errorf("ERR_BOUNTY_NOT_FOUND:%s", bountyID)
 	}
 	if bt.Status != "open" {
@@ -108,28 +139,35 @@ func (b *CareBountyBook) AwardSplit(bountyID, callerID string, shares map[string
 	if callerID != bt.SponsorID {
 		return nil, fmt.Errorf("ERR_ONLY_SPONSOR_MAY_AWARD")
 	}
-	if len(shares) == 0 {
-		return nil, fmt.Errorf("ERR_EMPTY_SHARES")
+	return b.settleBounty(bt, shares)
+}
+
+// Preflight every balance before changing the ledger. Like PostBounty, the
+// caller must serialize mutations (the HTTP handler owns the route lock).
+func (b *CareBountyBook) settleBounty(bt *CareBounty, shares map[string]float64) (map[string]float64, error) {
+	pot, err := bountyUnits(bt.EscrowAmount)
+	if err != nil || pot <= 0 || b.Balances == nil {
+		return nil, fmt.Errorf("ERR_BOUNTY_INVALID_ESCROW")
 	}
-	totalW := 0.0
-	for helperID, w := range shares {
-		if w <= 0 {
-			return nil, fmt.Errorf("ERR_NON_POSITIVE_SHARE:%s", helperID)
+	parts, total, err := bountyWeights(bt, shares)
+	if err != nil {
+		return nil, err
+	}
+	allocateBounty(pot, parts, total)
+	payouts := make(map[string]float64, len(parts))
+	balances := make(map[string]float64, len(parts))
+	for _, p := range parts {
+		balance, err := addBountyUnits(b.Balances[p.id], p.units)
+		if err != nil {
+			return nil, err
 		}
-		if _, submitted := bt.Submissions[helperID]; !submitted {
-			return nil, fmt.Errorf("ERR_HELPER_DID_NOT_SUBMIT:%s", helperID)
-		}
-		totalW += w
+		balances[p.id] = balance
+		payouts[p.id] = bountyAmount(p.units)
 	}
-	payouts := make(map[string]float64, len(shares))
-	for helperID, w := range shares {
-		amt := math.Round((bt.EscrowAmount*(w/totalW))*10000) / 10000
-		payouts[helperID] = amt
-		b.Balances[helperID] += amt
-	}
+	maps.Copy(b.Balances, balances)
 	bt.Payouts = payouts
 	bt.Status = "settled"
-	return payouts, nil
+	return maps.Clone(payouts), nil
 }
 
 // ResolveExpired enforces time-safety after DeadlineUnix + GraceSec:
@@ -137,27 +175,31 @@ func (b *CareBountyBook) AwardSplit(bountyID, callerID string, shares map[string
 //   - Unresolved submissions after grace period -> fair equal split across all submitters (anti-ghosting!).
 func (b *CareBountyBook) ResolveExpired(bountyID string, nowUnix int64) (string, error) {
 	bt, ok := b.Bounties[bountyID]
-	if !ok {
+	if !ok || bt == nil {
 		return "", fmt.Errorf("ERR_BOUNTY_NOT_FOUND:%s", bountyID)
 	}
 	if bt.Status != "open" {
 		return bt.Status, nil
 	}
+	if !validBountyExpiry(bt.DeadlineUnix, bt.GraceSec) {
+		return "", fmt.Errorf("ERR_BOUNTY_INVALID_EXPIRY")
+	}
 	if nowUnix <= bt.DeadlineUnix+bt.GraceSec {
 		return "", fmt.Errorf("ERR_BOUNTY_NOT_YET_EXPIRED")
 	}
 	if len(bt.Submissions) == 0 {
-		b.Balances[bt.SponsorID] += bt.EscrowAmount
+		if err := b.CreditChecked(bt.SponsorID, bt.EscrowAmount); err != nil {
+			return "", err
+		}
 		bt.Status = "refunded"
 		return "refunded", nil
 	}
-	// Anti-ghosting fair split among all helpers who submitted before the deadline!
-	share := bt.EscrowAmount / float64(len(bt.Submissions))
-	bt.Payouts = make(map[string]float64, len(bt.Submissions))
-	for helperID := range bt.Submissions {
-		bt.Payouts[helperID] = share
-		b.Balances[helperID] += share
+	shares := make(map[string]float64, len(bt.Submissions))
+	for id := range bt.Submissions {
+		shares[id] = 1
 	}
-	bt.Status = "settled"
+	if _, err := b.settleBounty(bt, shares); err != nil {
+		return "", err
+	}
 	return "settled_anti_ghost", nil
 }

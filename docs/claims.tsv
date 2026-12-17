@@ -92,3 +92,6 @@ nanosecond	cmd/xyz-hyper/multispectrum.go:39	-	无出处·待维护者定措辞	
 5000	cmd/xyz-hyper/warm_commons.go:36	代码常量，定义处自证	常量·非主张	maxWhyNodes         = 5000
 4096	cmd/xyz-hyper/heal_portal.go:255	-	常量·非主张	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 8799	cmd/xyz-hyper/heal_portal.go:351	-	常量·非主张	runHealingPortal(argOr(a, 2, "127.0.0.1:8799"), lan)
+4096	cmd/xyz-memory/local.go:16	-	常量·非主张	maxQuery   = 4096
+4096	cmd/xyz-memory/local.go:21	-	常量·非主张	errQuery    = errors.New("enter one non-empty search term of at most 4096 UTF-8 bytes")
+20000	cmd/xyz-memory/records.go:17	-	常量·非主张	maxRecords = 20000

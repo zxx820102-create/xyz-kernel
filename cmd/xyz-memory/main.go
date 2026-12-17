@@ -1,0 +1,175 @@
+// Command xyz-memory seals one bounded document into a local XYZE capsule.
+// It never sends data to a model, records a history, or opens a network port.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+)
+
+var (
+	errUsage = errors.New(`usage: xyz-memory COMMAND --key FILE [options]
+  init-key                       create a new 32-byte random key
+  import --out NEW.xyze          seal xyz.memory.v1 from piped stdin
+  verify --in FILE.xyze          validate and print only the count
+  list --in FILE.xyze            IDs only, terminal required
+  show --in FILE.xyze --id ID    reveal one entry on a trusted terminal
+  find --in FILE.xyze            read a search term at the terminal, list matches
+  merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
+  drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained`)
+	errTTY     = errors.New("private display requires a terminal")
+	errUnknown = errors.New("no record with this ID")
+)
+
+type options struct {
+	command, key, in, out, id, with string
+}
+
+func parse(args []string) (options, error) {
+	if len(args) == 0 || len(args)%2 != 1 {
+		return options{}, errUsage
+	}
+	fields := map[string][]string{
+		"init-key": {"--key"},
+		"import":   {"--key", "--out"},
+		"verify":   {"--key", "--in"},
+		"list":     {"--key", "--in"},
+		"find":     {"--key", "--in"},
+		"merge":    {"--key", "--in", "--with", "--out"},
+		"show":     {"--key", "--in", "--id"},
+		"drop":     {"--key", "--in", "--id", "--out"},
+	}
+	required, ok := fields[args[0]]
+	if !ok || len(args) != 1+2*len(required) {
+		return options{}, errUsage
+	}
+	flags := make(map[string]string)
+	for i := 1; i < len(args); i += 2 {
+		name, value := args[i], args[i+1]
+		if !slices.Contains(required, name) || value == "" || flags[name] != "" {
+			return options{}, errUsage
+		}
+		flags[name] = value
+	}
+	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"]}
+	if o.id != "" && !digest.MatchString(o.id) {
+		return options{}, errUsage
+	}
+	for _, path := range []string{o.in, o.out, o.with} {
+		if path != "" && filepath.Ext(path) != ".xyze" {
+			return options{}, errUsage
+		}
+	}
+	return o, nil
+}
+
+func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
+	var raw []byte
+	var err error
+	if o.command == "import" {
+		raw, err = io.ReadAll(io.LimitReader(stdin, maxJSON+1))
+		if err != nil {
+			return nil, errFormat
+		}
+	} else {
+		raw, err = openMemory(o.in, key)
+		if err != nil {
+			return nil, err
+		}
+	}
+	rows, err := decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	if o.command == "import" {
+		if len(rows) == 0 {
+			return nil, errFormat
+		}
+		if err := seal(o.out, key, raw); err != nil {
+			return nil, err
+		}
+	}
+	return rows, nil
+}
+
+func output(o options, rows []record, key [32]byte, out io.Writer) error {
+	switch o.command {
+	case "list":
+		for _, r := range rows {
+			if _, err := fmt.Fprintln(out, r["id"]); err != nil {
+				return err
+			}
+		}
+		return nil
+	case "show", "drop":
+		i := slices.IndexFunc(rows, func(r record) bool { return r["id"] == o.id })
+		if i < 0 {
+			return errUnknown
+		}
+		if o.command == "show" {
+			// All labels are ASCII. Quote the text to neutralize terminal controls.
+			r := rows[i]
+			_, err := fmt.Fprintf(out, "id=%s source=%s source_sha256=%s role=%s text=%q\n", r["id"], r["source"], r["source_sha256"], r["role"], r["text"])
+			return err
+		}
+		rows = append(rows[:i:i], rows[i+1:]...)
+		raw, err := encodeRows(rows)
+		if err != nil {
+			return err
+		}
+		if err := seal(o.out, key, raw); err != nil {
+			return err
+		}
+
+	}
+	_, err := fmt.Fprintln(out, len(rows))
+	return err
+}
+
+func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) error {
+	o, err := parse(args)
+	if err != nil {
+		return err
+	}
+	if o.command == "find" && (!inTTY || !outTTY) {
+		return errTTY
+	}
+	if (o.command == "show" || o.command == "list") && !outTTY {
+		return errTTY
+	}
+	if o.command == "import" && inTTY {
+		return errUsage
+	}
+	if o.command == "init-key" {
+		return initialize(o.key)
+	}
+	key, err := loadKey(o.key)
+	if err != nil {
+		return err
+	}
+	rows, err := collect(o, key, stdin)
+	if err != nil {
+		return err
+	}
+	if o.command == "find" {
+		return find(rows, stdin, out)
+	}
+	if o.command == "merge" {
+		rows, err = merge(o, key, rows)
+		if err != nil {
+			return err
+		}
+	}
+	return output(o, rows, key, out)
+}
+
+func main() {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout, terminal(os.Stdin), terminal(os.Stdout)); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

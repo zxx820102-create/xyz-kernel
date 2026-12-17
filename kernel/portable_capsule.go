@@ -270,6 +270,14 @@ func buildCoWCapsule(layers []*CoWLayer, store *ContentBlobStore, priv ed25519.P
 		FormatVersion: "xyz-v2-universal",
 		Blobs:         make(map[string][]byte),
 	}
+	if store == nil {
+		return capObj, fmt.Errorf("ERR_XYZ_LAYER_STORE")
+	}
+	store.graph.Lock()
+	defer store.graph.Unlock()
+	if err := checkCoWExport(layers, store); err != nil {
+		return capObj, err
+	}
 	for _, l := range layers {
 		l.mu.RLock()
 		meta := CapsuleBranchMeta{
@@ -379,6 +387,12 @@ func hydrateVerifiedCapsuleLayers(capObj PortableCapsule) (*ContentBlobStore, ma
 		if b.Parent != "" {
 			layers[b.Name].Parent = layers[b.Parent]
 		}
+	}
+	// v2 carries overlays, not historical fork points. A verified import
+	// establishes a fresh baseline for subsequent in-memory changes.
+	cache := make(map[*CoWLayer]*cowView)
+	for _, l := range layers {
+		l.ancestor = captureCoWView(l.Parent, cache)
 	}
 	return store, layers, nil
 }

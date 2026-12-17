@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"fmt"
+	"sort"
 	"testing"
 	"time"
 )
@@ -17,37 +18,49 @@ func TestBloomInvertedIndexTenThousandXPhaseTransition(t *testing.T) {
 		}
 	}
 
-	// 1. Verify exact functional parity between O(N) linear scan and O(1) Bloom+Inverted Index
-	tLin := time.Now()
-	linHits := LinearScanBaseline(idx.docs, "cosmic-needle-88888")
-	linDur := time.Since(tLin)
-
-	const qRuns = 10000
-	tIdx := time.Now()
-	var idxHits []uint32
-	for i := 0; i < qRuns; i++ {
-		idxHits = idx.QueryO1("cosmic-needle-88888")
-	}
-	idxPerOp := time.Since(tIdx) / qRuns
-
-	if len(linHits) != 1 || len(idxHits) != 1 || linHits[0] != 88888 || idxHits[0] != 88888 {
-		t.Fatalf("parity mismatch: lin=%v idx=%v", linHits, idxHits)
-	}
-
-	// Absent-key Bloom rejection speed
-	tMiss := time.Now()
-	for i := 0; i < qRuns; i++ {
-		if got := idx.QueryO1("definitely-absent-cosmos-key"); len(got) != 0 {
-			t.Fatalf("unexpected hit for absent key: %v", got)
+	// One scheduling pause on the scan or the query batch distorted the old
+	// single observation. Retain the same dataset, hit, miss and 1000x bar.
+	const query = "cosmic-needle-88888"
+	timeBatch := func(label string, begin int, f func() []uint32, want bool) float64 {
+		t.Helper()
+		for n := begin; n <= begin*128; n *= 2 {
+			start := time.Now()
+			for i := 0; i < n; i++ {
+				hits := f()
+				if (want && (len(hits) != 1 || hits[0] != 88888)) || (!want && len(hits) != 0) {
+					t.Fatalf("%s parity mismatch: %v", label, hits)
+				}
+			}
+			elapsed := time.Since(start)
+			if elapsed >= 20*time.Millisecond {
+				return float64(elapsed.Nanoseconds()) / float64(n)
+			}
 		}
+		t.Fatalf("%s timer unavailable", label)
+		return 0
 	}
-	missPerOp := time.Since(tMiss) / qRuns
-
-	speedup := float64(linDur) / float64(idxPerOp)
-	if speedup < 1000.0 {
-		t.Fatalf("expected >=1000x phase transition at N=100K, got %.1fx (lin=%s idx=%s)", speedup, linDur, idxPerOp)
+	scan := func() float64 {
+		return timeBatch("scan", 1, func() []uint32 { return LinearScanBaseline(idx.docs, query) }, true)
 	}
-	t.Logf("ALGORITHMIC PHASE TRANSITION (N=%d docs): O(N) Linear=%s -> O(1) Hit=%s (SPEEDUP=%.0fx) | Bloom Reject=%s (SPEEDUP=%.0fx)",
-		N, linDur.Round(time.Microsecond), idxPerOp.Round(time.Nanosecond), speedup,
-		missPerOp.Round(time.Nanosecond), float64(linDur)/float64(missPerOp))
+	hit := func() float64 { return timeBatch("hit", 10000, func() []uint32 { return idx.QueryO1(query) }, true) }
+	var ratios [6]float64
+	for i := range ratios {
+		var linear, indexed float64
+		if i%2 == 0 {
+			linear = scan()
+			indexed = hit()
+		} else {
+			indexed = hit()
+			linear = scan()
+		}
+		ratios[i] = linear / indexed
+		t.Logf("pair=%d scan_first=%t linear_ns=%.2f hit_ns=%.2f ratio=%.2f", i+1, i%2 == 0, linear, indexed, ratios[i])
+	}
+	miss := timeBatch("miss", 10000, func() []uint32 { return idx.QueryO1("definitely-absent-cosmos-key") }, false)
+	sort.Float64s(ratios[:])
+	median := (ratios[2] + ratios[3]) / 2
+	t.Logf("N=%d median speedup=%.1fx miss_ns=%.2f", N, median, miss)
+	if median < 1000.0 {
+		t.Fatalf("expected median >=1000x at N=100K, got %.1fx", median)
+	}
 }

@@ -6,10 +6,17 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+  audit:
+    uses: ./.github/workflows/security.yml
   release:
+    needs: [verify, audit]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.23'
+          go-version: 'stable'
           cache: false
 
       - name: Build 4-Platform Binaries + Universal .xyz Capsule + SHA256SUMS

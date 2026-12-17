@@ -1,6 +1,6 @@
 # XYZ Sovereign Living Kernel (`xyz-kernel`)
 
-A zero-dependency, cross-platform (macOS / Linux / Windows / WebAssembly) systems kernel with bit-for-bit 4-language `.xyz` v2.0 container verification, nanosecond storage, forward-secret transport, and closed-loop JEPA + MAP-Elites self-evolution.
+A zero-dependency, cross-platform (macOS / Linux / Windows / WebAssembly) systems kernel with bit-for-bit 4-language `.xyz` v2.0 container verification, local storage, forward-secret transport, and experimental JEPA and MAP-Elites components. Online training requires explicit observations. Local benchmark results do not deploy a change.
 
 > **Read this first — run everything from inside the repo folder.** Commands such as `make next`, `./bin/xyz-hyper gate` or `./bin/xyz-hyper heal` use paths relative to the repository, so open a terminal and `cd` into your clone of `xyz-kernel` (the folder that contains `go.mod` and `TASKS.json`) before typing anything. Typing `./bin/...` from your home folder fails with "no such file".
 > The binary is built by `make build` and lands at `./bin/xyz-hyper` (a git-ignored folder, so it does not exist until you build). The files named `xyz-hyper-darwin-arm64`, `xyz-hyper-linux-amd64` and `xyz-hyper-windows-amd64.exe` on the GitHub Release page are the same program: download one, then run it from the repo folder with its full path, e.g. `./xyz-hyper-darwin-arm64 help`. Wrong command? It prints the exact absolute usage and the folder to `cd` into.

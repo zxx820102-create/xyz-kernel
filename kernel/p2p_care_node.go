@@ -26,21 +26,22 @@ import (
 //  2. ONLY the wish-maker confirms help was genuinely received (ConfirmCareReceived -> Status="confirmed",
 //     issuing an Ed25519 receipt, awarding +1.0 Timebank Credit to helper, and lifting the Love Index!)
 type CareWish struct {
-	ID            string  `json:"id"`
-	AuthorID      string  `json:"author_id"`
-	AuthorName    string  `json:"author_name"`
-	Text          string  `json:"text"`
-	CreatedAt     int64   `json:"created_at"`
-	Status        string  `json:"status"` // "open", "offered", "confirmed"
-	OfferBy       string  `json:"offer_by,omitempty"`
-	OfferName     string  `json:"offer_name,omitempty"`
-	OfferMessage  string  `json:"offer_message,omitempty"`
-	GratitudeNote string  `json:"gratitude_note,omitempty"`
-	FulfilledBy   string  `json:"fulfilled_by,omitempty"`
-	HelperName    string  `json:"helper_name,omitempty"`
-	PassedTo      string  `json:"passed_to,omitempty"` // destination of one voluntary onward offer
-	ReceiptID     string  `json:"receipt_id,omitempty"`
-	TimebankStake float64 `json:"timebank_stake,omitempty"` // optional mutual-aid credit pledged by wish-maker
+	ID            string        `json:"id"`
+	AuthorID      string        `json:"author_id"`
+	AuthorName    string        `json:"author_name"`
+	Text          string        `json:"text"`
+	CreatedAt     int64         `json:"created_at"`
+	Status        string        `json:"status"` // "open", "offered", "confirmed"
+	OfferBy       string        `json:"offer_by,omitempty"`
+	OfferName     string        `json:"offer_name,omitempty"`
+	OfferMessage  string        `json:"offer_message,omitempty"`
+	OtherOffers   careOfferTail `json:"other_offers,omitempty"`
+	GratitudeNote string        `json:"gratitude_note,omitempty"`
+	FulfilledBy   string        `json:"fulfilled_by,omitempty"`
+	HelperName    string        `json:"helper_name,omitempty"`
+	PassedTo      string        `json:"passed_to,omitempty"` // destination of one voluntary onward offer
+	ReceiptID     string        `json:"receipt_id,omitempty"`
+	TimebankStake float64       `json:"timebank_stake,omitempty"` // optional mutual-aid credit pledged by wish-maker
 	// AuthorPub and ReceiptSig (hex) carry the full Ed25519 material behind ReceiptID so any
 	// peer can verify the maker's confirmation instead of trusting a synced counter.
 	Clock      uint64 `json:"clock"`
@@ -215,6 +216,9 @@ func (n *P2PCareNode) offerLocked(wishID, helperID, helperName, offerMessage str
 	if w.Status == "confirmed" {
 		return w, nil
 	}
+	if w.OtherOffers != "" {
+		return CareWish{}, ErrCareOfferChoice
+	}
 	prev := w
 	w.Status = "offered"
 	w.OfferBy = helperID
@@ -242,7 +246,7 @@ func (n *P2PCareNode) confirmLocked(wishID, confirmerID, gratitudeNote string) (
 	if !ok {
 		return CareWish{}, fmt.Errorf("ERR_WISH_NOT_FOUND:%s", wishID)
 	}
-	if confirmerID != w.AuthorID {
+	if confirmerID != w.AuthorID || n.state.NodeID != w.AuthorID {
 		return CareWish{}, fmt.Errorf("ERR_ONLY_WISH_MAKER_MAY_CONFIRM")
 	}
 	if w.OfferBy == "" {
@@ -251,7 +255,11 @@ func (n *P2PCareNode) confirmLocked(wishID, confirmerID, gratitudeNote string) (
 	if w.Status == "confirmed" {
 		return w, nil
 	}
+	if w.OtherOffers != "" {
+		return CareWish{}, ErrCareOfferChoice
+	}
 	prev, prevLove := w, n.state.LoveIndex
+	prevCredit, hadCredit := n.state.TimebankCredits[w.OfferBy]
 	sig := ed25519.Sign(n.priv, careConfirmMsgV2(w.ID, w.OfferBy, w.OfferName, gratitudeNote))
 	w.Status = "confirmed"
 	w.FulfilledBy = w.OfferBy
@@ -272,7 +280,11 @@ func (n *P2PCareNode) confirmLocked(wishID, confirmerID, gratitudeNote string) (
 	if err := n.persistLocked(); err != nil {
 		n.state.Wishes[wishID] = prev
 		if real {
-			n.state.TimebankCredits[w.OfferBy] -= reward
+			if hadCredit {
+				n.state.TimebankCredits[w.OfferBy] = prevCredit
+			} else {
+				delete(n.state.TimebankCredits, w.OfferBy)
+			}
 		}
 		n.state.LoveIndex = prevLove
 		return CareWish{}, fmt.Errorf("%w: %w", ErrCarePersist, err)

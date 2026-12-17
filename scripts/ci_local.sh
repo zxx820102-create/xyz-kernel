@@ -16,6 +16,7 @@ echo "PASS: gofmt clean & 0 external dependencies"
 
 echo "=== [2/4] Full Verify-All (vet, -race, coverage ratchet, deadcode, gate, doctor, nervous, 3-lang .xyz + tamper) ==="
 make verify-all
+make evidence
 
 echo "=== [3/4] 4-Platform Cross-Compile Check (Linux + Windows + macOS + WASM, \$0 local) ==="
 GOOS=linux   GOARCH=amd64 go build -o /dev/null ./cmd/xyz-hyper
@@ -28,4 +29,4 @@ echo "=== [4/4] Quick Security Fuzz Smoke (1s x 3 targets, skip duplicate unit t
 go test -run='^$' -fuzz=FuzzSanitizeCapsulePath -fuzztime=1s ./kernel >/dev/null
 go test -run='^$' -fuzz=FuzzVerifyAndGunzipCapsule -fuzztime=1s ./kernel >/dev/null
 go test -run='^$' -fuzz=FuzzExecuteXYZLang -fuzztime=1s ./kernel >/dev/null
-echo "LOCAL CI PASS: 100% self-certified locally with 0 GitHub Actions minutes consumed!"
+echo "LOCAL CI PASS: local checks passed. Native CI results are separate."

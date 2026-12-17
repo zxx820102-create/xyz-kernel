@@ -10,10 +10,14 @@ import (
 // A peer can offer help on an open local wish, but cannot write on the
 // author's behalf. Apply just the offer, using the author's own clock.
 func mergeLocalOffer(local, peer CareWish) CareWish {
+	if local.Status == "offered" && peer.Status == "offered" && local.Clock == peer.Clock {
+		return joinCareOffers(local, peer)
+	}
 	if local.Status == "open" && peer.Status == "offered" && peer.Clock > local.Clock &&
 		peer.OfferBy != "" && peer.OfferBy != local.AuthorID {
 		local.Status = "offered"
 		local.OfferBy, local.OfferName, local.OfferMessage = peer.OfferBy, peer.OfferName, peer.OfferMessage
+		local.OtherOffers = peer.OtherOffers
 		local.Clock++
 	}
 	return local
@@ -38,7 +42,9 @@ func mergePeerWish(local, peer CareWish) CareWish {
 		local.PassedTo = passed
 		return local
 	}
-	if peer.Clock > local.Clock || (peer.Clock == local.Clock && peer.FulfilledBy != "" && local.FulfilledBy == "") {
+	if local.Status == "offered" && peer.Status == "offered" && local.Clock == peer.Clock {
+		local = joinCareOffers(local, peer)
+	} else if peer.Clock > local.Clock || (peer.Clock == local.Clock && peer.FulfilledBy != "" && local.FulfilledBy == "") {
 		local = peer
 	}
 	local.PassedTo = passed
@@ -127,7 +133,7 @@ func (n *P2PCareNode) MergeRemoteStateErr(remote CareNodeState) (changed, reject
 // screenPeerWish 对一条同伴来的愿做合并前的全部核验。ok=false 表示整条拒收；
 // 核不过的"已确认"返回降级后的愿（Status 为 offered/open），verifiedNew 表示这是本机第一次核过的确认。
 func (n *P2PCareNode) screenPeerWish(rw, lw CareWish, exists bool) (out CareWish, verifiedNew, ok bool) {
-	if ValidatePeerWish(rw) != nil || !authorPubOK(rw) {
+	if ValidatePeerWish(rw) != nil || !authorPubOK(rw) || !validCareOffers(rw) {
 		return rw, false, false
 	}
 	if exists && lw.AuthorPub != "" && rw.AuthorPub != "" && lw.AuthorPub != rw.AuthorPub {

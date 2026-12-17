@@ -265,7 +265,7 @@ func TestPrivateWriteSitesAreAclCovered(t *testing.T) {
 		"main.go":                "只有注释提到 0600，实际写盘走 writeTokenFile / AtomicWriteFile",
 		"winacl_other.go":        "只有注释提到 0600/0700",
 	}
-	for _, root := range []string{".", filepath.Join("..", "cmd", "xyz-hyper")} {
+	for _, root := range []string{".", filepath.Join("..", "cmd", "xyz-hyper"), filepath.Join("..", "cmd", "xyz-memory")} {
 		ents, err := os.ReadDir(root)
 		if err != nil {
 			t.Fatal(err)

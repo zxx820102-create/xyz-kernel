@@ -2,9 +2,9 @@ name: Security & Supply-Chain Audit
 
 # Public open-source security & supply-chain audit (free on public GitHub repositories).
 on:
+  workflow_call:
   push:
     branches: [ main ]
-    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
