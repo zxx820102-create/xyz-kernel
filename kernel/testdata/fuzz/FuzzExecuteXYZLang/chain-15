@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 钢缆滚过深槽曳引轮把轿厢往上拉\nPUSH 真空管（热电子管）处理的电信号\nADD\nY.HASH\nHALT")

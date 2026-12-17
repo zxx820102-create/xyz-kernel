@@ -1,0 +1,360 @@
+{
+  "Algorithm": "chain-v1",
+  "SrcSHA": "457cade91a53f9d02326740687aeda4736fbefacf7a8a9bf2fe7702317c1836f",
+  "ProjectionSHA": "71daa577554a59feaadf1ae3a51c56882fa50e5a5c486e4c36a9aa7f0d433945",
+  "A": {
+    "Num": 16,
+    "Den": 25,
+    "Pct": "64.0%",
+    "WeakComponents": 2,
+    "WishReach": {
+      "Num": 1,
+      "Den": 3,
+      "Pct": "33.3%"
+    },
+    "ByGrade": {
+      "假说": {
+        "Num": 0,
+        "Den": 2,
+        "Pct": "0.0%"
+      },
+      "原句直说": {
+        "Num": 16,
+        "Den": 23,
+        "Pct": "69.6%"
+      }
+    },
+    "ByVerdict": {
+      "半撑": {
+        "Num": 0,
+        "Den": 1,
+        "Pct": "0.0%"
+      },
+      "撑": {
+        "Num": 16,
+        "Den": 24,
+        "Pct": "66.7%"
+      }
+    },
+    "Cuts": [
+      {
+        "seg": "Z0",
+        "key": "Z0-1",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 0,
+        "LostNodes": 12,
+        "LostOtherSteps": 15
+      },
+      {
+        "seg": "Z0",
+        "key": "Z0-2",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 11,
+        "LostNodes": 4,
+        "LostOtherSteps": 4
+      },
+      {
+        "seg": "",
+        "key": "15",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 13,
+        "LostNodes": 2,
+        "LostOtherSteps": 2
+      },
+      {
+        "seg": "S",
+        "key": "16",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 14,
+        "LostNodes": 1,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "19",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 14,
+        "LostNodes": 2,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "20",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 15,
+        "LostNodes": 1,
+        "LostOtherSteps": 0
+      },
+      {
+        "seg": "S",
+        "key": "24",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 12,
+        "LostNodes": 2,
+        "LostOtherSteps": 3
+      },
+      {
+        "seg": "S",
+        "key": "25",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 14,
+        "LostNodes": 1,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "30中<>&/\"\\\u0001  ",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 16,
+        "After": 15,
+        "LostNodes": 1,
+        "LostOtherSteps": 0
+      }
+    ]
+  },
+  "B": {
+    "Regular": {
+      "Num": 19,
+      "Den": 25,
+      "Pct": "76.0%"
+    },
+    "Pending": {
+      "Num": 3,
+      "Den": 3,
+      "Pct": "100.0%"
+    },
+    "ViaPending": 3,
+    "Num": 22,
+    "Den": 28,
+    "Pct": "78.6%",
+    "WeakComponents": 2,
+    "WishReach": {
+      "Num": 2,
+      "Den": 3,
+      "Pct": "66.7%"
+    },
+    "ByGrade": {
+      "候选": {
+        "Num": 2,
+        "Den": 2,
+        "Pct": "100.0%"
+      },
+      "假说": {
+        "Num": 2,
+        "Den": 2,
+        "Pct": "100.0%"
+      },
+      "原句直说": {
+        "Num": 17,
+        "Den": 23,
+        "Pct": "73.9%"
+      },
+      "我们推断": {
+        "Num": 1,
+        "Den": 1,
+        "Pct": "100.0%"
+      }
+    },
+    "ByVerdict": {
+      "": {
+        "Num": 2,
+        "Den": 2,
+        "Pct": "100.0%"
+      },
+      "半撑": {
+        "Num": 1,
+        "Den": 1,
+        "Pct": "100.0%"
+      },
+      "撑": {
+        "Num": 19,
+        "Den": 25,
+        "Pct": "76.0%"
+      }
+    },
+    "Cuts": [
+      {
+        "seg": "Z0",
+        "key": "Z0-1",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 0,
+        "LostNodes": 15,
+        "LostOtherSteps": 21
+      },
+      {
+        "seg": "Z0",
+        "key": "Z0-2",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 11,
+        "LostNodes": 7,
+        "LostOtherSteps": 10
+      },
+      {
+        "seg": "S",
+        "key": "03",
+        "Grade": "候选",
+        "Status": "割边",
+        "Before": 22,
+        "After": 20,
+        "LostNodes": 1,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "05",
+        "Grade": "我们推断",
+        "Status": "割边",
+        "Before": 22,
+        "After": 20,
+        "LostNodes": 1,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "",
+        "key": "15",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 19,
+        "LostNodes": 2,
+        "LostOtherSteps": 2
+      },
+      {
+        "seg": "S",
+        "key": "16",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 20,
+        "LostNodes": 1,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "19",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 20,
+        "LostNodes": 2,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "20",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 21,
+        "LostNodes": 1,
+        "LostOtherSteps": 0
+      },
+      {
+        "seg": "S",
+        "key": "24",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 18,
+        "LostNodes": 2,
+        "LostOtherSteps": 3
+      },
+      {
+        "seg": "S",
+        "key": "25",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 20,
+        "LostNodes": 1,
+        "LostOtherSteps": 1
+      },
+      {
+        "seg": "S",
+        "key": "30中<>&/\"\\\u0001  ",
+        "Grade": "原句直说",
+        "Status": "割边",
+        "Before": 22,
+        "After": 21,
+        "LostNodes": 1,
+        "LostOtherSteps": 0
+      }
+    ]
+  },
+  "Legacy": {
+    "Num": 22,
+    "Den": 28,
+    "Pct": "78.6%",
+    "WeakComponents": 2,
+    "WishReach": {
+      "Num": 2,
+      "Den": 3,
+      "Pct": "66.7%"
+    },
+    "ByGrade": {
+      "候选": {
+        "Num": 2,
+        "Den": 2,
+        "Pct": "100.0%"
+      },
+      "假说": {
+        "Num": 2,
+        "Den": 2,
+        "Pct": "100.0%"
+      },
+      "原句直说": {
+        "Num": 17,
+        "Den": 23,
+        "Pct": "73.9%"
+      },
+      "我们推断": {
+        "Num": 1,
+        "Den": 1,
+        "Pct": "100.0%"
+      }
+    },
+    "ByVerdict": {
+      "": {
+        "Num": 2,
+        "Den": 2,
+        "Pct": "100.0%"
+      },
+      "半撑": {
+        "Num": 1,
+        "Den": 1,
+        "Pct": "100.0%"
+      },
+      "撑": {
+        "Num": 19,
+        "Den": 25,
+        "Pct": "76.0%"
+      }
+    }
+  },
+  "Candidates": 2,
+  "BlankVerdict": 2,
+  "Overlap": 1,
+  "MissingRevision": 1,
+  "MissingBoth": 1
+}

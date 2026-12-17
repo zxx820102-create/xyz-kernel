@@ -1,0 +1,237 @@
+package main
+
+// Claims lint (TT-12): every number or promotional phrase that a reader could take as a
+// fact must point back to a source. The registry is docs/claims.tsv:
+//
+//	claim <TAB> file:line <TAB> source (a Test name) <TAB> status [<TAB> note]
+//
+// The scan is deliberately dumb and fail-closed: it lists what it finds, and anything
+// found must have a row. Line numbers in the registry are hints; identity is
+// (file, claim text), counted, so unrelated edits never break the registry.
+//
+// Statuses:
+//   - "有出处"                  the source column names a Test function that exists in the repo
+//   - "常量·非主张"             a plain code constant (port, buffer size, seed), not a statement to a reader
+//   - "无出处·待维护者定措辞"   exists today without a source; wording is the owner's call
+//
+// The count of "无出处·待维护者定措辞" rows may only fall: claimsUnsourcedCap. Raising it
+// is changing the ruler and belongs to the owner. A new number or phrase therefore needs
+// either a real test as its source, or an honest "常量·非主张" row a reviewer can see.
+
+import (
+	"bufio"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// claimsUnsourcedCap is the number of registry rows allowed to carry the unsourced status. Only lower it.
+const claimsUnsourcedCap = 20
+
+const (
+	claimSourced   = "有出处"
+	claimConstant  = "常量·非主张"
+	claimUnsourced = "无出处·待维护者定措辞"
+)
+
+var (
+	// 4+ digit runs or comma-grouped numbers; leading zero (octal modes) and rgb()/colour lines are skipped.
+	claimNumberRe = regexp.MustCompile(`(?:^|[^0-9A-Za-z_.#])(\d{1,3}(?:,\d{3})+|\d{4,})(?:[^0-9A-Za-z_]|$)`)
+	claimUnitRe   = regexp.MustCompile(`(?i)(?:^|[^0-9A-Za-z_.])(\d+(?:\.\d+)?\s?(?:ns|µs|μs|us))\b`)
+	// word patterns are assembled so this file never matches itself
+	claimShoutRe = regexp.MustCompile(`\bACTUAL` + `LY\b`)
+	claimWordRes = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)\bnano` + `second\b`),
+		regexp.MustCompile(`(?i)\b0 (?:functional )?or` + `phan`),
+		regexp.MustCompile(`(?i)\bcontinu` + `ously\b`),
+		claimShoutRe,
+		regexp.MustCompile(`(?i)\bpar` + `ity\b`),
+	}
+	claimTestNameRe = regexp.MustCompile(`\bTest[A-Za-z0-9_]+\b`)
+	claimTestDeclRe = regexp.MustCompile(`(?m)^func (Test[A-Za-z0-9_]+)\(`)
+)
+
+type claimHit struct {
+	file  string
+	line  int
+	token string
+}
+
+func scanLineClaims(file string, lineNo int, line string, numbers bool) []claimHit {
+	var hits []claimHit
+	add := func(tok string) { hits = append(hits, claimHit{file, lineNo, tok}) }
+	if numbers && !strings.Contains(strings.ToLower(line), "rgb") {
+		for _, m := range claimNumberRe.FindAllStringSubmatch(line, -1) {
+			tok := m[1]
+			if strings.HasPrefix(tok, "0") || tok == "2006" {
+				continue
+			}
+			add(tok)
+		}
+	}
+	for _, m := range claimUnitRe.FindAllStringSubmatch(line, -1) {
+		add(strings.ToLower(strings.ReplaceAll(m[1], " ", "")))
+	}
+	for _, re := range claimWordRes {
+		for _, m := range re.FindAllString(line, -1) {
+			if re == claimShoutRe {
+				add(m)
+			} else {
+				add(strings.ToLower(m))
+			}
+		}
+	}
+	return hits
+}
+
+func scanClaims(repoRoot string) ([]claimHit, error) {
+	var hits []claimHit
+	scanFile := func(rel string, numbers bool) error {
+		f, err := os.Open(filepath.Join(repoRoot, filepath.FromSlash(rel)))
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		defer f.Close()
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 0, 1<<16), 1<<23)
+		for n := 1; sc.Scan(); n++ {
+			hits = append(hits, scanLineClaims(rel, n, sc.Text(), numbers)...)
+		}
+		return sc.Err()
+	}
+	for _, rel := range []string{"README.md", "SECURITY.md"} {
+		if err := scanFile(rel, false); err != nil {
+			return nil, err
+		}
+	}
+	cmdDir := filepath.Join(repoRoot, "cmd")
+	if _, err := os.Stat(cmdDir); err == nil {
+		err := filepath.WalkDir(cmdDir, func(p string, d fs.DirEntry, werr error) error {
+			if werr != nil {
+				return werr
+			}
+			if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+				return nil
+			}
+			rel, _ := filepath.Rel(repoRoot, p)
+			return scanFile(filepath.ToSlash(rel), true)
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return hits, nil
+}
+
+type claimRow struct {
+	token, file, source, status string
+	line                        int
+}
+
+func readClaimRows(repoRoot string) ([]claimRow, []string) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "claims.tsv"))
+	if err != nil {
+		return nil, nil // no registry: every hit will be reported as unregistered
+	}
+	var rows []claimRow
+	var problems []string
+	for i, ln := range strings.Split(string(raw), "\n") {
+		ln = strings.TrimRight(ln, "\r")
+		if strings.TrimSpace(ln) == "" || strings.HasPrefix(ln, "#") {
+			continue
+		}
+		cols := strings.Split(ln, "\t")
+		if i == 0 && cols[0] == "主张" {
+			continue
+		}
+		if len(cols) < 4 {
+			problems = append(problems, fmt.Sprintf("docs/claims.tsv:%d: need 4 tab-separated columns (claim, file:line, source, status)", i+1))
+			continue
+		}
+		loc := cols[1]
+		file, lineNo := loc, 0
+		if k := strings.LastIndex(loc, ":"); k >= 0 {
+			file = loc[:k]
+			fmt.Sscanf(loc[k+1:], "%d", &lineNo)
+		}
+		rows = append(rows, claimRow{token: cols[0], file: file, source: cols[2], status: strings.TrimSpace(cols[3]), line: lineNo})
+	}
+	return rows, problems
+}
+
+func repoTestNames(repoRoot string) map[string]bool {
+	names := map[string]bool{}
+	_ = filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if b := d.Name(); b == ".git" || b == "bin" || b == "node_modules" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(p, "_test.go") {
+			if raw, rerr := os.ReadFile(p); rerr == nil {
+				for _, m := range claimTestDeclRe.FindAllStringSubmatch(string(raw), -1) {
+					names[m[1]] = true
+				}
+			}
+		}
+		return nil
+	})
+	return names
+}
+
+// CheckClaims returns one problem line per violation; empty means the registry covers the tree.
+func CheckClaims(repoRoot string) ([]string, error) {
+	hits, err := scanClaims(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	rows, problems := readClaimRows(repoRoot)
+	type key struct{ file, token string }
+	have := map[key]int{}
+	unsourced := 0
+	var tests map[string]bool
+	for _, r := range rows {
+		have[key{r.file, r.token}]++
+		switch r.status {
+		case claimSourced:
+			if tests == nil {
+				tests = repoTestNames(repoRoot)
+			}
+			name := claimTestNameRe.FindString(r.source)
+			if name == "" || !tests[name] {
+				problems = append(problems, fmt.Sprintf("docs/claims.tsv: %s %q is marked sourced but %q is not an existing Test function", r.file, r.token, r.source))
+			}
+		case claimConstant:
+		case claimUnsourced:
+			unsourced++
+		default:
+			problems = append(problems, fmt.Sprintf("docs/claims.tsv: %s %q has unknown status %q", r.file, r.token, r.status))
+		}
+	}
+	if unsourced > claimsUnsourcedCap {
+		problems = append(problems, fmt.Sprintf("docs/claims.tsv: %d rows are unsourced, cap is %d (the count may only fall)", unsourced, claimsUnsourcedCap))
+	}
+	need := map[key][]claimHit{}
+	for _, h := range hits {
+		k := key{h.file, h.token}
+		need[k] = append(need[k], h)
+	}
+	for k, hs := range need {
+		for i := have[k]; i < len(hs); i++ {
+			problems = append(problems, fmt.Sprintf("%s:%d: claim %q has no row in docs/claims.tsv (register it with a source, or remove it)", hs[i].file, hs[i].line, hs[i].token))
+		}
+	}
+	sort.Strings(problems)
+	return problems, nil
+}

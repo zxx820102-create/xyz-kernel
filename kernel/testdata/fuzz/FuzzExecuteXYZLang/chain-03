@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 能量（定居后的剩余食物，释放出的人力）\nPUSH 原细胞（被膜包住的隔室）\nADD\nY.HASH\nHALT")

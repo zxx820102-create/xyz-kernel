@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 能量\nPUSH 原始地球（Proto-Earth）\nMUL\nY.HASH\nHALT")

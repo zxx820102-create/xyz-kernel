@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 原细胞（被膜包住的隔室）\nPUSH 物质（固体颗粒凝聚）\nADD\nY.HASH\nHALT")

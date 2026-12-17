@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 触摸类行为在下丘脑引起催产素释放\nPUSH 平流层臭氧层（O3）\nSUB\nY.HASH\nHALT")

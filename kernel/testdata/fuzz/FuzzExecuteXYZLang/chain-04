@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 暗物质晕的势阱（重子物质落入）\nPUSH 被输入海洋的沉积物（海洋砂）\nMUL\nY.HASH\nHALT")

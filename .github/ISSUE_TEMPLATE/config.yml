@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Good First Tasks (Ready to Claim)
+    url: https://github.com/zxx820102-create/xyz-kernel/blob/main/docs/GOOD-FIRST-TASKS.md
+    about: Browse concrete, self-contained, verifiable tasks ready for humans or AI agents.
+  - name: 3-Minute Quickstart & Contributor Contract
+    url: https://github.com/zxx820102-create/xyz-kernel/blob/main/AGENTS.md
+    about: Read the zero-gap onboarding guide for humans and AI harnesses.
+  - name: Report a Security Vulnerability Privately
+    url: https://github.com/zxx820102-create/xyz-kernel/blob/main/SECURITY.md
+    about: Please do not report security vulnerabilities in public issues.

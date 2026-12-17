@@ -1,0 +1,7 @@
+go test fuzz v1
+string("爱")
+string("A00")
+string("\xff0\xff\xffA")
+string("000")
+string("中文aaa")
+byte('\x15')

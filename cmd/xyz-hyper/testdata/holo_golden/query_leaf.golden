@@ -1,0 +1,5 @@
+== STDOUT ==
+BLAST RADIUS for Leaf (func @ d.go:3) [computed in <DUR>]:
+  Direct callers (0): []
+  Transitive file blast radius (0): []
+== REPORT ==

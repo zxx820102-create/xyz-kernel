@@ -1,0 +1,27 @@
+# xyz-kernel
+
+> Zero-dependency, cross-platform, self-verifying Go kernel and universal `.xyz` v2.0 capsule format for human-and-AI civilization memory, sovereign P2P care networks, and federated evolution.
+
+## Start Here
+- [AGENTS.md](AGENTS.md): Single canonical contract for all AI agents and human contributors.
+- [docs/START-HERE.md](docs/START-HERE.md): 3-minute orientation for humans and engineers.
+- [docs/GOOD-FIRST-TASKS.md](docs/GOOD-FIRST-TASKS.md): Bite-sized, verifiable tasks ready for immediate PRs.
+- [docs/HANDOFF-NEXT-WINDOW.md](docs/HANDOFF-NEXT-WINDOW.md): Live technical handoff and architectural priorities.
+
+## Core Architecture & Specs
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): 7 permanent modules and causal dependency model.
+- [docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md): Bit-for-bit `.xyz` v2.0 capsule container specification.
+- [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md): Evolutionary milestones toward 2030.
+- [GOVERNANCE.md](GOVERNANCE.md): Non-author verification, RFC process, and spiral merge rules.
+- [SECURITY.md](SECURITY.md): Security policy, zero-dependency guarantee, and fuzzing posture.
+
+## Verifiers & Examples
+- [examples/quickstart/main.go](examples/quickstart/main.go): Minimal runnable Go example.
+- [verifiers/python/verify_xyz_v2.py](verifiers/python/verify_xyz_v2.py): Independent Python 3 `.xyz` v2.0 verifier.
+- [verifiers/rust/verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs): Zero-crate pure Rust `.xyz` v2.0 verifier.
+- [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html): Offline browser WebCrypto `.xyz` v2.0 verifier.
+
+## Machine Commands
+- `make onboard` (or `go run ./cmd/xyz-hyper onboard --json`): Live AST-computed health and task status.
+- `go run ./cmd/xyz-hyper sig <keyword>`: Sub-5ms exact Go signature lookup.
+- `make verify-all`: Full vet, race tests, quickstart, AST doctor, nervous pulse, and 3-language `.xyz` parity check.

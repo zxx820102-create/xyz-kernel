@@ -1,0 +1,2 @@
+code=ERR_XYZ_INVALID_ED25519_SIG
+rust=reject

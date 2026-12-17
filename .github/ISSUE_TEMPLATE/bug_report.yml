@@ -1,0 +1,29 @@
+name: Bug Report
+description: Report a reproducible bug, panic, or cross-OS discrepancy
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug or invariant violation.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (arm64 / amd64)
+        - Linux (amd64 / arm64)
+        - Windows (amd64)
+        - WebAssembly / Browser
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Exact reproduction command
+      placeholder: "go test -race -run=... ./..."
+    validations:
+      required: true

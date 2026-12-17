@@ -1,0 +1,2 @@
+go test fuzz v1
+string("母婴照护的两项共有适应出现在哺乳类身上/Laurentia、Baltica、Siberia、Gondwana")

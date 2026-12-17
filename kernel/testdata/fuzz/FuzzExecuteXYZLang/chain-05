@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 物质（陆源营养盐，以锶同位素比值作示踪）\nPUSH 颈动脉窦与主动脉弓的动脉压感受器\nSUB\nY.HASH\nHALT")

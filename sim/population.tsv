@@ -1,0 +1,58 @@
+dimension	category	unit	low	high	kind	sample_pct	scope	source_org	source_year	note
+world	总人口（十亿）	billion	8.2	8.4	估		*	联合国人口司 UN DESA WPP	2024	WPP 2024 修订版对 2026 年的中位推计，取区间；以原表为准
+age_band	0-14岁	pct	24	26	估		*	联合国人口司 UN DESA WPP	2024	按 WPP 2024 年龄结构取整成区间，未逐页核对原表
+age_band	15-17岁	pct	4.2	4.9	估		*	联合国人口司 UN DESA WPP	2024	同上；未成年，模拟里只以家长陪同的孩子出现
+age_band	18-24岁	pct	10.3	11.3	估		*	联合国人口司 UN DESA WPP	2024	同上
+age_band	25-64岁	pct	49	52	估		*	联合国人口司 UN DESA WPP	2024	同上
+age_band	65岁及以上	pct	10	11	估		*	联合国人口司 UN DESA WPP	2024	同上
+region	东亚与东南亚	pct	29	31	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	区域口径取整成区间
+region	中亚与南亚	pct	25	28	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	同上
+region	撒哈拉以南非洲	pct	14	16	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	同上
+region	北非与西亚	pct	7	8.5	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	同上
+region	欧洲与北美	pct	13	14.5	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	同上
+region	拉丁美洲与加勒比	pct	7.5	8.5	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	同上
+region	大洋洲	pct	0.5	0.7	估		*	联合国人口司 UN DESA WPP（SDG 区域）	2024	同上
+mother_tongue	中文（含各种汉语）	pct	14	16	估		东亚与东南亚	Ethnologue 2024（SIL，非四机构口径）	2024	母语人口取整；海外华人未计入，区域限定为粗估
+mother_tongue	日语	pct	1.3	1.7	估		东亚与东南亚	Ethnologue 2024（SIL，非四机构口径）	2024	同上
+mother_tongue	其他语言·东亚与东南亚	pct	9	12	估		东亚与东南亚	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+mother_tongue	印地语与乌尔都语	pct	6	8	估		中亚与南亚	Ethnologue 2024（SIL，非四机构口径）	2024	母语人口取整；区域限定为粗估
+mother_tongue	孟加拉语	pct	3	4	估		中亚与南亚	Ethnologue 2024（SIL，非四机构口径）	2024	同上
+mother_tongue	其他语言·中亚与南亚	pct	12	15	估		中亚与南亚	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+mother_tongue	其他语言·撒哈拉以南非洲	pct	11	14	估		撒哈拉以南非洲	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+mother_tongue	阿拉伯语	pct	4	5	估		北非与西亚	Ethnologue 2024（SIL，非四机构口径）	2024	母语人口取整；区域限定为粗估
+mother_tongue	其他语言·北非与西亚	pct	2	3.5	估		北非与西亚	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+mother_tongue	英语	pct	4.5	5.5	估		欧洲与北美,大洋洲,中亚与南亚,撒哈拉以南非洲	Ethnologue 2024（SIL，非四机构口径）	2024	母语人口取整；区域限定为粗估
+mother_tongue	俄语	pct	2	2.5	估		欧洲与北美	Ethnologue 2024（SIL，非四机构口径）	2024	同上
+mother_tongue	法语	pct	0.8	1.2	估		欧洲与北美,撒哈拉以南非洲,北非与西亚	Ethnologue 2024（SIL，非四机构口径）	2024	同上
+mother_tongue	其他语言·欧洲与北美	pct	3	4.5	估		欧洲与北美	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+mother_tongue	西班牙语	pct	5.5	6.5	估		拉丁美洲与加勒比,欧洲与北美	Ethnologue 2024（SIL，非四机构口径）	2024	母语人口取整；区域限定为粗估
+mother_tongue	葡萄牙语	pct	3	3.5	估		拉丁美洲与加勒比,撒哈拉以南非洲	Ethnologue 2024（SIL，非四机构口径）	2024	同上
+mother_tongue	其他语言·拉丁美洲与加勒比	pct	0.3	1	估		拉丁美洲与加勒比	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+mother_tongue	其他语言·大洋洲	pct	0.1	0.3	估		大洋洲	Ethnologue 2024（SIL，非四机构口径）	2024	由区域人口减已列语言推得的粗估
+literacy	未成年·识字在发展中（家长陪读）	pct	28	31	估		*	联合国人口司 UN DESA WPP	2024	等于 0-17 岁人口占比，口径同 age_band
+literacy	成年·能流利读写	pct	50	58	估		*	世界银行 WDI / 联合国教科文 UIS	2023	成人识字率约 87%（15 岁以上）折算成占总人口；"流利"与"基本"的拆分为粗估
+literacy	成年·只认常用字（读得慢）	pct	6	12	估		*	世界银行 WDI / 联合国教科文 UIS	2023	同上；该拆分无直接公开口径
+literacy	成年·基本不识字	pct	9	10.5	估		*	世界银行 WDI / 联合国教科文 UIS	2023	约 7 亿多成人不识字，折算成占总人口
+device_network	没有联网（离线）	pct	32	32	报		*	国际电联 ITU Facts and Figures	2024	ITU 2024：约 68% 的人使用互联网，其余约 32% 未使用
+device_network	仅旧手机·断续 2G/3G/4G	pct	20	28	估		*	国际电联 ITU Facts and Figures	2024	ITU 无此分档；在上网人口里的拆分为粗估
+device_network	手机为主·偶用共享电脑	pct	10	16	估		*	国际电联 ITU Facts and Figures	2024	同上
+device_network	自有电脑·稳定宽带	pct	25	35	估		*	国际电联 ITU Facts and Figures	2024	同上
+body_cognition	无明显差异	pct	74	82	估		*	世界卫生组织 WHO（残障报告）	2022	WHO 2022：约 16% 的人有显著残障；这里把各类差异拆开，彼此不重叠是粗估
+body_cognition	色弱（红绿难分）	pct	4	5	估		*	公开流行病学综述（非 WHO 口径）	2023	男约 8%、女约 0.5%，折算全体
+body_cognition	阅读困难（读字吃力）	pct	4	7	估		*	公开流行病学综述（非 WHO 口径）	2023	常见区间 5%-10%，取偏保守
+body_cognition	听障（需要字幕）	pct	3	5	估		*	世界卫生组织 WHO（听力报告）	2021	致残性听力损失约 5%
+body_cognition	手抖或精细动作受限（点小按钮难）	pct	1	3	估		*	世界卫生组织 WHO（残障报告）	2022	无单一口径，取区间
+body_cognition	盲或重度低视力（用读屏）	pct	0.5	1	估		*	世界卫生组织 WHO（视力报告）	2019	盲人约 4300 万量级，重度低视力另计，取区间
+body_cognition	记忆与注意力衰退（长辈常见）	pct	0.7	2	估		*	世界卫生组织 WHO（失智症）	2023	失智症约 5500 万量级，轻度衰退另计，取区间
+relation	路过的访客	pct	80	88	设定	18	*	XYZ 模拟设定（非统计）	2026	相遇人群构成是设定不是统计；sample_pct 只为保证每类角色都抽得到，权重按 low-high 事后还原
+relation	想求一点安慰的人	pct	3	6	设定	10	*	XYZ 模拟设定（非统计）	2026	同上
+relation	家长	pct	3	6	设定	8	*	XYZ 模拟设定（非统计）	2026	同上
+relation	孩子（家长陪同）	pct	0.5	2	设定	8	*	XYZ 模拟设定（非统计）	2026	孩子只在家长陪同情景里出现
+relation	病人或家属	pct	0.3	1	设定	7	*	XYZ 模拟设定（非统计）	2026	目标只写界面可用性，不涉及任何疗效说法
+relation	医生或护士	pct	0.2	0.5	设定	7	*	XYZ 模拟设定（非统计）	2026	同上
+relation	老师	pct	0.3	0.6	设定	7	*	XYZ 模拟设定（非统计）	2026	同上
+relation	翻译	pct	0.05	0.2	设定	8	*	XYZ 模拟设定（非统计）	2026	同上
+relation	设计师	pct	0.05	0.2	设定	6	*	XYZ 模拟设定（非统计）	2026	同上
+relation	写代码的新人	pct	0.05	0.15	设定	8	*	XYZ 模拟设定（非统计）	2026	同上
+relation	维护者	pct	0.001	0.01	设定	5	*	XYZ 模拟设定（非统计）	2026	同上
+relation	故意搞破坏的人	pct	0.01	0.1	设定	8	*	XYZ 模拟设定（非统计）	2026	红队角色，只在自己的 worktree 里用假数据试

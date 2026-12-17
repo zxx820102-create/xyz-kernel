@@ -1,0 +1,18 @@
+name: Feature or Architecture Proposal
+description: Propose a new capability, module improvement, or ADR
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem & Motivation
+      description: What real problem does this solve for humans or AI agents?
+    validations:
+      required: true
+  - type: textarea
+    id: falsifier
+    attributes:
+      label: Falsifiable Acceptance Criteria
+      description: What automated test, benchmark, or invariant proves this works?
+    validations:
+      required: true

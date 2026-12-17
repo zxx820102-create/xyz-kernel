@@ -1,0 +1,1081 @@
+{
+  "schema": "xyz-tasks-v1",
+  "rules": {
+    "isolate_worktree": "make worktree TASK=<id>",
+    "verify_before_pr": "make finish",
+    "zero_external_deps": true
+  },
+  "tasks": [
+    {
+      "id": "PACK1",
+      "track": "infra",
+      "level": "builder",
+      "status": "done",
+      "title": "Pack tracked regular files only, excluding Git metadata, hooks, bin and symlinks",
+      "files": [
+        "kernel/capsule_wire_sync.go",
+        "kernel/capsule_pack.go",
+        "kernel/capsule_pack_test.go"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "H1",
+      "track": "human",
+      "level": "human",
+      "status": "open",
+      "title": "Zero-code: Test Warm PWA on your phone or translate UI labels into any human language",
+      "files": [
+        "docs/CONTRIBUTE-BY-ROLE.md",
+        "cmd/xyz-hyper/warm_app_ui.go"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "T1",
+      "track": "tiny",
+      "level": "tiny",
+      "status": "open",
+      "title": "1-IQ safe task: Run 3 native security fuzzers (make fuzz) and report any crash or confirm 0 crashes",
+      "files": [
+        "Makefile"
+      ],
+      "verify_cmd": "make fuzz"
+    },
+    {
+      "id": "A1",
+      "track": "starter",
+      "level": "builder",
+      "status": "open",
+      "title": "Add CLI unit tests for sig and doctor",
+      "files": [
+        "cmd/xyz-hyper/sig_lookup.go",
+        "cmd/xyz-hyper/atlas_live.go",
+        "cmd/xyz-hyper/sig_lookup_test.go"
+      ],
+      "verify_cmd": "go test -race -cover ./cmd/xyz-hyper"
+    },
+    {
+      "id": "A2",
+      "track": "starter",
+      "level": "builder",
+      "status": "done",
+      "title": "Add negative .xyz v2.0 1-bit tamper parity test for Go, Python, and Rust",
+      "files": [
+        "verifiers/python/verify_xyz_v2.py",
+        "verifiers/rust/verify_xyz_v2.rs"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "R1",
+      "track": "refactor",
+      "level": "builder",
+      "status": "done",
+      "title": "Reduce cyclomatic complexity of warm_app.go:newWarmHumanAppHandler (CC=36 -> <18)",
+      "files": [
+        "cmd/xyz-hyper/warm_app.go",
+        "cmd/xyz-hyper/warm_app_test.go"
+      ],
+      "verify_cmd": "go test -race ./cmd/xyz-hyper && go run ./cmd/xyz-hyper doctor --all"
+    },
+    {
+      "id": "R2",
+      "track": "refactor",
+      "level": "builder",
+      "status": "done",
+      "title": "Reduce cyclomatic complexity of holo_graph.go:runHoloCausalGraph (CC=37 -> <18)",
+      "files": [
+        "cmd/xyz-hyper/holo_graph.go"
+      ],
+      "verify_cmd": "go test -race ./cmd/xyz-hyper"
+    },
+    {
+      "id": "R3",
+      "track": "refactor",
+      "level": "builder",
+      "status": "open",
+      "title": "Reduce cyclomatic complexity of atlas_gen.go (CC=21) and genome_gen.go (CC=20) below 18",
+      "files": [
+        "cmd/xyz-hyper/atlas_gen.go",
+        "cmd/xyz-hyper/genome_gen.go"
+      ],
+      "verify_cmd": "go test -race ./cmd/xyz-hyper"
+    },
+    {
+      "id": "B1",
+      "track": "core",
+      "level": "builder",
+      "status": "open",
+      "title": "Add local-sovereign peer mute/block list to P2PCareNode with disk persistence",
+      "files": [
+        "kernel/p2p_care_node.go",
+        "kernel/p2p_care_node_test.go"
+      ],
+      "verify_cmd": "go test -race -run TestP2PCareNode ./kernel"
+    },
+    {
+      "id": "B2",
+      "track": "core",
+      "level": "builder",
+      "status": "open",
+      "title": "Wire HumaneCommonsExchange (0%-cut neighborhood exchange) into Warm PWA",
+      "files": [
+        "cmd/xyz-hyper/warm_app.go",
+        "cmd/xyz-hyper/warm_app_ui.go",
+        "cmd/xyz-hyper/warm_app_test.go"
+      ],
+      "verify_cmd": "go test -race -run TestWarmApp ./cmd/xyz-hyper"
+    },
+    {
+      "id": "B3",
+      "track": "core",
+      "level": "builder",
+      "status": "open",
+      "title": "Wire RecursiveWhyTree (Billion Whys) into Warm PWA with disk persistence",
+      "files": [
+        "cmd/xyz-hyper/warm_app.go",
+        "cmd/xyz-hyper/warm_app_ui.go",
+        "cmd/xyz-hyper/warm_app_test.go"
+      ],
+      "verify_cmd": "go test -race -run TestWarmApp ./cmd/xyz-hyper"
+    },
+    {
+      "id": "C1",
+      "track": "verifier",
+      "level": "architect",
+      "status": "open",
+      "title": "Implement zero-dependency TypeScript/WebCrypto .xyz v2.0 verifier",
+      "files": [
+        "verifiers/typescript/verify_xyz_v2.ts"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "D1",
+      "track": "perf",
+      "level": "architect",
+      "status": "open",
+      "title": "Add deterministic allocs/op benchmark regression target (make bench) for hot paths",
+      "files": [
+        "Makefile",
+        "kernel/mmap_index_test.go",
+        "kernel/nano_bloom_lookup_test.go"
+      ],
+      "verify_cmd": "go test -bench=. -benchmem ./kernel"
+    },
+    {
+      "id": "X1",
+      "track": "frontier",
+      "level": "architect",
+      "status": "open",
+      "title": "500-1000 IQ frontier: Design & implement zero-dep encrypted Cross-NAT P2P relay for P2PCareNode",
+      "files": [
+        "kernel/p2p_care_node.go",
+        "docs/adr/"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "P1",
+      "track": "infra",
+      "level": "builder",
+      "status": "done",
+      "title": "Claim-aware make next, single merge path (make land), mark-done, cwd-safe hints",
+      "files": [
+        "cmd/xyz-hyper/next_claims.go",
+        "Makefile",
+        "docs/MERGE.md"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "G1",
+      "track": "infra",
+      "level": "builder",
+      "status": "done",
+      "title": "Test failures must fail make test/finish and CI (pipefail), true coverage ratchet, exact security grep, tab-require bypass",
+      "files": [
+        "Makefile",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security.yml"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "G2",
+      "track": "infra",
+      "level": "architect",
+      "status": "open",
+      "title": "Pre-commit checks the staged index, content-based leak scan, gate covers the whole repo with a shrink-only exemption list",
+      "files": [
+        "cmd/xyz-hyper/gate.go",
+        ".git-hooks/pre-commit"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "SIM1",
+      "track": "sim",
+      "level": "builder",
+      "status": "done",
+      "title": "8.3B-people simulation skeleton: sourced population table, seeded stratified sampler, FRICTION.tsv",
+      "files": [
+        "sim/README.md",
+        "sim/population.tsv"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "A3",
+      "track": "starter",
+      "level": "builder",
+      "status": "open",
+      "title": "Inner-signature parity: Go, Python and Rust all verify (or the spec states only Go does) the Ed25519 sig inside the payload",
+      "files": [
+        "verifiers/python/verify_xyz_v2.py",
+        "verifiers/rust/verify_xyz_v2.rs",
+        "docs/XYZ-FORMAT-SPEC-v2.md"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "F1",
+      "track": "starter",
+      "level": "builder",
+      "status": "open",
+      "title": "Fuzz past the outer SHA-256: seed FuzzVerifyAndGunzipCapsule with re-hashed mutants so it reaches gunzip and signature code",
+      "files": [
+        "kernel/"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "D2",
+      "track": "starter",
+      "level": "builder",
+      "status": "open",
+      "title": "Deterministic holo hotspot order: tie-break by (branches, file, name) so reports are byte-reproducible",
+      "files": [
+        "cmd/xyz-hyper/holo_graph.go"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "K1",
+      "track": "starter",
+      "level": "builder",
+      "status": "open",
+      "title": "doctor --file <path>: per-card acceptance not dragged red by other cards' hotspots; next prints it in step 3",
+      "files": [
+        "cmd/xyz-hyper/"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "K2",
+      "track": "infra",
+      "level": "builder",
+      "status": "done",
+      "title": "Tests must not depend on live TASKS.json state: use TempDir fixtures",
+      "files": [
+        "cmd/xyz-hyper/next_task_test.go"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "UX1",
+      "track": "app",
+      "level": "builder",
+      "status": "done",
+      "title": "暖心页 390 宽不溢出、金色对比度≥4.5:1、点击区≥44px（第1波 10/12 人撞到右侧被裁）",
+      "files": [
+        "kernel/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "HON1",
+      "track": "app",
+      "level": "builder",
+      "status": "done",
+      "title": "首屏数字说真话：0 份真实互助时温暖指数不得显示 100；页面积分与 /api 积分一致；README app 路径先说 make build",
+      "files": [
+        "kernel/",
+        "README.md"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "BT1",
+      "track": "sim",
+      "level": "architect",
+      "status": "done",
+      "title": "xyz-hyper trial：预注册、单/双/三盲、A/A 对照、置换检验",
+      "files": [
+        "kernel/",
+        "cmd/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "BT1b",
+      "track": "sim",
+      "level": "builder",
+      "status": "done",
+      "title": "xyz-hyper trial 补洞：密封件路径比较先解符号链接再不分大小写；analyze 只许试验目录顶层是已知文件名（白名单）",
+      "files": [
+        "cmd/",
+        "trials/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "SEC1",
+      "track": "app",
+      "level": "architect",
+      "status": "done",
+      "title": "app 绑非 127.0.0.1 时拒绝或强制口令；/api/state 与改状态接口要本机口令；改状态的 GET 改 POST（第0波 F08、F05 的鉴权部分，不动措辞）",
+      "files": [
+        "kernel/",
+        "cmd/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "HEAL1",
+      "track": "core",
+      "level": "architect",
+      "status": "done",
+      "title": "星际疗愈源码合一：healing-src 七拍（Come→Write→Seen→GiveHeart→Remember→Return→PassOn）＋EthicsCheck 迁进 kernel，对齐 universe/healing 五站，接上暖心页真调用点；加自助自爱一拍",
+      "files": [
+        "kernel/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "OSS0",
+      "track": "meta",
+      "level": "architect",
+      "status": "open",
+      "title": "开源前体检（只读，不公开）：历史里的本机路径与密钥、许可证、隐私闸、医学伦理措辞、数据样例、贡献指南；列出公开前必须先修的清单",
+      "files": [
+        "docs/"
+      ],
+      "verify_cmd": "test -f docs/OPEN-SOURCE-READINESS.md"
+    },
+    {
+      "id": "WALL1",
+      "track": "core",
+      "level": "builder",
+      "status": "done",
+      "title": "xyz-hyper wall-pulse：只读算\"满 24 小时没收到心\"的愿数（只用 id/时间/心数，不读愿文），heal 页显示\"还在等的愿\"（汇聚卡 C2）",
+      "files": [
+        "kernel/",
+        "cmd/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-doctor-walkdir",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F04）：doctor-walkdir；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-fixture-label-fake",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F06）：fixture-label-fake；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-help-full-list",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F07）：help-full-list；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-app-delete-route",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F09）：app-delete-route；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-app-write-errors",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F10）：app-write-errors；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-app-at-rest",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F11）：app-at-rest；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-app-log-path",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F12）：app-log-path；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-minors-policy",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F13）：minors-policy；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-listen-then-print",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F15）：listen-then-print；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-cli-usage",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F16）：cli-usage；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-zh-cli-copy",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F17、W1-S1215-09.tsv-5）：zh-cli-copy；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-a11y-labels-live",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F19）：a11y-labels-live；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-a11y-focus",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F20）：a11y-focus；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-a11y-motion",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F22）：a11y-motion；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-verifier-mobile-layout",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F23）：verifier-mobile-layout；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-verifier-drop-block",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F24）：verifier-drop-block；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-boundary-tests",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F25）：boundary-tests；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-pfs-replay-boundary-test",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F26）：pfs-replay-boundary-test；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-spec-v2-gaps",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F28）：spec-v2-gaps；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-spec-test-vectors",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F29）：spec-test-vectors；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-spec-path-rules",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F30）：spec-path-rules；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-bench-falseshare-slots",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F32）：bench-falseshare-slots；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-bench-lease-parallel",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（F33）：bench-lease-parallel；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-app-default-datadir",
+      "track": "sim",
+      "level": "builder",
+      "status": "open",
+      "title": "模拟人撞到的坑（F39）：app-default-datadir；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-contrib-issue-link",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（W1-S1215-02.tsv-2）：contrib-issue-link；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-glossary-terms",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（W1-S1215-03.tsv-5、W1-S1215-11.tsv-4）：glossary-terms；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-prompt-dialog-mobile",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（W1-S1215-07.tsv-3）：prompt-dialog-mobile；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-offline-error-visible",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（W1-S1215-07.tsv-4）：offline-error-visible；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-next-pick-order",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（W1-S1215-09.tsv-2）：next-pick-order；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "FR-sync-url-plain",
+      "track": "sim",
+      "level": "tiny",
+      "status": "open",
+      "title": "模拟人撞到的坑（W1-S1215-11.tsv-5）：sync-url-plain；证据见 sim-w0/FRICTION.tsv 或 sim-w1/run/",
+      "files": [
+        "kernel/",
+        "cmd/",
+        "docs/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "CIWIN",
+      "track": "ci",
+      "level": "worker",
+      "status": "done",
+      "title": "Windows CI：测试对换行符无关（.gitattributes eol=lf＋读入归一 CRLF；修 sim 的 nil panic）",
+      "files": [
+        ".gitattributes",
+        "cmd/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "SECWIN",
+      "track": "ci",
+      "level": "worker",
+      "status": "done",
+      "title": "Windows 上权限类测试：按平台换造错法，不放宽 POSIX 断言；集成分支也跑三平台 CI",
+      "files": [
+        "cmd/",
+        "kernel/",
+        ".github/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "WINACL",
+      "track": "sec",
+      "level": "architect",
+      "status": "open",
+      "title": "Windows 上口令文件与导出件私有：用 ACL（只许当前用户）落盘并加测试；现 SECWIN 在 Windows 只跳过 Perm() 位断言，这件安全性质无测试（SECWIN 红队条件1）",
+      "files": [
+        "cmd/",
+        "kernel/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-03",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "三个 HTTP 服务加超时、连接上限与请求体上限（app/heal/atlas-live；愿/互助/私信文本 2000 字上限）",
+      "files": [
+        "cmd/xyz-hyper/",
+        "kernel/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-09",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "胶囊内层篡改向量三语共用；Rust 核验器不再假报\"三验一致\"",
+      "files": [
+        "kernel/capsule_vectors_test.go",
+        "testdata/vectors/",
+        "verifiers/tamper_parity.py",
+        "verifiers/rust/verify_xyz_v2.rs",
+        ".github/workflows/ci.yml"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-06",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "胶囊打包、解包守住目录边界；发布流程不再把 CI 凭据打进公开包",
+      "files": [
+        "kernel/capsule_wire_sync.go",
+        "kernel/capsule_pack.go",
+        "kernel/portable_capsule.go",
+        "kernel/capsule_fs_test.go",
+        "kernel/testdata/capsule_fs/",
+        "cmd/xyz-hyper/main.go",
+        ".github/workflows/release.yml"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-11",
+      "track": "chain",
+      "level": "worker",
+      "status": "done",
+      "title": "用138亿年链真实中文语料喂测试，并修掉FastInvertedIndex中文检索漏结果",
+      "files": [
+        "kernel/fast_index.go",
+        "kernel/portable_capsule.go",
+        "kernel/fast_index_cjk_test.go",
+        "kernel/fuzz_chain_capsule_test.go",
+        "kernel/testdata/chain_sample.tsv",
+        "kernel/testdata/fuzz/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "RECALL1",
+      "track": "memory",
+      "level": "worker",
+      "status": "done",
+      "title": "只读命令按词检索链记录",
+      "files": [
+        "cmd/xyz-hyper/main.go",
+        "cmd/xyz-hyper/recall.go",
+        "cmd/xyz-hyper/recall_test.go"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "TT-01",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "损坏的状态与身份拒绝启动，原子写入节点、社区、口令和胶囊",
+      "files": [
+        "kernel/atomicfile.go",
+        "kernel/rename_other.go",
+        "kernel/rename_windows.go",
+        "kernel/p2p_care_node.go",
+        "kernel/portable_capsule.go",
+        "cmd/xyz-hyper/"
+      ],
+      "verify_cmd": "make verify-all"
+    },
+    {
+      "id": "TT-05",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "写盘失败返回错误，检查点落盘后再清 WAL",
+      "files": [
+        "kernel/distributed_wish_sea.go",
+        "kernel/unified_ultimate_store.go",
+        "kernel/sharded_mmap_wal.go",
+        "kernel/p2p_care_node.go",
+        "kernel/wish_commons.go",
+        "kernel/wish_log.go",
+        "kernel/live_compressed_store.go",
+        "kernel/online_pareto_tuner.go",
+        "cmd/xyz-hyper/heal_portal.go",
+        "cmd/xyz-hyper/warm_app.go"
+      ],
+      "verify_cmd": "make finish"
+    },
+    {
+      "id": "TT-10",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "同意链：补攻击者视角负向测试，钉可信根（VerifyConsentChainFrom）",
+      "files": [
+        "kernel/consent_capability.go",
+        "kernel/consent_capability_attack_test.go"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-02",
+      "track": "test",
+      "level": "worker",
+      "status": "done",
+      "title": "WAL 不再因为一个怪键（含 | 换行 回车或超长）丢掉后面所有已确认的写入",
+      "files": [
+        "kernel/sharded_mmap_wal.go",
+        "kernel/sharded_mmap_wal_test.go",
+        "kernel/unified_ultimate_store.go",
+        "kernel/testdata/fuzz/FuzzWALRoundTrip/"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-02R1",
+      "track": "test",
+      "level": "worker",
+      "status": "done",
+      "title": "WAL 缺尾换行的完整记录恢复时补换行，不再丢掉其后已 fsync 的写入；补 Truncate/Close 失败与 PutPublic 孤儿 blob 的测试",
+      "files": [
+        "kernel/sharded_mmap_wal.go",
+        "kernel/sharded_mmap_wal_r1_test.go",
+        "kernel/sharded_mmap_wal_heal_test.go",
+        "TASKS.json"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "CHAIN1",
+      "track": "chain",
+      "level": "worker",
+      "status": "done",
+      "title": "链进内核：ADR0005 实施与 TT-08（冻结可达口径 A/B、割边、行变更对账）",
+      "files": [
+        "kernel/chain/",
+        "cmd/xyz-hyper/",
+        "docs/adr/0005-chain-in-kernel.md"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-03p",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "取连接性能：pickVictim O(1)、开环测量（名额仍 1024，3000/s 未追平修前）",
+      "files": [
+        "cmd/xyz-hyper/conn_queue.go",
+        "cmd/xyz-hyper/local_guard.go",
+        ".github/workflows/accept.yml"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TT-12",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "门只许收紧：覆盖率按包设门、死代码设基线、宣传数字要有出处",
+      "files": [
+        "scripts/covcheck.py",
+        "coverage.baseline",
+        "scripts/deadcode_check.sh",
+        "deadcode.baseline",
+        "cmd/xyz-hyper/gate.go",
+        "docs/claims.tsv",
+        ".github/workflows/ci.yml"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "TESTGAP",
+      "track": "sec",
+      "level": "worker",
+      "status": "done",
+      "title": "补三处红队查出的测试缺口：TT-10 同意链 Y1/Y3 变异存活、TT-06 撤第一遍预检只红 7/30（只加测试，不改生产代码）",
+      "files": [
+        "kernel/consent_capability_attack_test.go",
+        "kernel/capsule_fs_test.go"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "DEAD3",
+      "track": "infra",
+      "level": "worker",
+      "status": "done",
+      "title": "死代码 C 批 24 个：4 个接入口（unpack 默认形态、branch --forget、pack-private、verify-private）、7 个挪进测试、13 个删除",
+      "files": [
+        "kernel/capsule_wire_sync.go",
+        "kernel/cow_agent_layer.go",
+        "kernel/entropy_oracle.go",
+        "kernel/hygiene_auditor.go",
+        "kernel/immune_upgrade.go",
+        "kernel/jepa_world_model.go",
+        "kernel/live_compressed_store.go",
+        "kernel/meta_test_guardian.go",
+        "kernel/online_pareto_tuner.go",
+        "kernel/reality_bridge.go",
+        "kernel/resource_tensor.go",
+        "kernel/wisdom_evidence_graph.go",
+        "cmd/xyz-hyper/main.go",
+        "cmd/xyz-hyper/private_capsule.go",
+        "cmd/xyz-hyper/dead3_wire_test.go"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "DEAD2",
+      "track": "app",
+      "level": "worker",
+      "status": "done",
+      "title": "死代码批B：暖心页接入（邻里交换/层层问为什么/私信撤回/公会群聊/陌生人自循环）",
+      "files": [
+        "kernel/healing/passon.go",
+        "kernel/humane_commons_exchange.go",
+        "kernel/recursive_why_tree.go",
+        "kernel/sovereign_messaging.go"
+      ],
+      "verify_cmd": "go test -count=1 ./cmd/xyz-hyper ./kernel/..."
+    },
+    {
+      "id": "DEAD4",
+      "track": "refactor",
+      "level": "worker",
+      "status": "open",
+      "title": "D 批死代码 55 个：演示串连整组退役（49 删、1 挪进测试），138 亿年链接进 chain dag，同意链改用 VerifyConsentChainFrom 钉可信根",
+      "files": [
+        "kernel/care_flow_economy.go",
+        "kernel/civilization_nervous_system.go",
+        "kernel/consent_capability.go",
+        "kernel/dialectic_sybil_guard.go",
+        "kernel/fast_core.go",
+        "kernel/federated_merge_mesh.go",
+        "kernel/group_commit.go",
+        "kernel/nervous_mesh_sync.go",
+        "kernel/open_ended_evolution.go",
+        "kernel/p2p_care_node.go",
+        "kernel/sovereign_consensus.go",
+        "kernel/spacetime_pareto.go",
+        "kernel/uds_bus.go",
+        "cmd/xyz-hyper/chain_cli.go",
+        "cmd/xyz-hyper/chain_dag.go",
+        "cmd/xyz-hyper/net_cli.go",
+        "cmd/xyz-hyper/atlas_live.go",
+        "examples/quickstart/main.go",
+        "docs/adr/0003-beyond-blockchain-calm-consensus.md",
+        "docs/START-HERE.md",
+        "AGENTS.md"
+      ],
+      "verify_cmd": "go test -count=1 ./..."
+    }
+  ]
+}

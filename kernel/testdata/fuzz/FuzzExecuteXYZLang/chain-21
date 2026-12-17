@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 原细胞（被膜包住的隔室）\nPUSH 被输入海洋的沉积物（海洋砂）\nZ.ASSERT_EQ")

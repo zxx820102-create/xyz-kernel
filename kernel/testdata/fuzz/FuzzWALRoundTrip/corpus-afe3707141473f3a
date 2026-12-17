@@ -1,0 +1,7 @@
+go test fuzz v1
+string("00\xbf")
+string("")
+string("")
+string("")
+string("")
+byte('\x00')

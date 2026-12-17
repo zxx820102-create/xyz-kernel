@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 蔗糖在水中溶解形成糖液\nPUSH 渗漏膜（允许质子通过、无离子泵）\nMUL\nY.HASH\nHALT")

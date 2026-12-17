@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 被输入海洋的沉积物（海洋砂）\nPUSH 结构（多细胞体制）＋能量（耗氧代谢）\nMUL\nY.HASH\nHALT")

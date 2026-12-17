@@ -1,0 +1,5 @@
+== STDOUT ==
+BLAST RADIUS for Alpha (type @ a.go:3) [computed in <DUR>]:
+  Direct callers (1): [b.go]
+  Transitive file blast radius (3): [b.go c.go d.go]
+== REPORT ==

@@ -1,0 +1,15 @@
+# Normalise text to LF in the repo AND in every working tree (Windows CI checks out CRLF
+# by default, which broke golden/TSV tests - CIWIN).
+* text=auto eol=lf
+
+# Binary types: never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.gz binary
+*.xyz binary
+*.zip binary
+*.pdf binary
+*.wasm binary

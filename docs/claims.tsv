@@ -1,0 +1,94 @@
+主张	文件:行	出处	状态	原文
+# docs/claims.tsv (TT-12): every number (>=4 digits) in cmd/*.go and every promo phrase (the five words in claims_lint.go) in README.md / SECURITY.md / cmd/*.go needs a row here.
+# identity is (file, claim) counted; the line number is a hint. Status: 有出处 (source = an existing Test name) | 常量·非主张 (plain code constant) | 无出处·待维护者定措辞 (exists today, no source, wording is the owner's call).
+# the number of 无出处 rows may only fall (claimsUnsourcedCap in cmd/xyz-hyper/claims_lint.go). This card registers, it does not rewrite any public wording.
+nanosecond	README.md:3	-	无出处·待维护者定措辞	A zero-dependency, cross-platform (macOS / Linux / Windows / WebAssembly) systems kernel with bit-for-bit 4-la
+0 functional orphan	README.md:13	-	无出处·待维护者定措辞	├── kernel/ # Zero-dependency Go core (7 permanent modules, 0 functional orphan islands)
+continuously	README.md:52	-	无出处·待维护者定措辞	- **Self-Certifying**: Verified continuously across Ubuntu, macOS, and Windows with race detection, native fuz
+continuously	SECURITY.md:10	-	无出处·待维护者定措辞	- **Path Containment**: Zip-Slip, null-byte, backslash, and Windows reserved-name (`CON`, `NUL`, `COM1`..`LPT9
+1000	cmd/xyz-hyper/atlas_gen.go:337	代码常量，定义处自证	常量·非主张	const breath = 0.5 + 0.5 * Math.sin((ts / 1000) * (Math.PI * 2 / 16.18));
+ACTUALLY	cmd/xyz-hyper/atlas_live.go:26	-	无出处·待维护者定措辞	Edges []string `json:"edges"` // exact "from->to" AST edges that ACTUALLY executed!
+1800	cmd/xyz-hyper/atlas_live.go:322	代码常量，定义处自证	常量·非主张	setTimeout(() => { while (pulses.length > 40) pulses.shift(); }, 1800);
+38ns	cmd/xyz-hyper/genome_gen.go:81	-	无出处·待维护者定措辞	{core.ModStorage, "记忆（16分片写入压缩活库 · 38ns 零分配检索 · 418µs 冷启）"},
+418µs	cmd/xyz-hyper/genome_gen.go:81	-	无出处·待维护者定措辞	{core.ModStorage, "记忆（16分片写入压缩活库 · 38ns 零分配检索 · 418µs 冷启）"},
+4096	cmd/xyz-hyper/heal_portal.go:64	代码常量，定义处自证	常量·非主张	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+1000	cmd/xyz-hyper/heal_portal_ui.go:53	代码常量，定义处自证	常量·非主张	const t = ms / 1000, sc = breathScale(t);
+100000	cmd/xyz-hyper/lhi_live.go:91	代码常量，定义处自证	常量·非主张	note = fmt.Sprintf("%s #%d", note, time.Now().UnixNano()%100000)
+1000	cmd/xyz-hyper/local_guard.go:279	代码常量，定义处自证	常量·非主张	connCapMax = 1024 // 名额上限（实测 4096 时 1000 条/秒的洪水下反而比修前差，见 connCap 注释）
+1024	cmd/xyz-hyper/local_guard.go:279	代码常量，定义处自证	常量·非主张	connCapMax = 1024 // 名额上限（实测 4096 时 1000 条/秒的洪水下反而比修前差，见 connCap 注释）
+4096	cmd/xyz-hyper/local_guard.go:279	代码常量，定义处自证	常量·非主张	connCapMax = 1024 // 名额上限（实测 4096 时 1000 条/秒的洪水下反而比修前差，见 connCap 注释）
+1024	cmd/xyz-hyper/local_guard.go:280	代码常量，定义处自证	常量·非主张	fixedConns = 1024 // 没有 fd 软上限可读时（Windows 等）用的固定名额
+1024	cmd/xyz-hyper/local_guard.go:292	代码常量，定义处自证	常量·非主张	// connCap 是同时在线的连接名额：取进程 fd 软上限的一半，夹在 [128, 1024]；读不出软上限（Windows 等）用固定 1024。
+1024	cmd/xyz-hyper/local_guard.go:292	代码常量，定义处自证	常量·非主张	// connCap 是同时在线的连接名额：取进程 fd 软上限的一半，夹在 [128, 1024]；读不出软上限（Windows 等）用固定 1024。
+1024	cmd/xyz-hyper/local_guard.go:295	代码常量，定义处自证	常量·非主张	// 正常请求只剩 11/40，比没有上限还差）。名额大了门槛同比抬高（1024 条≈每秒 2048 条）。
+2048	cmd/xyz-hyper/local_guard.go:295	代码常量，定义处自证	常量·非主张	// 正常请求只剩 11/40，比没有上限还差）。名额大了门槛同比抬高（1024 条≈每秒 2048 条）。
+1000	cmd/xyz-hyper/local_guard.go:296	代码常量，定义处自证	常量·非主张	// 上限为什么是 1024 不是 4096：同一台机器、每秒 1000 条空连接，名额 1024 三次都是 40/40；名额 4096 只有 14–16/40，
+1024	cmd/xyz-hyper/local_guard.go:296	代码常量，定义处自证	常量·非主张	// 上限为什么是 1024 不是 4096：同一台机器、每秒 1000 条空连接，名额 1024 三次都是 40/40；名额 4096 只有 14–16/40，
+1024	cmd/xyz-hyper/local_guard.go:296	代码常量，定义处自证	常量·非主张	// 上限为什么是 1024 不是 4096：同一台机器、每秒 1000 条空连接，名额 1024 三次都是 40/40；名额 4096 只有 14–16/40，
+4096	cmd/xyz-hyper/local_guard.go:296	代码常量，定义处自证	常量·非主张	// 上限为什么是 1024 不是 4096：同一台机器、每秒 1000 条空连接，名额 1024 三次都是 40/40；名额 4096 只有 14–16/40，
+4096	cmd/xyz-hyper/local_guard.go:296	代码常量，定义处自证	常量·非主张	// 上限为什么是 1024 不是 4096：同一台机器、每秒 1000 条空连接，名额 1024 三次都是 40/40；名额 4096 只有 14–16/40，
+1024	cmd/xyz-hyper/local_guard_limits.go:48	代码常量，定义处自证	常量·非主张	// capFromSoft：名额取 fd 软上限的一半（另一半留给状态文件、日志、对外取数等），夹在 [128, 1024]。
+10808	cmd/xyz-hyper/main.go:31	代码常量，定义处自证	常量·非主张	"socks5": func(a []string) { runLocalSOCKS5(argOr(a, 2, "127.0.0.1:10808")) },
+8799	cmd/xyz-hyper/main.go:36	代码常量，定义处自证	常量·非主张	runHealingPortal(argOr(a, 2, "127.0.0.1:8799"), lan)
+8796	cmd/xyz-hyper/main.go:46	代码常量，定义处自证	常量·非主张	runLiveAtlasServer(argOr(a, 2, "127.0.0.1:8796"), lan)
+8799	cmd/xyz-hyper/main.go:94	代码常量，定义处自证	常量·非主张	fmt.Println(" xyz-hyper heal [addr] Start the local Healing Portal (default 127.0.0.1:8799)")
+8788	cmd/xyz-hyper/main.go:211	代码常量，定义处自证	常量·非主张	listen := argOr(args, 2, "127.0.0.1:8788")
+100000	cmd/xyz-hyper/main.go:328	代码常量，定义处自证	常量·非主张	tokens := make([]string, 100000)
+50000	cmd/xyz-hyper/main.go:337	代码常量，定义处自证	常量·非主张	for i := 0; i < 50000; i++ {
+50000	cmd/xyz-hyper/main.go:340	代码常量，定义处自证	常量·非主张	hitNS := float64(time.Since(tHit).Nanoseconds()) / 50000.0
+100000	cmd/xyz-hyper/main.go:345	代码常量，定义处自证	常量·非主张	evo := core.RunNSGA2Evolution(cal, 100000, 40, 25, 42)
+100000	cmd/xyz-hyper/main.go:353	代码常量，定义处自证	常量·非主张	for i := 0; i < 100000; i++ {
+1000	cmd/xyz-hyper/main.go:371	代码常量，定义处自证	常量·非主张	for i := 0; i < 1000; i++ {
+1000	cmd/xyz-hyper/main.go:375	代码常量，定义处自证	常量·非主张	time.Since(tFork), float64(time.Since(tFork).Nanoseconds())/1000.0)
+1000	cmd/xyz-hyper/main.go:379	代码常量，定义处自证	常量·非主张	for i := 0; i < 1000; i++ {
+13,641	cmd/xyz-hyper/map_gen.go:166	-	无出处·待维护者定措辞	<div class="in-box"><b>放进来（活体源码与规范）</b><br/>① 现役主线 <code>xyz-one</code>（13,641 行：疗愈、愿海、检索、器官、仿真、审计）<br/>② 高速新核
+38ns	cmd/xyz-hyper/map_gen.go:174	-	无出处·待维护者定措辞	<div class="step"><b>10⁻⁹ 秒 · 芯片尺度</b>128B 缓存行 7ns、无锁 CAS 8ns、0 分配检索 38ns</div>
+7ns	cmd/xyz-hyper/map_gen.go:174	-	无出处·待维护者定措辞	<div class="step"><b>10⁻⁹ 秒 · 芯片尺度</b>128B 缓存行 7ns、无锁 CAS 8ns、0 分配检索 38ns</div>
+8ns	cmd/xyz-hyper/map_gen.go:174	-	无出处·待维护者定措辞	<div class="step"><b>10⁻⁹ 秒 · 芯片尺度</b>128B 缓存行 7ns、无锁 CAS 8ns、0 分配检索 38ns</div>
+102µs	cmd/xyz-hyper/map_gen.go:175	-	无出处·待维护者定措辞	<div class="step"><b>10⁻⁴ 秒 · 硬盘尺度</b>10万条 mmap 冷启 69µs、16分片冷启 418µs、活态恢复 102µs</div>
+418µs	cmd/xyz-hyper/map_gen.go:175	-	无出处·待维护者定措辞	<div class="step"><b>10⁻⁴ 秒 · 硬盘尺度</b>10万条 mmap 冷启 69µs、16分片冷启 418µs、活态恢复 102µs</div>
+69µs	cmd/xyz-hyper/map_gen.go:175	-	无出处·待维护者定措辞	<div class="step"><b>10⁻⁴ 秒 · 硬盘尺度</b>10万条 mmap 冷启 69µs、16分片冷启 418µs、活态恢复 102µs</div>
+5391	cmd/xyz-hyper/map_gen.go:176	-	无出处·待维护者定措辞	<div class="step"><b>10⁻¹ 秒 · 行星尺度</b>X25519 前向保密 + GF(256) 33%% 丢包 0-RTT + 默克尔省 5391 倍</div>
+1000	cmd/xyz-hyper/map_gen.go:177	-	无出处·待维护者定措辞	<div class="step"><b>10⁷ 秒 · 个人与社会</b>1000 代理 CoW 隔离、主权同意级联撤销、不崩原子热升级</div>
+nanosecond	cmd/xyz-hyper/multispectrum.go:18	-	无出处·待维护者定措辞	// 2. MRI (Dynamic Mem): Live heap allocation, GC cycles, nanosecond hot-path timing
+parity	cmd/xyz-hyper/multispectrum.go:20	-	无出处·待维护者定措辞	// 4. Immune (Security): Encryption boundary, 100% lethal mutant kill rate, .xyz v2 parity
+nanosecond	cmd/xyz-hyper/multispectrum.go:39	-	无出处·待维护者定措辞	// [2/5] MRI (Dynamic Runtime Memory & Nanosecond Hot-Path)
+10000	cmd/xyz-hyper/multispectrum.go:42	代码常量，定义处自证	常量·非主张	ni := core.NewNanoIndex(10000)
+10000	cmd/xyz-hyper/multispectrum.go:43	代码常量，定义处自证	常量·非主张	for i := 0; i < 10000; i++ {
+100000	cmd/xyz-hyper/multispectrum.go:47	代码常量，定义处自证	常量·非主张	for i := 0; i < 100000; i++ {
+100000	cmd/xyz-hyper/multispectrum.go:50	代码常量，定义处自证	常量·非主张	hotNS := float64(time.Since(tHot).Nanoseconds()) / 100000.0
+1024	cmd/xyz-hyper/multispectrum.go:53	代码常量，定义处自证	常量·非主张	hotNS, mAfter.HeapAlloc/1024, mAfter.NumGC-mBefore.NumGC)
+1000	cmd/xyz-hyper/multispectrum.go:57	代码常量，定义处自证	常量·非主张	nav.SetNodeHealth(0, 1000, 500)
+5000	cmd/xyz-hyper/multispectrum.go:64	代码常量，定义处自证	常量·非主张	for i := uint64(1); i <= 5000; i++ {
+10000	cmd/xyz-hyper/multispectrum.go:65	代码常量，定义处自证	常量·非主张	nd := nav.PickWaitFreeP2C(id*10000 + i)
+40,000	cmd/xyz-hyper/multispectrum.go:72	-	无出处·待维护者定措辞	fmt.Printf("[3/5] PET (8-Core Contention) | 40,000 concurrent wait-free routes in %v (degraded_hits=%d)\n",
+100000	cmd/xyz-hyper/multispectrum.go:113	代码常量，定义处自证	常量·非主张	evo := core.RunNSGA2Evolution(cal, 100000, 30, 15, 42)
+7748	cmd/xyz-hyper/net_cli.go:20	代码常量，定义处自证	常量·非主张	// Secrecy handshake (RFC 7748 + HKDF-SHA256) with anti-replay protection, and receives multi-block
+65535	cmd/xyz-hyper/net_cli.go:42	代码常量，定义处自证	常量·非主张	buf := make([]byte, 65535)
+100000	cmd/xyz-hyper/net_cli.go:210	代码常量，定义处自证	常量·非主张	evo := core.RunNSGA2Evolution(cal, 100000, 30, 15, 42)
+1928	cmd/xyz-hyper/net_cli.go:242	代码常量，定义处自证	常量·非主张	// runLocalSOCKS5 opens a passive user-space RFC 1928 SOCKS5 listener on localhost (0 OS proxy mutations).
+20261215	cmd/xyz-hyper/net_cli.go:293	代码常量，定义处自证	常量·非主张	gen0, gen5, err := ns.EvolveElitistSpiral(5, 8, 20261215)
+16384	cmd/xyz-hyper/recall.go:121	代码常量，定义处自证	常量·非主张	if budget < 0 || len(rows) >= 16384 {
+10000	cmd/xyz-hyper/sim_cmd.go:14	代码常量，定义处自证	常量·非主张	const simMaxN = 10000
+1000	cmd/xyz-hyper/sim_sample.go:239	代码常量，定义处自证	常量·非主张	people[i].Represents = int64(math.Round(w*pop.WorldTotal/1e3)) * 1000
+100000	cmd/xyz-hyper/torus_engine.go:63	代码常量，定义处自证	常量·非主张	evo := core.RunNSGA2Evolution(cal, 100000, 30, 15, 42)
+10000	cmd/xyz-hyper/trial_spec.go:43	代码常量，定义处自证	常量·非主张	Perms int `json:"perms,omitempty"` // 置换/自助次数，预注册；缺省 10000，不得少于 10000
+10000	cmd/xyz-hyper/trial_spec.go:43	代码常量，定义处自证	常量·非主张	Perms int `json:"perms,omitempty"` // 置换/自助次数，预注册；缺省 10000，不得少于 10000
+10000	cmd/xyz-hyper/trial_spec.go:48	代码常量，定义处自证	常量·非主张	trialMinPerms = 10000
+5000000	cmd/xyz-hyper/trial_spec.go:49	代码常量，定义处自证	常量·非主张	trialMaxPerms = 5000000
+10000	cmd/xyz-hyper/trial_spec.go:50	代码常量，定义处自证	常量·非主张	trialDefaultPerms = 10000
+2000	cmd/xyz-hyper/warm_app.go:52	代码常量，定义处自证	常量·非主张	http.Error(w, "文字太长：最多 2000 个字", http.StatusRequestEntityTooLarge)
+3600	cmd/xyz-hyper/warm_app.go:136	代码常量，定义处自证	常量·非主张	_, _ = bounties.PostBounty("我", "一起整理一份中英双语《日常急救与安心指南》", 30.0, time.Now().Unix(), time.Now().Unix()+86400*7, 3
+86400	cmd/xyz-hyper/warm_app.go:136	代码常量，定义处自证	常量·非主张	_, _ = bounties.PostBounty("我", "一起整理一份中英双语《日常急救与安心指南》", 30.0, time.Now().Unix(), time.Now().Unix()+86400*7, 3
+3600	cmd/xyz-hyper/warm_app.go:290	代码常量，定义处自证	常量·非主张	bt, err := bounties.PostBounty("我", req.Title, req.Amount, time.Now().Unix(), time.Now().Unix()+86400*7, 3600)
+86400	cmd/xyz-hyper/warm_app.go:290	代码常量，定义处自证	常量·非主张	bt, err := bounties.PostBounty("我", req.Title, req.Amount, time.Now().Unix(), time.Now().Unix()+86400*7, 3600)
+8789	cmd/xyz-hyper/warm_app_ui.go:109	代码常量，定义处自证	常量·非主张	<input type="text" id="peerUrl" style="flex:1" placeholder="输入好友节点地址（如 http://127.0.0.1:8789）点对点同步…" />
+16384	cmd/xyz-hyper/warm_self.go:129	代码常量，定义处自证	常量·非主张	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&q) != nil {
+3600	cmd/xyz-hyper/warm_store.go:23	代码常量，定义处自证	常量·非主张	_, err = book.PostBounty("我", "一起整理一份中英双语《日常急救与安心指南》", 30.0, now, now+86400*7, 3600)
+86400	cmd/xyz-hyper/warm_store.go:23	代码常量，定义处自证	常量·非主张	_, err = book.PostBounty("我", "一起整理一份中英双语《日常急救与安心指南》", 30.0, now, now+86400*7, 3600)
+1000	cmd/xyz-hyper/warm_commons.go:41	代码常量，定义处自证	常量·非主张	maxGuildMessages    = 1000
+2000	cmd/xyz-hyper/warm_commons.go:33	代码常量，定义处自证	常量·非主张	maxExchangeOrders   = 2000
+10000	cmd/xyz-hyper/warm_commons.go:34	代码常量，定义处自证	常量·非主张	maxExchangeStock    = 10000
+5000	cmd/xyz-hyper/warm_commons.go:36	代码常量，定义处自证	常量·非主张	maxWhyNodes         = 5000
+4096	cmd/xyz-hyper/heal_portal.go:255	-	常量·非主张	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+8799	cmd/xyz-hyper/heal_portal.go:351	-	常量·非主张	runHealingPortal(argOr(a, 2, "127.0.0.1:8799"), lan)

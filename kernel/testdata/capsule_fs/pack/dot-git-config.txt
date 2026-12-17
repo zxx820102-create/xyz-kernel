@@ -1,0 +1,2 @@
+[remote "origin"]
+	url = https://x-access-token:FAKE-CI-TOKEN-0002@github.com/example/repo.git

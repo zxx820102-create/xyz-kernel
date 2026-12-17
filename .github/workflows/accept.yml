@@ -1,0 +1,28 @@
+name: Offline HTTP admission replay
+on:
+  push:
+    branches: ['feat/TT-03p']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PGHOST: /nonexistent
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Measure full queues and callback contention
+        run: go test ./cmd/xyz-hyper -run '^TestQueue' -bench '^BenchmarkGuard' -benchmem -benchtime=300ms -count=3
+      - name: Replay complete requests in memory at 3000 per second
+        run: bash scripts/accept.sh

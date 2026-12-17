@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 白天太阳被\"咬\"掉一口\nHALT")

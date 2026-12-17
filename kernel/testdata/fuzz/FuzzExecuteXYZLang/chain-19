@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 伽马射线光子与轻子（gamma ray photons and leptons；假说：质子衰变至今未被观测到，实验给出的寿命下限 >10^34 年）\nY.HASH\nHALT")

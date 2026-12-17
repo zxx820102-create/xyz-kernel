@@ -1,0 +1,16 @@
+bin/
+*.xyz
+*.xyze
+*.xyzc
+*.midx
+*.wal
+*.out
+xyz-living-atlas.html
+xyz-architecture-live.html
+CODEX-GENOME.md
+HOLO-CAUSAL-GRAPH.md
+.DS_Store
+
+healing.key
+
+chain-pools-*/

@@ -1,0 +1,7 @@
+# per-package coverage ratchet (TT-12): <package> <percent>; gate is "not below percent - 0.5"
+# raise only; lowering is changing the ruler (owner decides)
+# examples/quickstart is exempt in scripts/covcheck.py (demo program, no tests of its own)
+kernel	89.7
+cmd/xyz-hyper	62.5
+kernel/healing	95.8
+kernel/chain	96.6

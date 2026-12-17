@@ -1,0 +1,8 @@
+# Independent review ownership for core security & architecture paths
+* @zxx820102-create
+/kernel/portable_capsule.go @zxx820102-create
+/kernel/pfs_handshake.go @zxx820102-create
+/kernel/consent_capability.go @zxx820102-create
+/.github/ @zxx820102-create
+/coverage.baseline @zxx820102-create
+/scripts/covcheck.py @zxx820102-create

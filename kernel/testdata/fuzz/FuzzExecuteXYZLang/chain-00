@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 结构：球状恒星分布；物质：恒星与气体\nPUSH 后鞭毛生物（Opisthokonta）共同祖先\nADD\nY.HASH\nHALT")

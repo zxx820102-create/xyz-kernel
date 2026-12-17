@@ -1,0 +1,93 @@
+name: XYZ Cross-OS Self-Certifying CI
+
+# Public open-source CI: free & unlimited on GitHub Actions for public repositories.
+# Routine local self-certification also runs in ~20s via `make ci-local`.
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    steps:
+      - name: Checkout clean source
+        uses: actions/checkout@v7
+
+      - name: Setup Go (zero external deps)
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.23'
+          cache: false
+
+      - name: Chain golden (synthetic TSV only, Go standard library)
+        run: go test -count=1 ./kernel/chain ./cmd/xyz-hyper -run '^TestChain'
+
+      - name: Vet all packages
+        run: go vet ./...
+
+      - name: Formatting (gofmt -l must list nothing)
+        shell: bash
+        run: test -z "$(gofmt -l .)"
+
+      - name: Run full test suite (Unix race + per-package coverage ratchet vs coverage.baseline)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -eo pipefail
+          mkdir -p bin
+          go test -race -count=1 -cover ./... 2>&1 | tee bin/xyz-kernel-cov.out
+          python3 scripts/covcheck.py bin/xyz-kernel-cov.out coverage.baseline
+
+      - name: Dead-code ratchet (unreachable functions may only shrink; SKIP if Go proxy unavailable)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/deadcode_check.sh
+
+      - name: Run full test suite (Windows)
+        if: runner.os == 'Windows'
+        run: go test -count=1 ./...
+
+      - name: Cross-compile check (Linux + Windows + macOS + WASM)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/xyz-hyper
+          GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/xyz-hyper
+          GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/xyz-hyper
+          GOOS=js GOARCH=wasm go build -o /dev/null ./kernel
+
+      - name: Continuous Security Fuzzing (Path + Capsule + VM)
+        run: |
+          go test -fuzz=FuzzSanitizeCapsulePath -fuzztime=3s ./kernel
+          go test -fuzz=FuzzVerifyAndGunzipCapsule -fuzztime=3s ./kernel
+          go test -fuzz=FuzzExecuteXYZLang -fuzztime=3s ./kernel
+
+      - name: Build CLI + Pack & Verify Universal .xyz v2.0 (Go + Python + Rust)
+        shell: bash
+        run: |
+          mkdir -p bin
+          EXT=""
+          if [ "$RUNNER_OS" = "Windows" ]; then EXT=".exe"; fi
+          go build -o "bin/xyz-hyper${EXT}" ./cmd/xyz-hyper
+          "./bin/xyz-hyper${EXT}" onboard
+          "./bin/xyz-hyper${EXT}" gate
+          "./bin/xyz-hyper${EXT}" doctor
+          "./bin/xyz-hyper${EXT}" nervous
+          "./bin/xyz-hyper${EXT}" pack . bin/ci-kernel-v2.xyz
+          "./bin/xyz-hyper${EXT}" verify bin/ci-kernel-v2.xyz
+          python3 -B verifiers/python/verify_xyz_v2.py bin/ci-kernel-v2.xyz
+          rustc -O verifiers/rust/verify_xyz_v2.rs -o "bin/xyz-verify-rust${EXT}"
+          "./bin/xyz-verify-rust${EXT}" bin/ci-kernel-v2.xyz
+          python3 -B verifiers/tamper_parity.py

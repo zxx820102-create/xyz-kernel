@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 母婴照护的两项共有适应出现在哺乳类身上\nPUSH 多个正在形成恒星的星系组成的扩展结构\nSUB\nY.HASH\nHALT")

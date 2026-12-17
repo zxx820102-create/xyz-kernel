@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 人口增长\nPUSH 蔗糖在水中溶解形成糖液\nMUL\nY.HASH\nHALT")

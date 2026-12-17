@@ -1,0 +1,5 @@
+== STDOUT ==
+BLAST RADIUS for Hub (func @ a.go:6) [computed in <DUR>]:
+  Direct callers (2): [b.go c.go]
+  Transitive file blast radius (3): [b.go c.go d.go]
+== REPORT ==

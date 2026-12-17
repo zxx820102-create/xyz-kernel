@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 颈动脉窦与主动脉弓的动脉压感受器\nPUSH 分子云中的气体\nSUB\nY.HASH\nHALT")

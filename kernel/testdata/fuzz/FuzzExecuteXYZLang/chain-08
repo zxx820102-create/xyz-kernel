@@ -1,0 +1,2 @@
+go test fuzz v1
+string("PUSH 小天体（小行星与彗星）\nPUSH 触摸类行为在下丘脑引起催产素释放\nSUB\nY.HASH\nHALT")

@@ -1,0 +1,46 @@
+name: Security & Supply-Chain Audit
+
+# Public open-source security & supply-chain audit (free on public GitHub repositories).
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  supply-chain-and-vuln:
+    name: Zero-Dep & Vulnerability Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          cache: false
+
+      - name: Enforce Zero Third-Party Dependencies (go.mod gate)
+        run: |
+          if grep -E "^[[:space:]]*require([[:space:]]|\()" go.mod; then
+            echo "ERROR: third-party dependency detected in go.mod without ADR approval!"
+            exit 1
+          fi
+          echo "PASS: go.mod has ZERO external dependencies."
+
+      - name: Go Official Vulnerability Scan (govulncheck)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+      - name: AST Self-Doctor 0-Warning Gate
+        shell: bash
+        run: |
+          set -eo pipefail
+          out="$(mktemp)"
+          go run ./cmd/xyz-hyper doctor --all > "$out" 2>&1 || { cat "$out"; echo "ERROR: doctor reported findings"; exit 1; }
+          cat "$out"
+          grep -qE '^XYZ SELF-DOCTOR: 0 finding\(s\)$' "$out"
