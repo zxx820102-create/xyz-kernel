@@ -96,7 +96,7 @@ func TestDead1GetPublicFallsBackToMeshAndVerifiesSHA(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u.hebbian.Forget("Mesh/Key") // 热、冷缓存都没有了，只剩压缩 DAG
+	u.hebbian.Forget(normPubKey("Mesh/Key")) // 热、冷缓存都没有了，只剩压缩 DAG
 	got, hot, ok := u.GetPublic("mesh/key")
 	if !ok || hot || !bytes.Equal(got, body) {
 		t.Fatalf("mesh fallback failed: ok=%v hot=%v len=%d", ok, hot, len(got))

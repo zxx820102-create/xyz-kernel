@@ -17,9 +17,10 @@ import (
 // warmSelfID 是本机这位用户在私信和公会群聊里的名字；所有“只有本人能做”的检查都按它核。
 const warmSelfID = "我"
 
-func buildWarmStatePayload(node *core.P2PCareNode, mu *sync.Mutex, bounties *core.CareBountyBook, guild *core.ExplorationGuild, dm *core.DirectChannel, commons *warmCommons) map[string]any {
+func buildWarmStatePayload(node *core.P2PCareNode, mu *sync.Mutex, currentBooks func() (*core.CareBountyBook, *core.ExplorationGuild), dm *core.DirectChannel, commons *warmCommons) map[string]any {
 	snap, list := node.Snapshot()
 	mu.Lock()
+	bounties, guild := currentBooks()
 	var btList []*core.CareBounty
 	for _, bt := range bounties.Bounties {
 		btList = append(btList, bt)

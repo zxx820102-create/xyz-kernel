@@ -19,6 +19,9 @@ func aclLooseReasons(sddl, userSID string) []string {
 		case "SY", "BA", "OW", "S-1-5-18", "S-1-5-32-544":
 			return true
 		}
+		if sid == "LA" && strings.HasSuffix(strings.ToUpper(userSID), "-500") {
+			return true
+		}
 		return userSID != "" && sid == strings.ToUpper(userSID)
 	}
 

@@ -257,6 +257,15 @@ func ExportCoWToCapsule(outPath string, layers []*CoWLayer, store *ContentBlobSt
 
 // ExportSignedCoWToCapsule exports a v2.0 .xyz file and optionally signs its Merkle root with Ed25519.
 func ExportSignedCoWToCapsule(outPath string, layers []*CoWLayer, store *ContentBlobStore, priv ed25519.PrivateKey) (PortableCapsule, error) {
+	capObj, err := buildCoWCapsule(layers, store, priv)
+	if err != nil {
+		return capObj, err
+	}
+	return capObj, writeXYZCapsuleFile(outPath, capObj)
+}
+
+// buildCoWCapsule constructs the v2 object in memory for both public and private export.
+func buildCoWCapsule(layers []*CoWLayer, store *ContentBlobStore, priv ed25519.PrivateKey) (PortableCapsule, error) {
 	capObj := PortableCapsule{
 		FormatVersion: "xyz-v2-universal",
 		Blobs:         make(map[string][]byte),
@@ -306,9 +315,6 @@ func ExportSignedCoWToCapsule(outPath string, layers []*CoWLayer, store *Content
 	capObj.RootMerkleHex = ComputeCapsuleRootV2(capObj.Branches)
 	if len(priv) == ed25519.PrivateKeySize {
 		SignCapsule(&capObj, priv)
-	}
-	if err := writeXYZCapsuleFile(outPath, capObj); err != nil {
-		return capObj, err
 	}
 	return capObj, nil
 }

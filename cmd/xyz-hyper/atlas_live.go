@@ -59,50 +59,75 @@ type doctorFinding struct {
 // runCodeSelfDoctor inspects all .go files via Go AST to surface real complexity hotspots & oversized files.
 func runCodeSelfDoctor(dir string) []doctorFinding {
 	fset := token.NewFileSet()
-	entries, _ := os.ReadDir(dir)
 	var findings []doctorFinding
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
-			continue
-		}
-		p := filepath.Join(dir, e.Name())
-		raw, err := os.ReadFile(p)
+	scanned := 0
+	err := filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
 		if err != nil {
-			continue
+			return err
 		}
-		lines := strings.Count(string(raw), "\n") + 1
-		if lines > 450 {
-			findings = append(findings, doctorFinding{
-				File: e.Name(), Metric: fmt.Sprintf("%d lines", lines),
-				Severity: "warn", Advice: "文件偏大，可按职责拆成更小的独立乐高模块",
-			})
+		if path == dir && !e.IsDir() {
+			return fmt.Errorf("source root is not a directory")
 		}
-		f, err := parser.ParseFile(fset, p, raw, 0)
-		if err != nil {
-			continue
-		}
-		for _, d := range f.Decls {
-			fd, ok := d.(*ast.FuncDecl)
-			if !ok || fd.Body == nil {
-				continue
+		if e.IsDir() {
+			if e.Name() == "testdata" || e.Name() == "vendor" || e.Name() == ".git" {
+				return filepath.SkipDir
 			}
-			cc := 1
-			ast.Inspect(fd.Body, func(n ast.Node) bool {
-				switch n.(type) {
-				case *ast.IfStmt, *ast.ForStmt, *ast.RangeStmt, *ast.CaseClause:
-					cc++
-				}
-				return true
-			})
-			if cc >= 18 {
-				findings = append(findings, doctorFinding{
-					File: e.Name() + ":" + fd.Name.Name, Metric: fmt.Sprintf("CC=%d", cc),
-					Severity: "hotspot", Advice: "分支偏密，建议提取纯函数子步骤降低圈复杂度",
-				})
-			}
+			return nil
 		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		scanned++
+		rel, _ := filepath.Rel(dir, path)
+		findings = append(findings, doctorFile(fset, path, filepath.ToSlash(rel))...)
+		return nil
+	})
+	if err != nil {
+		findings = append(findings, doctorFinding{File: dir, Metric: "walk failed", Severity: "error", Advice: err.Error()})
+	}
+	if scanned == 0 && err == nil {
+		findings = append(findings, doctorFinding{File: dir, Metric: "no source", Severity: "error", Advice: "check source directory"})
 	}
 	sort.Slice(findings, func(i, j int) bool { return findings[i].File < findings[j].File })
+	return findings
+}
+func doctorFile(fset *token.FileSet, p, name string) []doctorFinding {
+	var findings []doctorFinding
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return []doctorFinding{{File: name, Metric: "read failed", Severity: "error", Advice: err.Error()}}
+	}
+	lines := physicalLines(raw)
+	if lines > 450 {
+		findings = append(findings, doctorFinding{
+			File: name, Metric: fmt.Sprintf("%d lines", lines),
+			Severity: "warn", Advice: "文件偏大，可按职责拆成更小的独立乐高模块",
+		})
+	}
+	f, err := parser.ParseFile(fset, p, raw, 0)
+	if err != nil {
+		return append(findings, doctorFinding{File: name, Metric: "parse failed", Severity: "error", Advice: err.Error()})
+	}
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok || fd.Body == nil {
+			continue
+		}
+		cc := 1
+		ast.Inspect(fd.Body, func(n ast.Node) bool {
+			switch n.(type) {
+			case *ast.IfStmt, *ast.ForStmt, *ast.RangeStmt, *ast.CaseClause:
+				cc++
+			}
+			return true
+		})
+		if cc >= 18 {
+			findings = append(findings, doctorFinding{
+				File: name + ":" + fd.Name.Name, Metric: fmt.Sprintf("CC=%d", cc),
+				Severity: "hotspot", Advice: "分支偏密，建议提取纯函数子步骤降低圈复杂度",
+			})
+		}
+	}
 	return findings
 }
 

@@ -108,11 +108,11 @@ func (u *UnifiedUltimateStore) PutPublic(key string, payload []byte) (string, er
 	if err := u.sharded.PutDurable(key, true); err != nil {
 		return "", err
 	}
+	u.pubMu.Lock()
 	u.nano.Insert(key, uint32(sb.RawSize))
 	if u.hebbian != nil {
-		u.hebbian.StoreCold(key, payload)
+		u.hebbian.StoreCold(normPubKey(key), payload)
 	}
-	u.pubMu.Lock()
 	u.pubIdx[normPubKey(key)] = pubEntry{raw: key, sha: sb.RawSHA256}
 	u.pubMu.Unlock()
 	return sb.RawSHA256, nil
@@ -126,11 +126,11 @@ func (u *UnifiedUltimateStore) restorePublic(key string, payload []byte) bool {
 		return false
 	}
 	sb := u.mesh.PutBlobNativeCompressed(payload)
+	u.pubMu.Lock()
 	u.nano.Insert(key, uint32(sb.RawSize))
 	if u.hebbian != nil {
-		u.hebbian.StoreCold(key, payload)
+		u.hebbian.StoreCold(normPubKey(key), payload)
 	}
-	u.pubMu.Lock()
 	u.pubIdx[normPubKey(key)] = pubEntry{raw: key, sha: sb.RawSHA256}
 	u.pubMu.Unlock()
 	return true
@@ -149,12 +149,14 @@ func (u *UnifiedUltimateStore) GetPublic(key string) (val []byte, predictedHot b
 	if _, live := u.sharded.GetLockFree(key); !live {
 		return nil, false, false
 	}
+	// Keep a slow mesh read from re-warming a version replaced during inflation.
+	u.pubMu.RLock()
+	defer u.pubMu.RUnlock()
+	key = normPubKey(key)
 	if val, hot, ok := u.hebbian.Access(key); ok {
 		return val, hot, true
 	}
-	u.pubMu.RLock()
-	e, known := u.pubIdx[normPubKey(key)]
-	u.pubMu.RUnlock()
+	e, known := u.pubIdx[key]
 	if !known {
 		return nil, false, false
 	}

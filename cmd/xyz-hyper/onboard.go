@@ -150,6 +150,11 @@ func BuildOnboardReport(repoRoot string) OnboardReport {
 	}
 
 	allHarnesses := true
+	for _, ok := range verifiers {
+		if !ok {
+			allHarnesses = false
+		}
+	}
 	for _, ok := range harnesses {
 		if !ok {
 			allHarnesses = false
@@ -170,7 +175,7 @@ func BuildOnboardReport(repoRoot string) OnboardReport {
 		OpenTasks:           openTasks,
 		HarnessEntrypoints:  harnesses,
 		Verifiers:           verifiers,
-		Healthy:             zeroDeps && len(findings) == 0 && allHarnesses && kSrc > 0,
+		Healthy:             zeroDeps && len(findings) == 0 && allHarnesses && kSrc > 0 && cSrc > 0 && len(cliHotspots) == 0,
 		TaskCatalogPath:     "TASKS.json",
 		QuickCommands: []string{
 			"make worktree TASK=A1",
@@ -198,11 +203,11 @@ func runOnboard(repoRoot string, asJSON bool) {
 	}
 	fmt.Printf("XYZ-KERNEL LIVE ONBOARD [%s] | %s (%s)\n", status, rep.GoVersion, rep.Platform)
 	fmt.Printf("  Deps     : zero_external_deps=%v (Go stdlib only)\n", rep.ZeroExternalDeps)
-	fmt.Printf("  Kernel   : %d src files | %d test files | %d exported funcs | doctor=%d finding(s)\n",
+	fmt.Printf("  Kernel (top level counts) : %d src files | %d test files | %d exported funcs | doctor=%d finding(s)\n",
 		rep.KernelGoFiles, rep.KernelTestFiles, rep.KernelExportedFuncs, rep.DoctorFindings)
-	fmt.Printf("  CLI      : %d src files | %d test files | refactor_hotspots=%d (run 'doctor --all')\n",
+	fmt.Printf("  CLI (top level counts) : %d src files | %d test files | refactor_hotspots=%d (run 'doctor --all')\n",
 		rep.CmdGoFiles, rep.CmdTestFiles, rep.CLIHotspots)
-	fmt.Printf("  Verifiers: python=%v rust=%v web=%v\n",
+	fmt.Printf("  Verifier files present (not tested): python=%v rust=%v web=%v\n",
 		rep.Verifiers["python"], rep.Verifiers["rust"], rep.Verifiers["web"])
 	fmt.Printf("  Tasks    : %d open in %s (next: ", len(rep.OpenTasks), rep.TaskCatalogPath)
 	for i, t := range rep.OpenTasks {

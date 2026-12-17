@@ -78,17 +78,16 @@ func AuditEncryptionBoundary(items []BoundaryAuditItem) (allOK bool, violations 
 
 // Private Encrypted .xyz Container ("XYZE\x00\x00\x00\x02"):
 // Closes the exact gap we caught in our self-audit: public .xyz files stay open & deduplicatable,
-// while PERSONAL/PRIVATE .xyz capsules seal their entire compressed payload inside AES-256-GCM!
+// while PERSONAL/PRIVATE .xyz capsules seal their JSON payload inside AES-256-GCM!
 // Layout: Magic(8) | OuterSHA256(32) | Nonce(12) | AES-256-GCM(PortableCapsule JSON)
 var xyzPrivateMagic = [8]byte{'X', 'Y', 'Z', 'E', 0x00, 0x00, 0x00, 0x02}
 
 func ExportPrivateEncryptedXYZ(outPath string, key [32]byte, layers []*CoWLayer, store *ContentBlobStore) (string, error) {
-	tmpOpen := outPath + ".stage"
-	capObj, err := ExportCoWToCapsule(tmpOpen, layers, store)
+	// Keep the unsealed capsule in memory. Only the XYZE container goes to disk.
+	capObj, err := buildCoWCapsule(layers, store, nil)
 	if err != nil {
 		return "", err
 	}
-	_ = os.Remove(tmpOpen)
 
 	plainJSON, err := json.Marshal(capObj)
 	if err != nil {

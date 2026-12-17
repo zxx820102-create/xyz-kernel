@@ -91,9 +91,7 @@ func RunHardGate(repoRoot string) (GateResult, error) {
 		return GateResult{}, err
 	}
 	findings := runCodeSelfDoctor(filepath.Join(repoRoot, "kernel"))
-	if cmdDir := filepath.Join(repoRoot, "cmd", "xyz-hyper"); fileExists(cmdDir) {
-		findings = append(findings, runCodeSelfDoctor(cmdDir)...)
-	}
+	findings = append(findings, runCodeSelfDoctor(filepath.Join(repoRoot, "cmd", "xyz-hyper"))...)
 	leaks, err := CheckRepoPrivacyLeaks(repoRoot)
 	if err != nil {
 		return GateResult{}, err
@@ -171,5 +169,5 @@ func runGateCLI(repoRoot string) {
 		}
 		os.Exit(1)
 	}
-	fmt.Printf("XYZ HARD GATE PASS: 0 external deps | 0 doctor findings | 0 privacy leaks | all harness & verifier files present | every number and promo phrase registered in docs/claims.tsv\n")
+	fmt.Printf("XYZ HARD GATE PASS: 0 external deps | 0 doctor findings | 0 matched privacy tokens | required files present | scanned claims registered in docs/claims.tsv\n")
 }

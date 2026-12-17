@@ -214,6 +214,16 @@ func (d *DistributedWishSea) MatchHelpers(wishID string) ([]CommonsOffer, error)
 func (d *DistributedWishSea) WithdrawWishDurable(wishID, callerID string) error {
 	w, ok := d.LookupWish(wishID)
 	if !ok {
+		// Private wishes are intentionally NOT loaded into the public in-memory index on restart.
+		// Decrypt on-demand by ID to verify ownership, then drop from private_at_rest.wal.
+		if raw, err := d.store.GetPrivate("priv_wish/" + wishID); err == nil {
+			var pw CommonsWish
+			if json.Unmarshal(raw, &pw) == nil && !pw.Public && pw.ID == wishID {
+				w, ok = pw, true
+			}
+		}
+	}
+	if !ok {
 		return fmt.Errorf("ERR_WISH_NOT_FOUND")
 	}
 	if callerID != w.WisherID {

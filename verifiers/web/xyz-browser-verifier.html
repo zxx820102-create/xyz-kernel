@@ -19,7 +19,7 @@
 <body>
 <div class="card">
   <h1>XYZ v2.0 通用文件离线验真器（Browser JS）</h1>
-  <p>纯本机 Web Crypto + 原生 gzip 解压，不联网、不上传任何字节。把任意 <code>.xyz</code> 文件拖进来，立刻与 Go / Python / Rust 逐比特核对 RFC-9162 双层默克尔根与全部内容块。</p>
+  <p>纯本机 Web Crypto + 原生 gzip 解压，不联网、不上传任何字节。核对摘要、分支根、已列内容块和可选签名。签名仅针对根，需另行核实公钥归属。本页不验证解包路径安全、完整分支图或所有引用是否齐全。通过校验仍需另做恢复测试。</p>
   <label class="drop" id="drop">
     点击选择或拖拽 <b>.xyz</b> 文件到这里
     <input type="file" id="file" accept=".xyz" style="display:none" />
@@ -30,6 +30,29 @@
 const MAGIC = new Uint8Array([0x58,0x59,0x5A,0x32,0x00,0x00,0x00,0x02]);
 const enc = new TextEncoder();
 
+function utf8Order(a,b) {
+  const x=enc.encode(a), y=enc.encode(b);
+  for(let i=0; i<Math.min(x.length,y.length); i++) if(x[i]!==y[i]) return x[i]-y[i];
+  return x.length-y.length;
+}
+function decodeHex(s,n,code) {
+  if(typeof s!=='string'||s.length!==2*n||/[^0-9a-f]/i.test(s)) throw new Error(code);
+  return Uint8Array.from(s.match(/../g), x=>parseInt(x,16));
+}
+async function verifySignature(obj,root) {
+  if (!('signer_pub_hex' in obj) && !('sig_hex' in obj)) return false;
+  const pub=decodeHex(obj.signer_pub_hex,32,'ERR_XYZ_BAD_PUBKEY');
+  const sig=decodeHex(obj.sig_hex,64,'ERR_XYZ_BAD_SIG');
+  let ok;
+  try {
+    const key=await crypto.subtle.importKey('raw',pub,'Ed25519',false,['verify']);
+    ok=await crypto.subtle.verify('Ed25519',key,sig,enc.encode('xyz-sig-v2|'+root));
+  } catch {
+    throw new Error('ERR_XYZ_SIGNATURE_UNAVAILABLE · 未能执行验签，请用其他验真器复核');
+  }
+  if(!ok) throw new Error('ERR_XYZ_INVALID_ED25519_SIG');
+  return true;
+}
 function toHex(buf) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
 }
@@ -55,16 +78,16 @@ async function sha256(u8) {
 async function branchLeaf(b) {
   const parts = [new Uint8Array([0x00]), lp('xyz-branch-v2'), lp(b.name), lp(b.author), lp(b.parent || '')];
   const ov = b.overlay || {};
-  const paths = Object.keys(ov).sort();
+  const paths = Object.keys(ov).sort(utf8Order);
   parts.push(u32be(paths.length));
   for (const p of paths) { parts.push(lp(p), lp(ov[p])); }
-  const ws = (b.whiteouts || []).slice().sort();
+  const ws = (b.whiteouts || []).slice().sort(utf8Order);
   parts.push(u32be(ws.length));
   for (const w of ws) { parts.push(lp(w)); }
   return sha256(concat(parts));
 }
 async function computeRootV2(branches) {
-  const sorted = branches.slice().sort((a,b) => a.name < b.name ? -1 : (a.name > b.name ? 1 : 0));
+  const sorted = branches.slice().sort((a,b) => utf8Order(a.name,b.name));
   const parts = [new Uint8Array([0x01]), lp('xyz-root-v2'), u32be(sorted.length)];
   for (const b of sorted) { parts.push(await branchLeaf(b)); }
   return toHex(await sha256(concat(parts)));
@@ -72,10 +95,25 @@ async function computeRootV2(branches) {
 async function gunzip(u8) {
   const ds = new DecompressionStream('gzip');
   const stream = new Blob([u8]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader=stream.getReader(), chunks=[];
+  let bytes=0;
+  for (;;) {
+    const {done,value}=await reader.read();
+    if(done) break;
+    bytes+=value.length;
+    if(bytes>64*1024*1024) {
+      await reader.cancel().catch(()=>{});
+      throw new Error('ERR_XYZ_GZIP_BOMB_LIMIT_EXCEEDED');
+    }
+    chunks.push(value);
+  }
+  return concat(chunks);
 }
+let currentCheck=0;
 async function verifyXYZ(file) {
+  const check=++currentCheck;
   const out = document.getElementById('out');
+  out.className=''; out.textContent='正在核验…';
   try {
     const t0 = performance.now();
     const raw = new Uint8Array(await file.arrayBuffer());
@@ -84,11 +122,11 @@ async function verifyXYZ(file) {
     const outer = await sha256(raw.slice(40));
     for (let i=0;i<32;i++) if (raw[8+i] !== outer[i]) throw new Error('ERR_XYZ_OUTER_CHECKSUM_TAMPERED');
     const unzipped = await gunzip(raw.slice(40));
-    if (unzipped.length > 64*1024*1024) throw new Error('ERR_XYZ_GZIP_BOMB');
-    const obj = JSON.parse(new TextDecoder().decode(unzipped));
+    const obj = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(unzipped));
     if (obj.format_version !== 'xyz-v2-universal') throw new Error('ERR_XYZ_VERSION');
     const wantRoot = await computeRootV2(obj.branches);
-    if (wantRoot !== obj.root_merkle_hex) throw new Error('ERR_XYZ_ROOT_MISMATCH');
+    if (wantRoot !== obj.root_merkle_hex) throw new Error('ERR_XYZ_ROOT_TAMPERED');
+    const signed=await verifySignature(obj,wantRoot);
     let blobOK = 0;
     for (const [h, b64] of Object.entries(obj.blobs || {})) {
       const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -96,9 +134,11 @@ async function verifyXYZ(file) {
       blobOK++;
     }
     const ms = (performance.now() - t0).toFixed(2);
+    if(check!==currentCheck) return;
     out.className = 'ok';
-    out.textContent = `VERIFIED UNIVERSAL .XYZ v2.0 (Browser JS)\n文件: ${file.name} (${raw.length} B)\n耗时: ${ms} ms\n分支数: ${obj.branch_count} | 内容块校验: ${blobOK}/${obj.blob_count}\nRFC-9162 默克尔根: ${wantRoot}\n状态: 100% 通过（与 Go / Python / Rust 逐比特一致）`;
+    out.textContent = `XYZ v2.0 · 本地校验结果\n文件: ${file.name} (${raw.length} B)\n耗时: ${ms} ms\n分支数: ${obj.branches.length} | 内容块校验: ${blobOK} 个\n分支根: ${wantRoot}\n摘要一致。签名: ${signed?'Ed25519 根签名有效，公钥归属未核实。\n公钥: '+obj.signer_pub_hex:'未签名，无法确认作者。'}`;
   } catch (e) {
+    if(check!==currentCheck) return;
     out.className = 'err';
     out.textContent = 'VERIFY FAILED: ' + e.message;
   }

@@ -31,6 +31,14 @@ jobs:
           go-version: '1.23'
           cache: false
 
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: '24'
+      - name: Web verifier (Node Web Crypto, repository vectors)
+        if: runner.os == 'Linux'
+        run: node verifiers/web/vectors.cjs
+
       - name: Chain golden (synthetic TSV only, Go standard library)
         run: go test -count=1 ./kernel/chain ./cmd/xyz-hyper -run '^TestChain'
 

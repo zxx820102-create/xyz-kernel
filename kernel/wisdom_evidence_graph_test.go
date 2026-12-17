@@ -25,8 +25,8 @@ func TestWisdomEvidenceGraphReplicationAndCascadingFalsification(t *testing.T) {
 	}
 
 	// Independent replications strengthen confidence toward Verified
-	_, _ = g.RecordReplication(c1.ID)
-	v1, err := g.RecordReplication(c1.ID)
+	_, _ = g.recordReporter(c1.ID, "lab-1")
+	v1, err := g.recordReporter(c1.ID, "lab-2")
 	if err != nil || v1.Status != ClaimVerified || v1.Confidence <= 0.8 {
 		t.Fatalf("expected verified c1, got %+v err=%v", v1, err)
 	}

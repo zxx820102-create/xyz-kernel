@@ -57,8 +57,8 @@ func runPackPrivate(args []string, out io.Writer) error {
 	if _, err := os.Lstat(dst); err == nil {
 		return fmt.Errorf("refusing to overwrite existing %s", dst)
 	}
-	// ExportPrivateEncryptedXYZ stages plaintext at dst+".stage" and removes it afterwards;
-	// never clobber a user file that already sits there.
+	// Preserve the CLI's refusal of pre-existing legacy stage files, even though
+	// the kernel now builds the unsealed capsule entirely in memory.
 	if _, err := os.Lstat(dst + ".stage"); err == nil {
 		return fmt.Errorf("refusing to overwrite existing %s", dst+".stage")
 	}

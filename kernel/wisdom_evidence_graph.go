@@ -37,12 +37,14 @@ type WisdomClaim struct {
 type WisdomEvidenceGraph struct {
 	mu         sync.RWMutex
 	claims     map[string]*WisdomClaim
+	reporters  map[string]map[string]bool
 	dependents map[string][]string // upstreamID -> downstream dependent claim IDs
 }
 
 func NewWisdomEvidenceGraph() *WisdomEvidenceGraph {
 	return &WisdomEvidenceGraph{
 		claims:     make(map[string]*WisdomClaim),
+		reporters:  make(map[string]map[string]bool),
 		dependents: make(map[string][]string),
 	}
 }
@@ -55,12 +57,17 @@ func (g *WisdomEvidenceGraph) AddClaim(scaleX, statement, falsifier string, depe
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, dep := range dependsOn {
-		if _, ok := g.claims[dep]; !ok {
+		if parent, ok := g.claims[dep]; ok && (parent.Status == ClaimFalsified || parent.Status == ClaimNeedsAudit) {
+			return WisdomClaim{}, fmt.Errorf("ERR_INVALID_DEPENDENCY")
+		} else if !ok {
 			return WisdomClaim{}, fmt.Errorf("ERR_MISSING_UPSTREAM_CLAIM:%s", dep)
 		}
 	}
 	sum := sha256.Sum256([]byte("xyz-claim-v1|" + scaleX + "|" + statement + "|" + falsifier))
 	id := hex.EncodeToString(sum[:12])
+	if _, exists := g.claims[id]; exists {
+		return WisdomClaim{}, fmt.Errorf("ERR_DUPLICATE_CLAIM")
+	}
 	c := &WisdomClaim{
 		ID:         id,
 		ScaleX:     scaleX,
@@ -77,8 +84,9 @@ func (g *WisdomEvidenceGraph) AddClaim(scaleX, statement, falsifier string, depe
 	return *c, nil
 }
 
-// RecordReplication records an independent verification, monotonically strengthening confidence.
-func (g *WisdomEvidenceGraph) RecordReplication(claimID string) (WisdomClaim, error) {
+// Count positive reports from the same declared actor at most once per in-memory
+// graph and claim. Distinct labels alone do not prove independence.
+func (g *WisdomEvidenceGraph) recordReporter(claimID, actor string) (WisdomClaim, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	c, ok := g.claims[claimID]
@@ -87,6 +95,24 @@ func (g *WisdomEvidenceGraph) RecordReplication(claimID string) (WisdomClaim, er
 	}
 	if c.Status == ClaimFalsified {
 		return *c, fmt.Errorf("ERR_CANNOT_REPLICATE_FALSIFIED_CLAIM")
+	}
+	if c.Status == ClaimNeedsAudit {
+		return *c, fmt.Errorf("ERR_REVIEW_REQUIRED")
+	}
+	for _, dep := range c.DependsOn {
+		u := g.claims[dep]
+		if u == nil || u.Status == ClaimNeedsAudit || u.Status == ClaimFalsified {
+			return *c, fmt.Errorf("ERR_INVALID_DEPENDENCY")
+		}
+	}
+	if actor != "" {
+		if g.reporters[claimID] == nil {
+			g.reporters[claimID] = make(map[string]bool)
+		}
+		if g.reporters[claimID][actor] {
+			return *c, nil
+		}
+		g.reporters[claimID][actor] = true
 	}
 	c.Replications++
 	// Asymptotic confidence approaching 1.0 (never claims absolute 1.0 infallibility!)
@@ -108,6 +134,9 @@ func (g *WisdomEvidenceGraph) FalsifyWithCounterexample(claimID, counterexample 
 	c, ok := g.claims[claimID]
 	if !ok {
 		return 0, fmt.Errorf("ERR_CLAIM_NOT_FOUND:%s", claimID)
+	}
+	if c.Status == ClaimFalsified {
+		return 0, nil
 	}
 	c.Status = ClaimFalsified
 	c.Confidence = 0.0

@@ -282,8 +282,17 @@ func (c *CivilizationNervousSystem) SelfAuditOrganism(now time.Time) (OrganismSe
 		return OrganismSelfAuditReport{}, err
 	}
 	rb := NewRealityBridge(graph)
+	c.mu.RLock()
+	knob := c.ActiveGenome.Knob
+	c.mu.RUnlock()
+	cas := c.Calibration.ProbedCASNS
+	boundsOK := cas > 0 && cas <= 1000 && Evaluate12DOnline(knob, c.Calibration, 1000).SafetyPass
+	outcome := -1.0
+	if boundsOK {
+		outcome = 1
+	}
 	obs, _, err := rb.RecordRealOutcome("host_hardware", "local-host", claim.ID,
-		1.0, fmt.Sprintf("CAS=%.1fns mmap=%.1fns", c.Calibration.ProbedCASNS, c.Calibration.ProbedMmapNS), now)
+		outcome, fmt.Sprintf("CAS=%.1fns mmap=%.1fns", c.Calibration.ProbedCASNS, c.Calibration.ProbedMmapNS), now)
 	if err != nil {
 		return OrganismSelfAuditReport{}, err
 	}
@@ -302,7 +311,7 @@ func (c *CivilizationNervousSystem) SelfAuditOrganism(now time.Time) (OrganismSe
 		EncryptionBoundary: encOK,
 		MutantKillRate:     mutRep.KillRate,
 		RealityObsID:       obs.ObsID,
-		Healthy:            encOK && mutRep.SuiteTrustable && btOK,
+		Healthy:            boundsOK && encOK && mutRep.SuiteTrustable && btOK,
 	}, nil
 }
 

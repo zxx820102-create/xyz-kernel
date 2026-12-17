@@ -22,13 +22,16 @@ type darkMatterItem struct {
 	DarkPct  float64
 }
 
-// runToroidalEvolutionEngine executes the complete 4-layer Cosmic Evolution Loop (道 · 法 · 术 · 器):
-//   - 道 (Conservation):     Hard safety, encryption boundary, collision-free .xyz v2, 100% mutant kill
-//   - 法 (Least Action):     12D NSGA-II Pareto frontier + Nested Limit-Cone largest-gap targeting
-//   - 术 (Dark-Matter Scan): Runs real `go test -coverprofile` and ranks the EXACT lowest-coverage
-//     functions line-by-line so NO neglected line can ever hide!
-//   - 器 (Toroidal Receipt): Combines all 5 spectra + dark-matter targets into one actionable pulse.
+// Both torus and domino must stop on unavailable evidence. Return from
+// runTorusPulse first so deferred cleanup runs before the CLI exits.
 func runToroidalEvolutionEngine(pkgDir string) {
+	if err := runTorusPulse(pkgDir); err != nil {
+		fmt.Fprintf(os.Stderr, "torus: status=unavailable | %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func runTorusPulse(pkgDir string) error {
 	t0 := time.Now()
 	fmt.Printf("========================================================================\n")
 	fmt.Printf("  XYZ TOROIDAL DOUBLE-SPIRAL EVOLUTION ENGINE (道 · 法 · 术 · 器)\n")
@@ -57,9 +60,15 @@ func runToroidalEvolutionEngine(pkgDir string) {
 		encOK, mutRep.KillRate*100, len(walls))
 
 	// [法] Least Action (12D NSGA-II Pareto + Limit-Cone Top Gap)
-	tmp, _ := os.MkdirTemp("", "xyz-torus-*")
+	tmp, err := os.MkdirTemp("", "xyz-torus-*")
+	if err != nil {
+		return err
+	}
 	defer os.RemoveAll(tmp)
-	cal, _ := core.ProbeHostHardwareLive(filepath.Join(tmp, "cal"))
+	cal, err := core.ProbeHostHardwareLive(filepath.Join(tmp, "cal"))
+	if err != nil {
+		return fmt.Errorf("host calibration: %w", err)
+	}
 	evo := core.RunNSGA2Evolution(cal, 100000, 30, 15, 42)
 	ranked := core.DefaultNestedLimitConeTensor().RankByLargestGap()
 	topGap := "none"
@@ -69,46 +78,10 @@ func runToroidalEvolutionEngine(pkgDir string) {
 	fmt.Printf("[法 · 最小作用] 12D_NSGA2=%.1fus (Knee=%s) | TopPhysicalGap=%s\n",
 		evo.FinalBestLatUS, evo.EvolvedKnee.Knob.Name, topGap)
 
-	// [术] Dark-Matter Line-by-Line Coverage Scanner (exposes every neglected corner automatically!)
-	covFile := filepath.Join(tmp, "torus.cov")
-	cmdTest := exec.Command("go", "test", "-coverprofile="+covFile, "./kernel")
-	cmdTest.Dir = pkgDir
-	_ = cmdTest.Run()
-
-	var darkItems []darkMatterItem
-	totalCov := "unknown"
-	if out, err := exec.Command("go", "tool", "cover", "-func="+covFile).Output(); err == nil {
-		sc := bufio.NewScanner(strings.NewReader(string(out)))
-		for sc.Scan() {
-			fields := strings.Fields(sc.Text())
-			if len(fields) < 3 {
-				continue
-			}
-			if fields[0] == "total:" {
-				totalCov = fields[len(fields)-1]
-				continue
-			}
-			pctStr := strings.TrimSuffix(fields[len(fields)-1], "%")
-			pct, err := strconv.ParseFloat(pctStr, 64)
-			if err != nil {
-				continue
-			}
-			if pct < 75.0 {
-				loc := strings.Split(fields[0], ":")
-				fName := filepath.Base(loc[0])
-				ln := 0
-				if len(loc) > 1 {
-					ln, _ = strconv.Atoi(loc[1])
-				}
-				darkItems = append(darkItems, darkMatterItem{
-					File:     fName,
-					Line:     ln,
-					FuncName: fields[1],
-					CoverPct: pct,
-					DarkPct:  100.0 - pct,
-				})
-			}
-		}
+	// [术] Measure the requested package, not its descendants.
+	totalCov, darkItems, err := torusCoverage(pkgDir, filepath.Join(tmp, "torus.cov"))
+	if err != nil {
+		return fmt.Errorf("TotalCoverage=unavailable | %w", err)
 	}
 	sort.Slice(darkItems, func(i, j int) bool { return darkItems[i].CoverPct < darkItems[j].CoverPct })
 	fmt.Printf("[术 · 暗物质显影] TotalCoverage=%s | Neglected(<75%%)=%d funcs | ZeroCover(0%%)=%d\n",
@@ -124,10 +97,75 @@ func runToroidalEvolutionEngine(pkgDir string) {
 	}
 
 	// [器] Toroidal Pulse Summary
-	hy, _ := core.RunCodebaseHygieneAudit(pkgDir)
+	hy, err := core.RunCodebaseHygieneAudit(pkgDir)
+	if err != nil {
+		return fmt.Errorf("hygiene: %w", err)
+	}
 	fmt.Printf("[器 · 环面脉搏] 7_Modules=%d_Go_Files | MergeDebt=%d | CycleTime=%v\n",
 		hy.TotalGoFiles, len(hy.MergeHints), time.Since(t0))
 	fmt.Printf("========================================================================\n")
+	return nil
+}
+
+func torusCoverage(pkgDir, profile string) (string, []darkMatterItem, error) {
+	abs, err := filepath.Abs(profile)
+	if err != nil {
+		return "", nil, err
+	}
+	test := exec.Command("go", "test", "-count=1", "-coverprofile="+abs, ".")
+	test.Dir = pkgDir
+	if err := test.Run(); err != nil {
+		return "", nil, fmt.Errorf("go test in %s: %w", pkgDir, err)
+	}
+	report := exec.Command("go", "tool", "cover", "-func="+abs)
+	report.Dir = pkgDir
+	out, err := report.Output()
+	if err != nil {
+		return "", nil, fmt.Errorf("go tool cover: %w", err)
+	}
+	return parseTorusCoverage(string(out))
+}
+
+func parseTorusCoverage(raw string) (string, []darkMatterItem, error) {
+	var items []darkMatterItem
+	total := ""
+	rows := 0
+	sc := bufio.NewScanner(strings.NewReader(raw))
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) != 3 || total != "" {
+			return "", nil, fmt.Errorf("invalid coverage row")
+		}
+		value, ok := strings.CutSuffix(fields[2], "%")
+		pct, err := strconv.ParseFloat(value, 64)
+		if !ok || err != nil || !(pct >= 0 && pct <= 100) {
+			return "", nil, fmt.Errorf("invalid coverage percentage")
+		}
+		if fields[0] == "total:" {
+			total = fields[2]
+			continue
+		}
+		loc := strings.TrimSuffix(fields[0], ":")
+		split := strings.LastIndexByte(loc, ':')
+		if split <= 0 {
+			return "", nil, fmt.Errorf("invalid coverage location")
+		}
+		line, err := strconv.Atoi(loc[split+1:])
+		if err != nil || line < 1 {
+			return "", nil, fmt.Errorf("invalid coverage line")
+		}
+		rows++
+		if pct < 75 {
+			items = append(items, darkMatterItem{File: filepath.Base(fields[0][:split]), Line: line, FuncName: fields[1], CoverPct: pct, DarkPct: 100 - pct})
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return "", nil, err
+	}
+	if rows == 0 || total == "" {
+		return "", nil, fmt.Errorf("missing function coverage or total")
+	}
+	return total, items, nil
 }
 
 func countZeroCover(items []darkMatterItem) int {

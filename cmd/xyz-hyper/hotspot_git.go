@@ -160,7 +160,22 @@ func countFileLines(path string) int {
 	if err != nil || len(raw) == 0 {
 		return 0
 	}
-	return bytes.Count(raw, []byte("\n")) + 1
+	return physicalLines(raw)
+}
+
+func physicalLines(raw []byte) int {
+	n := bytes.Count(raw, []byte("\n"))
+	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
+		n++
+	}
+	return n
+}
+
+func historyStatus(rep hotspotReport) string {
+	if rep.meaningfulCommits < 3 {
+		return "insufficient_history"
+	}
+	return "descriptive_only"
 }
 
 func rankHotspots(repoRoot string, fileCommits map[string]int) []hotspotEntry {
@@ -214,7 +229,13 @@ func rankCouplings(fileCommits map[string]int, pairCommits map[[2]string]int) []
 		if list[i].coChange != list[j].coChange {
 			return list[i].coChange > list[j].coChange
 		}
-		return list[i].ratio > list[j].ratio
+		if list[i].ratio != list[j].ratio {
+			return list[i].ratio > list[j].ratio
+		}
+		if list[i].fileA != list[j].fileA {
+			return list[i].fileA < list[j].fileA
+		}
+		return list[i].fileB < list[j].fileB
 	})
 	if len(list) > 8 {
 		list = list[:8]
@@ -228,7 +249,12 @@ func printHotspotReport(rep hotspotReport) {
 	fmt.Println("======================================================================")
 	fmt.Printf("Commits scanned=%d | meaningful=%d | filtered_noise=%d | change_amp(avg=%.1f, med=%d files/commit)\n",
 		rep.totalCommits, rep.meaningfulCommits, rep.filteredNoise, rep.avgFilesPerCommit, rep.medianFiles)
-	fmt.Println("TOP COMPLEXITY x CHURN HOTSPOTS (non-test Go files):")
+	fmt.Printf("history_status=%s (coupling requires at least three co-changes; absence is not safety)\n", historyStatus(rep))
+	if rep.meaningfulCommits == 0 {
+		fmt.Println("No eligible commits. No historical ranking available. Run doctor --all for static checks.")
+		return
+	}
+	fmt.Println("TOP SIZE x COMMIT FREQUENCY (non-test Go files, not AST complexity):")
 	for _, h := range rep.hotspots {
 		fmt.Printf("  -> %-42s commits=%2d | lines=%3d | score=%.1f\n", h.file, h.commits, h.lines, h.score)
 	}

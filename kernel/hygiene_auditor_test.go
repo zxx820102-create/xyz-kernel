@@ -2,7 +2,9 @@ package kernel
 
 import (
 	"crypto/sha256"
+	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -58,5 +60,36 @@ func TestEncryptionBoundaryPrivateXYZModeAndFiveModuleHygieneAudit(t *testing.T)
 		rep.ModuleCounts[ModCommons], rep.ModuleCounts[ModReality], len(rep.MergeHints))
 	for _, h := range rep.MergeHints {
 		t.Logf("  -> %s", h)
+	}
+}
+
+func TestPrivateExportLeavesStageUntouched(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "sample.xyze")
+	const sentinel = "unrelated file"
+	if err := os.WriteFile(out+".stage", []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewContentBlobStore()
+	base := NewBaseCoWLayer("main", store)
+	base.Write("data.txt", []byte("synthetic test note"))
+	key := sha256.Sum256([]byte("local test key"))
+	root, err := ExportPrivateEncryptedXYZ(out, key, []*CoWLayer{base}, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(out + ".stage"); err != nil || string(raw) != sentinel {
+		t.Fatalf("private export touched an unrelated stage file: %v", err)
+	}
+	got, err := ImportPrivateEncryptedXYZ(out, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := ExportCoWToCapsule(filepath.Join(dir, "reference.xyz"), []*CoWLayer{base}, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root != want.RootMerkleHex || !reflect.DeepEqual(got, want) {
+		t.Fatal("sealed capsule did not preserve the original v2 contents")
 	}
 }

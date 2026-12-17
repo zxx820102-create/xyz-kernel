@@ -269,9 +269,14 @@ func registerWarmCommunityRoutes(mux *http.ServeMux, node *core.P2PCareNode, dat
 	commons.registerExchange(mux)
 	commons.registerWhy(mux)
 
+	// Capture the variables, not their values. Their readers and the save-and-replace
+	// writers must use the same lock, including pointer loads before serialization.
+	currentBooks := func() (*core.CareBountyBook, *core.ExplorationGuild) {
+		return bounties, guild
+	}
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(buildWarmStatePayload(node, &mu, bounties, guild, dm, commons))
+		_ = json.NewEncoder(w).Encode(buildWarmStatePayload(node, &mu, currentBooks, dm, commons))
 	})
 
 	mux.HandleFunc("/api/bounty/post", func(w http.ResponseWriter, r *http.Request) {

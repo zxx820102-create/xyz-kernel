@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
+	"sync"
 	"time"
 )
 
@@ -30,6 +32,8 @@ type RealityObservation struct {
 // WisdomEvidenceGraph (positive real-world outcome strengthens replication; negative real-world
 // harm/failure triggers automatic falsification & downstream truth-maintenance!).
 type RealityBridge struct {
+	mu       sync.Mutex
+	seen     map[string]RealityObservation
 	graph    *WisdomEvidenceGraph
 	receipts []RealityObservation
 }
@@ -39,10 +43,10 @@ func NewRealityBridge(graph *WisdomEvidenceGraph) *RealityBridge {
 }
 
 // RecordRealOutcome binds a physical/human observation to a civilization claim:
-//   - outcomeDelta > 0  -> records independent real-world replication
+//   - outcomeDelta > 0  -> records a report by a declared actor (not proof of independence)
 //   - outcomeDelta < 0  -> triggers automatic falsification & flags dependent downstream claims!
 func (rb *RealityBridge) RecordRealOutcome(channel, actorID, claimID string, outcomeDelta float64, note string, now time.Time) (RealityObservation, int, error) {
-	if channel == "" || actorID == "" || claimID == "" {
+	if channel == "" || actorID == "" || claimID == "" || math.IsNaN(outcomeDelta) || math.IsInf(outcomeDelta, 0) {
 		return RealityObservation{}, 0, fmt.Errorf("ERR_INVALID_REALITY_OBS")
 	}
 	sum := sha256.Sum256([]byte(fmt.Sprintf("xyz-reality-v1|%s|%s|%s|%.4f|%d", channel, actorID, claimID, outcomeDelta, now.UnixNano())))
@@ -56,12 +60,22 @@ func (rb *RealityBridge) RecordRealOutcome(channel, actorID, claimID string, out
 		ObservedAt:   now,
 		ReceiptHash:  hex.EncodeToString(sum[:]),
 	}
-	rb.receipts = append(rb.receipts, obs)
+	rb.mu.Lock()
+	defer rb.mu.Unlock()
+	if rb.seen == nil {
+		rb.seen = make(map[string]RealityObservation)
+	}
+	if prev, ok := rb.seen[obs.ReceiptHash]; ok {
+		if prev.Channel != channel || prev.ActorID != actorID || prev.ClaimID != claimID || prev.OutcomeDelta != outcomeDelta || prev.Note != note || !prev.ObservedAt.Equal(now) {
+			return obs, 0, fmt.Errorf("ERR_RECEIPT_CONFLICT")
+		}
+		return prev, 0, nil
+	}
 
 	flagged := 0
 	if rb.graph != nil {
 		if outcomeDelta > 0 {
-			if _, err := rb.graph.RecordReplication(claimID); err != nil {
+			if _, err := rb.graph.recordReporter(claimID, actorID); err != nil {
 				return obs, 0, err
 			}
 		} else if outcomeDelta < 0 {
@@ -72,5 +86,7 @@ func (rb *RealityBridge) RecordRealOutcome(channel, actorID, claimID string, out
 			flagged = f
 		}
 	}
+	rb.seen[obs.ReceiptHash] = obs
+	rb.receipts = append(rb.receipts, obs)
 	return obs, flagged, nil
 }

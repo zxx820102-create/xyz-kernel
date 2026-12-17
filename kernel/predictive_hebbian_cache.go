@@ -34,6 +34,8 @@ func (m *PredictiveHebbianMemory) StoreCold(key string, val []byte) {
 	cp := make([]byte, len(val))
 	copy(cp, val)
 	m.backingStore[key] = cp
+	// An overwrite must invalidate any previously warmed version under the same lock.
+	delete(m.hotCache, key)
 }
 
 // Forget drops `key` everywhere: hot cache, cold backing store and every synapse into or out of it,
