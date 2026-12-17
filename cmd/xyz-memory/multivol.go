@@ -172,20 +172,36 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	type scoredItem struct {
+		item  vaultSearchItem
+		score float64
+	}
+	var scored []scoredItem
 	for _, id := range ids {
 		r := byID[id]
 		if sf != "" && r["source"] != sf {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(r["text"]), q) {
+		sc := scoreFuzzyMatch(q, r["text"])
+		if sc <= 0 {
 			continue
 		}
-		res.Matches = append(res.Matches, vaultSearchItem{
-			ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: volOf[id],
+		scored = append(scored, scoredItem{
+			item:  vaultSearchItem{ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: volOf[id]},
+			score: sc,
 		})
-		if len(res.Matches) >= limit {
-			break
+	}
+	sort.Slice(scored, func(i, j int) bool {
+		if scored[i].score != scored[j].score {
+			return scored[i].score > scored[j].score
 		}
+		return scored[i].item.ID < scored[j].item.ID
+	})
+	if len(scored) > limit {
+		scored = scored[:limit]
+	}
+	for _, s := range scored {
+		res.Matches = append(res.Matches, s.item)
 	}
 	return res, nil
 }

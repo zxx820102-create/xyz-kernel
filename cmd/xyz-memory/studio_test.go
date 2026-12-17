@@ -330,4 +330,19 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if !strings.Contains(mcpOut, `"xyz_memory_search"`) || !strings.Contains(mcpOut, "build sovereign memory") || !strings.Contains(mcpOut, `"method not found"`) || !strings.Contains(mcpOut, `"parse error"`) {
 		t.Fatalf("unexpected MCP output: %s", mcpOut)
 	}
+
+	// Cover offline bilingual fuzzy/semantic recall across encrypted .xyze volumes.
+	if sc := scoreFuzzyMatch("主权记忆", "build sovereign memory"); sc <= 0 || sc >= 2.0 {
+		t.Fatalf("expected bilingual fuzzy match score in (0,2), got %v", sc)
+	}
+	if sc := scoreFuzzyMatch("!!!", "hello"); sc != 0 {
+		t.Fatalf("punctuation-only query should score 0, got %v", sc)
+	}
+	if sc := scoreFuzzyMatch("愿", "写下一个心愿"); sc <= 0 {
+		t.Fatalf("single CJK char query should match")
+	}
+	srFuzzy, err := searchVaultDir(vaultDir, key, "主权记忆", "codex", 5)
+	if err != nil || len(srFuzzy.Matches) != 1 || !strings.Contains(srFuzzy.Matches[0].Text, "build sovereign memory") {
+		t.Fatalf("bilingual fuzzy vault search failed: %+v %v", srFuzzy, err)
+	}
 }

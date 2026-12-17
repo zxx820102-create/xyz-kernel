@@ -183,7 +183,7 @@ xyz-kernel/
 
 | Area | Verified Today | Current Boundary / Experimental |
 | :--- | :--- | :--- |
-| **Encrypted Local Memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search, 5-source provenance dedup, loopback Studio UI | Keyword search only (local semantic search planned); large ZIP exports use `scripts/memory/memory_import.py` |
+| **Encrypted Local Memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, exact + offline bilingual fuzzy/semantic recall, 5-source dedup, loopback Studio UI & read-only MCP | Large ZIP exports use `scripts/memory/memory_import.py`; deep embedding models optional later |
 | **Portable `.xyz` v2.0 Capsules** | Bit-for-bit verified across Go, Python, zero-crate Rust, and Browser Web Crypto + Ed25519 signatures | External trust/PKI key distribution is left to the user or team |
 | **Multi-Agent & P2P Safety** | Frozen-ancestor CoW conflict detection, durable ledger idempotency, CRDT concurrent care offers, integer-unit escrow | Large-scale WAN federation & real-human pilot trials still ahead |
 | **Self-Evolution (`JEPA`, `ControlledAB`, `Tri-Spiral`)** | Online transition updates, frozen-baseline drift checks, honest A/B rejection when slower, privacy-gated wisdom promotion | Offline/synthetic workloads only; local benchmarks never auto-deploy |
