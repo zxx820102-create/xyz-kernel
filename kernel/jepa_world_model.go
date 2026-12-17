@@ -55,8 +55,9 @@ type JEPAWorldModel struct {
 	TargetB [JEPALatentDim]float64
 
 	// Action-Conditioned Latent Predictor: s_hat_{t+1} = s_t + W_a * s_t + b_a
-	PredW [JEPAActionCnt][JEPALatentDim][JEPALatentDim]float64
-	PredB [JEPAActionCnt][JEPALatentDim]float64
+	PredW         [JEPAActionCnt][JEPALatentDim][JEPALatentDim]float64
+	PredB         [JEPAActionCnt][JEPALatentDim]float64
+	ActionSamples [JEPAActionCnt]int
 
 	// EMA decay (tau, e.g., 0.98) and learning rate
 	EMADecay float64
@@ -175,4 +176,60 @@ func (m *JEPAWorldModel) PrefrontalPlanMPC(current OrganSnapshot) (bestAction Or
 		}
 	}
 	return bestAction, bestEnergy, false
+}
+
+// IsTrained reports whether at least two distinct actions have observed real transitions.
+func (m *JEPAWorldModel) IsTrained() bool {
+	seen := 0
+	for _, n := range m.ActionSamples {
+		if n > 0 {
+			seen++
+		}
+	}
+	return seen >= 2
+}
+
+// ObserveTransition performs one online SGD update of the action-conditioned predictor P_phi
+// on a real observed transition (prevObs, action -> nextObs) and advances the EMA target encoder.
+func (m *JEPAWorldModel) ObserveTransition(prevObs, nextObs OrganSnapshot, action OrganAction) float64 {
+	a := int(action)
+	if a < 0 || a >= JEPAActionCnt {
+		a = 0
+	}
+	sCur := m.EncodeContext(prevObs)
+	sTgt := m.EncodeTarget(nextObs)
+	sPred := m.PredictLatent(sCur, OrganAction(a))
+	errVal := LatentEnergy(sPred, sTgt)
+
+	lr := m.LR
+	if lr <= 0 {
+		lr = 0.06
+	}
+	for i := 0; i < JEPALatentDim; i++ {
+		diff := sPred[i] - sTgt[i]
+		dTanh := 1.0 - sPred[i]*sPred[i]
+		grad := 2.0 * diff * dTanh
+		m.PredB[a][i] -= lr * grad
+		for j := 0; j < JEPALatentDim; j++ {
+			m.PredW[a][i][j] -= lr * grad * sCur[j]
+		}
+	}
+	tau := m.EMADecay
+	if tau <= 0 || tau >= 1 {
+		tau = 0.95
+	}
+	for i := 0; i < JEPALatentDim; i++ {
+		m.TargetB[i] = tau*m.TargetB[i] + (1-tau)*m.EncB[i]
+		for j := 0; j < JEPAObsDim; j++ {
+			m.TargetW[i][j] = tau*m.TargetW[i][j] + (1-tau)*m.EncW[i][j]
+		}
+	}
+	m.ActionSamples[a]++
+	return errVal
+}
+
+// PlanWithHonesty runs PrefrontalPlanMPC and explicitly reports whether the predictor has been trained.
+func (m *JEPAWorldModel) PlanWithHonesty(current OrganSnapshot) (OrganAction, float64, bool, bool) {
+	act, energy, reflex := m.PrefrontalPlanMPC(current)
+	return act, energy, reflex, m.IsTrained()
 }

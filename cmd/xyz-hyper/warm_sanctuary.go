@@ -59,8 +59,15 @@ async function postWish() {
   const el = document.getElementById('wish');
   const text = el.value.trim();
   if (!text) return;
-  const r = await fetch('/api/wish', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, tag:'care'}) });
-  if (r.ok) { el.value = ''; refresh(); }
+  const r = await fetch('/api/wish', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, author:'我'}) });
+  if (!r.ok) { alert(await r.text()); return; }
+  const w = await r.json(), token = r.headers.get('X-Warm-Self');
+  if (token && w && w.id) {
+    try { localStorage.setItem('warm-owner:' + w.id, token); }
+    catch { alert('愿已写下。浏览器存储不可用，之后可能无法在本页确认收到帮助。'); }
+  }
+  el.value = '';
+  refresh();
 }
 refresh();
 </script>

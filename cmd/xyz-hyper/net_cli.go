@@ -304,11 +304,18 @@ func runLiveNervousOrganism() {
 		fmt.Fprintf(os.Stderr, "nervous self-audit failed: err=%v audit=%+v\n", err, audit)
 		os.Exit(1)
 	}
+	ab, _ := core.RunControlledABEvolution(tmpDir, 4, 16)
+	jepa := core.NewJEPAWorldModel()
+	_ = jepa.ObserveTransition(core.OrganSnapshot{0.5, 0.5, 0.6, 0.9, 0.8, 0.8, 0.8, 0.8}, core.OrganSnapshot{0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9}, core.ActionPrefetchBrain)
+	_ = jepa.ObserveTransition(core.OrganSnapshot{0.5, 0.5, 0.6, 0.9, 0.8, 0.8, 0.8, 0.8}, core.OrganSnapshot{0.5, 0.5, 0.6, 0.9, 0.8, 0.8, 0.8, 0.8}, core.ActionHold)
+	planAct, _, _, jepaTrained := jepa.PlanWithHonesty(core.OrganSnapshot{0.5, 0.5, 0.6, 0.9, 0.8, 0.8, 0.8, 0.8})
 	fmt.Printf("========================================================================\n")
 	fmt.Printf("  XYZ CIVILIZATION NERVOUS SYSTEM LIVE PULSE (%s/%s)\n", runtime.GOOS, runtime.GOARCH)
 	fmt.Printf("========================================================================\n")
 	fmt.Printf("[13-Organ E2E] latency=%.0fus | node=%d | pfs=%s | sha=%s\n", rcpt.ElapsedUS, rcpt.RoutedNodeID, rcpt.SessionKeyFP, rcpt.StoredSHA256)
 	fmt.Printf("[DNA Spiral  ] Gen0->Gen5 fitness=%.2f -> %.2f (+%.2f) | Lineage=%d verified genomes\n", gen0, gen5, gen5-gen0, len(ns.Lineage))
+	fmt.Printf("[ControlledAB] base=%dns vs cand=%dns | match=%v | promoted=%v | jepa_act=%d(trained=%v)\n",
+		ab.BaselineNs, ab.CandidateNs, ab.OutputsMatch, ab.Promoted, planAct, jepaTrained)
 	fmt.Printf("[Self-Audit  ] EncBoundary=%v | MutantKill=%.0f%% | RealityObs=%s | TopGap=%s (%.2f)\n",
 		audit.EncryptionBoundary, audit.MutantKillRate*100, audit.RealityObsID, audit.TopPhysicalGapName, audit.TopPhysicalGapLog)
 	fmt.Printf("========================================================================\n")

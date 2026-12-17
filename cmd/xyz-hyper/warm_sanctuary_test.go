@@ -34,7 +34,7 @@ func TestWarmHealthzAndSanctuary(t *testing.T) {
 	if sRec.Code != http.StatusOK {
 		t.Fatalf("/sanctuary status = %d, want 200", sRec.Code)
 	}
-	if !strings.Contains(sRec.Body.String(), "极简许愿静室") || !strings.Contains(sRec.Body.String(), "/api/wish") {
-		t.Fatalf("/sanctuary html missing expected sanctuary markers")
+	if !strings.Contains(sRec.Body.String(), "极简许愿静室") || !strings.Contains(sRec.Body.String(), "/api/wish") || !strings.Contains(sRec.Body.String(), "warm-owner:") || !strings.Contains(sRec.Body.String(), "X-Warm-Self") {
+		t.Fatalf("/sanctuary html missing expected sanctuary or owner-token markers")
 	}
 }

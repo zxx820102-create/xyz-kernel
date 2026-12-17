@@ -57,6 +57,7 @@ type CoWLayer struct {
 	mu        sync.RWMutex
 	overlay   map[string]string   // path -> content SHA-256
 	whiteouts map[string]struct{} // deleted / forgotten paths
+	ancestor  map[string]string   // frozen parent overlay hashes at fork time
 }
 
 // NewBaseCoWLayer creates a root immutable-friendly base workspace.
@@ -70,8 +71,14 @@ func NewBaseCoWLayer(name string, store *ContentBlobStore) *CoWLayer {
 	}
 }
 
-// ForkZeroCopy spawns an isolated writable agent workspace in O(1) time and 0 bytes copied!
+// ForkZeroCopy spawns an isolated writable agent workspace while freezing parent ancestor hashes.
 func (l *CoWLayer) ForkZeroCopy(branchName, agentAuthor string) *CoWLayer {
+	l.mu.RLock()
+	anc := make(map[string]string, len(l.overlay))
+	for k, v := range l.overlay {
+		anc[k] = v
+	}
+	l.mu.RUnlock()
 	return &CoWLayer{
 		Name:      branchName,
 		Author:    agentAuthor,
@@ -79,6 +86,7 @@ func (l *CoWLayer) ForkZeroCopy(branchName, agentAuthor string) *CoWLayer {
 		Store:     l.Store,
 		overlay:   make(map[string]string),
 		whiteouts: make(map[string]struct{}),
+		ancestor:  anc,
 	}
 }
 
@@ -167,6 +175,13 @@ func MergeParallelBranches(base, a, b *CoWLayer, verifier string) MergeResult {
 	}
 	var plan []action
 
+	base.mu.RLock()
+	baseCurrent := make(map[string]string, len(base.overlay))
+	for k, v := range base.overlay {
+		baseCurrent[k] = v
+	}
+	base.mu.RUnlock()
+
 	for p := range touched {
 		aHash, aEdit := a.overlay[p]
 		_, aDel := a.whiteouts[p]
@@ -175,6 +190,11 @@ func MergeParallelBranches(base, a, b *CoWLayer, verifier string) MergeResult {
 
 		aTouched := aEdit || aDel
 		bTouched := bEdit || bDel
+
+		if parentDiverged(p, baseCurrent, a, b, aTouched, aDel, aHash, bTouched, bDel, bHash) {
+			conflicts = append(conflicts, p)
+			continue
+		}
 
 		if aTouched && bTouched {
 			// Convergent identical change is safe; divergent change is a hard conflict!
@@ -222,4 +242,25 @@ func MergeParallelBranches(base, a, b *CoWLayer, verifier string) MergeResult {
 		MergedPaths: merged,
 		Merged:      true,
 	}
+}
+
+func parentDiverged(p string, baseCur map[string]string, a, b *CoWLayer, aTouched, aDel bool, aHash string, bTouched, bDel bool, bHash string) bool {
+	curHash, curExists := baseCur[p]
+	checkBranch := func(br *CoWLayer, del bool, hash string) bool {
+		if br.ancestor == nil {
+			return false
+		}
+		ancHash, ancExists := br.ancestor[p]
+		if curExists == ancExists && curHash == ancHash {
+			return false
+		}
+		if del && !curExists {
+			return false
+		}
+		if !del && curExists && hash == curHash {
+			return false
+		}
+		return true
+	}
+	return (aTouched && checkBranch(a, aDel, aHash)) || (bTouched && checkBranch(b, bDel, bHash))
 }

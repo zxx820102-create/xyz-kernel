@@ -32,20 +32,25 @@ type DurableCheckpoint struct {
 
 // RuntimePolicy defines live authorization on the resuming host (re-verified on EVERY resume!).
 type RuntimePolicy struct {
-	AllowedPerms map[string]bool
-	ExternalExec func(perm, idemKey, payload string) (string, error)
+	AllowedPerms  map[string]bool
+	ExternalExec  func(perm, idemKey, payload string) (string, error)
+	LookupReceipt func(taskID, idemKey string) (receipt string, found bool)
+	RecordReceipt func(taskID, idemKey, receipt string) error
 }
 
 func computeCheckpointDigest(cp *DurableCheckpoint) string {
 	raw, _ := json.Marshal(struct {
-		TaskID    string
-		CodeSHA   string
-		IP        int
-		Stack     []string
-		XStore    map[string]string
-		FuelUsed  int
-		Completed bool
-	}{cp.TaskID, cp.CodeSHA, cp.IP, cp.Stack, cp.XStore, cp.FuelUsed, cp.Completed})
+		TaskID       string
+		CodeSHA      string
+		IP           int
+		Stack        []string
+		XStore       map[string]string
+		IdemReceipts map[string]string
+		EventLog     []string
+		FuelUsed     int
+		Completed    bool
+		FinalOutput  string
+	}{cp.TaskID, cp.CodeSHA, cp.IP, cp.Stack, cp.XStore, cp.IdemReceipts, cp.EventLog, cp.FuelUsed, cp.Completed, cp.FinalOutput})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -85,6 +90,14 @@ func execDurableExtCall(cp *DurableCheckpoint, arg string, policy RuntimePolicy)
 		cp.EventLog = append(cp.EventLog, "IDEM_REPLAY:"+idemKey)
 		return nil
 	}
+	if policy.LookupReceipt != nil {
+		if persisted, found := policy.LookupReceipt(cp.TaskID, idemKey); found {
+			cp.IdemReceipts[idemKey] = persisted
+			cp.Stack = append(cp.Stack, persisted)
+			cp.EventLog = append(cp.EventLog, "LEDGER_REPLAY:"+idemKey)
+			return nil
+		}
+	}
 	if !policy.AllowedPerms[perm] {
 		return fmt.Errorf("ERR_PERMISSION_REVOKED_OR_DENIED:%s", perm)
 	}
@@ -94,6 +107,11 @@ func execDurableExtCall(cp *DurableCheckpoint, arg string, policy RuntimePolicy)
 	res, exErr := policy.ExternalExec(perm, idemKey, payload)
 	if exErr != nil {
 		return exErr
+	}
+	if policy.RecordReceipt != nil {
+		if rErr := policy.RecordReceipt(cp.TaskID, idemKey, res); rErr != nil {
+			return fmt.Errorf("ERR_RECEIPT_PERSIST_RECONCILE_REQUIRED:%w", rErr)
+		}
 	}
 	cp.IdemReceipts[idemKey] = res
 	cp.Stack = append(cp.Stack, res)
