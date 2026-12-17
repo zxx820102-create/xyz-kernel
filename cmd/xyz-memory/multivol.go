@@ -1,0 +1,301 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	core "github.com/zxx820102-create/xyz-kernel/kernel"
+)
+
+var (
+	errDirConflict = errors.New("conflicting record with same id across volumes")
+	errLoopback    = errors.New("studio only listens on loopback (127.0.0.1, localhost, or [::1])")
+)
+
+type vaultSearchItem struct {
+	ID     string `json:"id"`
+	Source string `json:"source"`
+	Role   string `json:"role"`
+	Text   string `json:"text"`
+	Volume string `json:"volume"`
+}
+
+type vaultSearchResult struct {
+	Volumes  int               `json:"volumes"`
+	Total    int               `json:"total"`
+	BySource map[string]int    `json:"by_source"`
+	Matches  []vaultSearchItem `json:"matches"`
+}
+
+func listVaultVolumes(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		name := e.Name()
+		if !e.IsDir() && strings.HasPrefix(name, "vol-") && filepath.Ext(name) == ".xyze" {
+			out = append(out, filepath.Join(dir, name))
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func loadAllVolumeRecords(dir string, key [32]byte) (map[string]record, map[string]string, int, error) {
+	vols, err := listVaultVolumes(dir)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	byID := map[string]record{}
+	volOf := map[string]string{}
+	for _, vp := range vols {
+		raw, err := openMemory(vp, key)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		rows, err := decode(raw)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		base := filepath.Base(vp)
+		for _, r := range rows {
+			if prev, exists := byID[r["id"]]; exists {
+				if !sameRecord(prev, r) {
+					return nil, nil, 0, errDirConflict
+				}
+				continue
+			}
+			byID[r["id"]] = r
+			volOf[r["id"]] = base
+		}
+	}
+	return byID, volOf, len(vols), nil
+}
+
+func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
+	if perVol <= 0 || perVol > maxRecords {
+		perVol = maxRecords
+	}
+	if err = core.MkdirPrivate(dir); err != nil {
+		return 0, 0, 0, errPublish
+	}
+	existing, _, volCount, err := loadAllVolumeRecords(dir, key)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	var fresh []record
+	for _, r := range incoming {
+		if !r.valid() {
+			return 0, 0, 0, errFormat
+		}
+		if prev, exists := existing[r["id"]]; exists {
+			if !sameRecord(prev, r) {
+				return 0, 0, 0, errDirConflict
+			}
+			skipped++
+			continue
+		}
+		existing[r["id"]] = r
+		fresh = append(fresh, r)
+	}
+	if len(fresh) == 0 {
+		return 0, skipped, 0, nil
+	}
+	for start := 0; start < len(fresh); {
+		end := start + perVol
+		if end > len(fresh) {
+			end = len(fresh)
+		}
+		raw, eErr := encodeRows(fresh[start:end])
+		for eErr != nil && end-start > 1 {
+			end = start + (end-start)/2
+			raw, eErr = encodeRows(fresh[start:end])
+		}
+		if eErr != nil {
+			return added, skipped, written, eErr
+		}
+		volCount++
+		volPath := filepath.Join(dir, fmt.Sprintf("vol-%04d.xyze", volCount))
+		if err = seal(volPath, key, raw); err != nil {
+			return added, skipped, written, err
+		}
+		added += end - start
+		written++
+		start = end
+	}
+	return added, skipped, written, nil
+}
+
+func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit int) (vaultSearchResult, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	byID, volOf, volCount, err := loadAllVolumeRecords(dir, key)
+	if err != nil {
+		return vaultSearchResult{}, err
+	}
+	res := vaultSearchResult{
+		Volumes:  volCount,
+		Total:    len(byID),
+		BySource: map[string]int{},
+		Matches:  []vaultSearchItem{},
+	}
+	q := strings.ToLower(strings.TrimSpace(query))
+	sf := strings.TrimSpace(sourceFilter)
+
+	ids := make([]string, 0, len(byID))
+	for id, r := range byID {
+		res.BySource[r["source"]]++
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		r := byID[id]
+		if sf != "" && r["source"] != sf {
+			continue
+		}
+		if q != "" && !strings.Contains(strings.ToLower(r["text"]), q) {
+			continue
+		}
+		res.Matches = append(res.Matches, vaultSearchItem{
+			ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: volOf[id],
+		})
+		if len(res.Matches) >= limit {
+			break
+		}
+	}
+	return res, nil
+}
+
+func buildHandoffExcerpt(dir string, key [32]byte, ids []string) (string, error) {
+	byID, _, _, err := loadAllVolumeRecords(dir, key)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("# XYZ 安全交接摘录（仅含本人勾选条目，原件仍加密留存本机）\n\n")
+	count := 0
+	for _, id := range ids {
+		r, ok := byID[id]
+		if !ok {
+			continue
+		}
+		count++
+		fmt.Fprintf(&b, "- [%s | %s | id:%s] %s\n", r["source"], r["role"], id[:12], strings.ReplaceAll(r["text"], "\n", " "))
+	}
+	if count == 0 {
+		return "", errUnknown
+	}
+	return b.String(), nil
+}
+
+func makeRecord(source, srcSHA, pos, role, text string) record {
+	idPayload, _ := json.Marshal([]string{schema, source, pos, role, text})
+	sum := sha256.Sum256(idPayload)
+	return record{
+		"id":            hex.EncodeToString(sum[:]),
+		"source":        source,
+		"source_sha256": srcSHA,
+		"role":          role,
+		"text":          text,
+		"visibility":    "private",
+	}
+}
+
+func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return nil, errFormat
+	}
+	if bytes.HasPrefix(trimmed, []byte(`{"schema":"`+schema+`"`)) {
+		return decode(trimmed)
+	}
+	if !platform.MatchString(source) {
+		source = "text"
+	}
+	sum := sha256.Sum256(raw)
+	srcSHA := hex.EncodeToString(sum[:])
+
+	if strings.HasSuffix(strings.ToLower(filename), ".jsonl") {
+		var rows []record
+		sc := bufio.NewScanner(bytes.NewReader(raw))
+		sc.Buffer(make([]byte, 64<<10), 4<<20)
+		lineNo := 0
+		for sc.Scan() {
+			lineNo++
+			line := bytes.TrimSpace(sc.Bytes())
+			if len(line) == 0 {
+				continue
+			}
+			var obj map[string]any
+			if json.Unmarshal(line, &obj) != nil {
+				continue
+			}
+			role, _ := obj["role"].(string)
+			text, _ := obj["text"].(string)
+			if text == "" {
+				text, _ = obj["content"].(string)
+			}
+			if role != "user" && role != "assistant" {
+				role = "note"
+			}
+			if strings.TrimSpace(text) != "" && len(text) <= maxText {
+				rows = append(rows, makeRecord(source, srcSHA, fmt.Sprintf("line:%d", lineNo), role, text))
+			}
+		}
+		if len(rows) > 0 {
+			return rows, nil
+		}
+	}
+	text := strings.TrimSpace(string(raw))
+	if text == "" || len(text) > maxText {
+		return nil, errFormat
+	}
+	return []record{makeRecord(source, srcSHA, "file:"+filename, "note", text)}, nil
+}
+
+func sameRecord(a, b record) bool {
+	return maps.Equal(a, b)
+}
+
+func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) error {
+	raw, err := io.ReadAll(io.LimitReader(stdin, maxJSON+1))
+	if err != nil {
+		return errFormat
+	}
+	rows, err := decode(raw)
+	if err != nil || len(rows) == 0 {
+		return errFormat
+	}
+	added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "added=%d skipped=%d volumes_written=%d\n", added, skipped, written)
+	return err
+}
+
+func runStatsDir(dir string, key [32]byte, out io.Writer) error {
+	res, err := searchVaultDir(dir, key, "", "", 1)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total)
+	return err
+}

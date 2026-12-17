@@ -1,0 +1,248 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestMultiVolumeAutoShardDedupSearchAndExcerpt(t *testing.T) {
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "owner.key")
+	vaultDir := filepath.Join(dir, "vault")
+	if err := initialize(keyPath); err != nil {
+		t.Fatalf("init-key: %v", err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatalf("loadKey: %v", err)
+	}
+
+	var rows []record
+	for i := 0; i < 5; i++ {
+		src := "chatgpt"
+		if i%2 == 1 {
+			src = "claude"
+		}
+		rows = append(rows, makeRecord(src, strings.Repeat("a", 64), fmt.Sprintf("p%d", i), "user", fmt.Sprintf("healing memory #%d", i)))
+	}
+
+	// Auto-shard with 2 records per volume -> 3 encrypted volumes!
+	added, skipped, written, err := ingestRecordsToDir(vaultDir, key, rows, 2)
+	if err != nil || added != 5 || skipped != 0 || written != 3 {
+		t.Fatalf("first ingest = (%d,%d,%d,%v), want (5,0,3,nil)", added, skipped, written, err)
+	}
+	// Re-importing the exact same 5 records must add 0 and skip 5.
+	added2, skipped2, written2, err := ingestRecordsToDir(vaultDir, key, rows, 2)
+	if err != nil || added2 != 0 || skipped2 != 5 || written2 != 0 {
+		t.Fatalf("dup ingest = (%d,%d,%d,%v), want (0,5,0,nil)", added2, skipped2, written2, err)
+	}
+	// Cross-volume search with platform filter.
+	res, err := searchVaultDir(vaultDir, key, "memory", "claude", 10)
+	if err != nil || res.Volumes != 3 || res.Total != 5 || len(res.Matches) != 2 {
+		t.Fatalf("searchVaultDir = %+v, err=%v", res, err)
+	}
+	// Selective handoff excerpt.
+	md, err := buildHandoffExcerpt(vaultDir, key, []string{rows[0]["id"], rows[1]["id"]})
+	if err != nil || !strings.Contains(md, "healing memory #0") || !strings.Contains(md, "healing memory #1") || strings.Contains(md, "healing memory #2") {
+		t.Fatalf("unexpected excerpt: %q, err=%v", md, err)
+	}
+	// Conflicting record with same ID must fail closed.
+	conflict := record{
+		"id": rows[0]["id"], "source": "claude", "source_sha256": rows[0]["source_sha256"],
+		"role": "user", "text": "tampered text", "visibility": "private",
+	}
+	if _, _, _, err := ingestRecordsToDir(vaultDir, key, []record{conflict}, 2); err != errDirConflict {
+		t.Fatalf("expected errDirConflict, got %v", err)
+	}
+}
+
+func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
+	if isLoopbackAddr("0.0.0.0:8798") || !isLoopbackAddr("127.0.0.1:8798") || !isLoopbackAddr("localhost:8798") || !isLoopbackAddr("[::1]:8798") {
+		t.Fatalf("loopback guard mismatch")
+	}
+
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "owner.key")
+	vaultDir := filepath.Join(dir, "vault")
+	if err := initialize(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := serveStudio(vaultDir, key, "0.0.0.0:8798", io.Discard); err != errLoopback {
+		t.Fatalf("expected errLoopback for 0.0.0.0, got %v", err)
+	}
+
+	tok := "test-studio-secret-token-123456"
+	h := newStudioHandler(vaultDir, key, tok)
+
+	// Unauthenticated API request must be rejected.
+	r0 := httptest.NewRecorder()
+	h.ServeHTTP(r0, httptest.NewRequest(http.MethodGet, "/api/search", nil))
+	if r0.Code != http.StatusUnauthorized {
+		t.Fatalf("unauth /api/search = %d, want 401", r0.Code)
+	}
+
+	// Token exchange sets HttpOnly cookie and 303 redirects to /.
+	r1 := httptest.NewRecorder()
+	h.ServeHTTP(r1, httptest.NewRequest(http.MethodGet, "/?token="+tok, nil))
+	if r1.Code != http.StatusSeeOther || len(r1.Result().Cookies()) == 0 {
+		t.Fatalf("token exchange = %d, cookies=%v", r1.Code, r1.Result().Cookies())
+	}
+	ck := r1.Result().Cookies()[0]
+
+	// Authenticated GET / serves Studio HTML.
+	reqHome := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqHome.AddCookie(ck)
+	rHome := httptest.NewRecorder()
+	h.ServeHTTP(rHome, reqHome)
+	if rHome.Code != http.StatusOK || !strings.Contains(rHome.Body.String(), "XYZ 主权记忆室") {
+		t.Fatalf("GET / = %d", rHome.Code)
+	}
+
+	// Import JSONL via /api/import.
+	body := `{"source":"codex","filename":"chat.jsonl","content":"{\"role\":\"user\",\"text\":\"build sovereign memory\"}\n{\"role\":\"assistant\",\"text\":\"ready\"}"}`
+	reqImp := httptest.NewRequest(http.MethodPost, "/api/import", strings.NewReader(body))
+	reqImp.AddCookie(ck)
+	rImp := httptest.NewRecorder()
+	h.ServeHTTP(rImp, reqImp)
+	if rImp.Code != http.StatusOK || !strings.Contains(rImp.Body.String(), `"added":2`) {
+		t.Fatalf("POST /api/import = %d body=%s", rImp.Code, rImp.Body.String())
+	}
+
+	// Search via /api/search.
+	reqSrch := httptest.NewRequest(http.MethodGet, "/api/search?q=sovereign&source=codex", nil)
+	reqSrch.AddCookie(ck)
+	rSrch := httptest.NewRecorder()
+	h.ServeHTTP(rSrch, reqSrch)
+	var sr vaultSearchResult
+	if rSrch.Code != http.StatusOK || json.Unmarshal(rSrch.Body.Bytes(), &sr) != nil || len(sr.Matches) != 1 {
+		t.Fatalf("GET /api/search = %d sr=%+v", rSrch.Code, sr)
+	}
+
+	// Excerpt via /api/excerpt.
+	exBody, _ := json.Marshal(map[string][]string{"ids": {sr.Matches[0].ID}})
+	reqEx := httptest.NewRequest(http.MethodPost, "/api/excerpt", bytes.NewReader(exBody))
+	reqEx.AddCookie(ck)
+	rEx := httptest.NewRecorder()
+	h.ServeHTTP(rEx, reqEx)
+	if rEx.Code != http.StatusOK || !strings.Contains(rEx.Body.String(), "build sovereign memory") {
+		t.Fatalf("POST /api/excerpt = %d body=%s", rEx.Code, rEx.Body.String())
+	}
+
+	// CLI import-dir + stats-dir roundtrip.
+	plainNote := makeRecord("text", strings.Repeat("b", 64), "p0", "note", "cli multi-vol note")
+	enc, _ := encodeRows([]record{plainNote})
+	var out bytes.Buffer
+	if err := run([]string{"import-dir", "--key", keyPath, "--dir", vaultDir}, bytes.NewReader(enc), &out, false, false); err != nil {
+		t.Fatalf("CLI import-dir: %v", err)
+	}
+	out.Reset()
+	if err := run([]string{"stats-dir", "--key", keyPath, "--dir", vaultDir}, bytes.NewReader(nil), &out, false, false); err != nil {
+		t.Fatalf("CLI stats-dir: %v", err)
+	}
+	if !strings.Contains(out.String(), "volumes=2 records=3") {
+		t.Fatalf("unexpected stats-dir output: %q", out.String())
+	}
+
+	// Cover parseDirectInput plain text, xyz.memory.v1 JSON, and error paths.
+	if rows, err := parseDirectInput("text", "a.md", []byte("hello world")); err != nil || len(rows) != 1 {
+		t.Fatalf("plain text parse: %v %v", rows, err)
+	}
+	if rows, err := parseDirectInput("bad source!", "a.md", []byte("fallback source")); err != nil || rows[0]["source"] != "text" {
+		t.Fatalf("fallback source parse: %v %v", rows, err)
+	}
+	if rows, err := parseDirectInput("text", "v1.json", enc); err != nil || len(rows) != 1 {
+		t.Fatalf("v1 json parse: %v %v", rows, err)
+	}
+	if _, err := parseDirectInput("text", "empty.md", []byte("   ")); err != errFormat {
+		t.Fatalf("empty parse expected errFormat, got %v", err)
+	}
+
+	// Cover Studio HTTP error/edge paths (404, unauth /, bad import, missing excerpt, bad methods, header token).
+	for _, tc := range []struct {
+		method, target, body string
+		auth                 bool
+		want                 int
+	}{
+		{http.MethodGet, "/nope", "", true, http.StatusNotFound},
+		{http.MethodGet, "/", "", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/import", "", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/import", "{bad", true, http.StatusBadRequest},
+		{http.MethodPost, "/api/import", `{"source":"text","filename":"e.md","content":"   "}`, true, http.StatusBadRequest},
+		{http.MethodPost, "/api/excerpt", "", false, http.StatusUnauthorized},
+		{http.MethodPost, "/api/excerpt", `{"ids":[]}`, true, http.StatusBadRequest},
+		{http.MethodPost, "/api/excerpt", `{"ids":["` + strings.Repeat("f", 64) + `"]}`, true, http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(tc.method, tc.target, strings.NewReader(tc.body))
+		if tc.auth {
+			req.Header.Set("X-XYZ-Memory-Token", tok)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Fatalf("%s %s (auth=%v) = %d, want %d", tc.method, tc.target, tc.auth, rec.Code, tc.want)
+		}
+	}
+
+	// Cover CLI --listen option parsing and empty import-dir rejection.
+	if o, err := parse([]string{"studio", "--key", keyPath, "--dir", vaultDir, "--listen", "127.0.0.1:0"}); err != nil || o.listen != "127.0.0.1:0" {
+		t.Fatalf("parse studio --listen: %+v %v", o, err)
+	}
+	if err := run([]string{"import-dir", "--key", keyPath, "--dir", vaultDir}, bytes.NewReader([]byte("{}")), &out, false, false); err != errFormat {
+		t.Fatalf("bad import-dir expected errFormat, got %v", err)
+	}
+	if err := run([]string{"studio", "--key", keyPath, "--dir", vaultDir, "--listen", "0.0.0.0:8798"}, bytes.NewReader(nil), &out, false, false); err != errLoopback {
+		t.Fatalf("non-loopback CLI studio expected errLoopback, got %v", err)
+	}
+
+	// Cover listenStudio on 127.0.0.1:0, bad addr, wrong-key vault load, and JSONL content fallback.
+	if isLoopbackAddr("bad-addr-no-port") {
+		t.Fatalf("expected bad addr false")
+	}
+	out.Reset()
+	srv, ln, err := listenStudio(vaultDir, key, "127.0.0.1:0", &out)
+	if err != nil || srv == nil || !strings.Contains(out.String(), "/?token=") {
+		t.Fatalf("listenStudio: %v %q", err, out.String())
+	}
+	_ = ln.Close()
+
+	var wrongKey [32]byte
+	wrongKey[0] = 0xff
+	if _, _, _, err := loadAllVolumeRecords(vaultDir, wrongKey); err == nil {
+		t.Fatalf("expected wrong key failure")
+	}
+	if _, _, _, err := ingestRecordsToDir(vaultDir, key, []record{{"id": "bad"}}, 2); err != errFormat {
+		t.Fatalf("expected errFormat on invalid record, got %v", err)
+	}
+	if rows, err := parseDirectInput("claude-code", "s.jsonl", []byte("\nnot-json\n{\"role\":\"other\",\"content\":\"via content\"}\n")); err != nil || len(rows) != 1 || rows[0]["role"] != "note" {
+		t.Fatalf("jsonl content fallback: %+v %v", rows, err)
+	}
+	if _, err := listVaultVolumes(keyPath); err == nil {
+		t.Fatalf("expected error listing non-dir path")
+	}
+	if _, err := searchVaultDir(vaultDir, wrongKey, "", "", 0); err == nil {
+		t.Fatalf("expected wrong-key search error")
+	}
+	if _, err := buildHandoffExcerpt(vaultDir, wrongKey, []string{sr.Matches[0].ID}); err == nil {
+		t.Fatalf("expected wrong-key excerpt error")
+	}
+	if err := runStatsDir(vaultDir, wrongKey, &out); err == nil {
+		t.Fatalf("expected wrong-key stats-dir error")
+	}
+	if _, _, _, err := ingestRecordsToDir(vaultDir, wrongKey, []record{plainNote}, 0); err == nil {
+		t.Fatalf("expected wrong-key ingest error")
+	}
+	if resEmpty, err := searchVaultDir(filepath.Join(dir, "missing-vault"), key, "", "", 5); err != nil || resEmpty.Total != 0 {
+		t.Fatalf("missing vault dir should return 0: %+v %v", resEmpty, err)
+	}
+}

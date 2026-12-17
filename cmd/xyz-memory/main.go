@@ -20,13 +20,16 @@ var (
   show --in FILE.xyze --id ID    reveal one entry on a trusted terminal
   find --in FILE.xyze            read a search term at the terminal, list matches
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
-  drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained`)
+  drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
+  import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
+  stats-dir --dir DIR            print total volumes and records across vol-*.xyze
+  studio --dir DIR               start loopback-only Local Sovereign Memory Studio`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )
 
 type options struct {
-	command, key, in, out, id, with string
+	command, key, in, out, id, with, dir, listen string
 }
 
 func parse(args []string) (options, error) {
@@ -34,17 +37,26 @@ func parse(args []string) (options, error) {
 		return options{}, errUsage
 	}
 	fields := map[string][]string{
-		"init-key": {"--key"},
-		"import":   {"--key", "--out"},
-		"verify":   {"--key", "--in"},
-		"list":     {"--key", "--in"},
-		"find":     {"--key", "--in"},
-		"merge":    {"--key", "--in", "--with", "--out"},
-		"show":     {"--key", "--in", "--id"},
-		"drop":     {"--key", "--in", "--id", "--out"},
+		"init-key":   {"--key"},
+		"import":     {"--key", "--out"},
+		"verify":     {"--key", "--in"},
+		"list":       {"--key", "--in"},
+		"find":       {"--key", "--in"},
+		"merge":      {"--key", "--in", "--with", "--out"},
+		"show":       {"--key", "--in", "--id"},
+		"drop":       {"--key", "--in", "--id", "--out"},
+		"import-dir": {"--key", "--dir"},
+		"stats-dir":  {"--key", "--dir"},
+		"studio":     {"--key", "--dir"},
 	}
 	required, ok := fields[args[0]]
-	if !ok || len(args) != 1+2*len(required) {
+	if !ok {
+		return options{}, errUsage
+	}
+	maxLen := 1 + 2*len(required)
+	if args[0] == "studio" && len(args) == maxLen+2 {
+		required = append(append([]string(nil), required...), "--listen")
+	} else if len(args) != maxLen {
 		return options{}, errUsage
 	}
 	flags := make(map[string]string)
@@ -55,7 +67,7 @@ func parse(args []string) (options, error) {
 		}
 		flags[name] = value
 	}
-	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"]}
+	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"]}
 	if o.id != "" && !digest.MatchString(o.id) {
 		return options{}, errUsage
 	}
@@ -141,7 +153,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	if (o.command == "show" || o.command == "list") && !outTTY {
 		return errTTY
 	}
-	if o.command == "import" && inTTY {
+	if (o.command == "import" || o.command == "import-dir") && inTTY {
 		return errUsage
 	}
 	if o.command == "init-key" {
@@ -150,6 +162,15 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	key, err := loadKey(o.key)
 	if err != nil {
 		return err
+	}
+	if o.command == "import-dir" {
+		return runImportDir(o.dir, key, stdin, out)
+	}
+	if o.command == "stats-dir" {
+		return runStatsDir(o.dir, key, out)
+	}
+	if o.command == "studio" {
+		return serveStudio(o.dir, key, o.listen, out)
 	}
 	rows, err := collect(o, key, stdin)
 	if err != nil {
