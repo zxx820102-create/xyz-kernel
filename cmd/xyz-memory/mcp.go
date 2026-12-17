@@ -1,0 +1,132 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+)
+
+type mcpRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      any             `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type mcpResponse struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      any    `json:"id"`
+	Result  any    `json:"result,omitempty"`
+	Error   any    `json:"error,omitempty"`
+}
+
+// serveMCP runs a zero-dependency, strictly read-only Model Context Protocol (MCP)
+// JSON-RPC 2.0 server over stdio so Claude Desktop, Cursor, Antigravity, Codex,
+// Windsurf, and any MCP-capable AI client can query local encrypted .xyze vaults
+// without ever uploading raw archives to the cloud.
+func serveMCP(dir string, key [32]byte, in io.Reader, out io.Writer) error {
+	sc := bufio.NewScanner(in)
+	sc.Buffer(make([]byte, 64<<10), 2<<20)
+	enc := json.NewEncoder(out)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var req mcpRequest
+		if err := json.Unmarshal([]byte(line), &req); err != nil {
+			_ = enc.Encode(mcpResponse{JSONRPC: "2.0", Error: map[string]any{"code": -32700, "message": "parse error"}})
+			continue
+		}
+		if req.ID == nil && strings.HasPrefix(req.Method, "notifications/") {
+			continue
+		}
+		resp := handleMCPRequest(dir, key, req)
+		if err := enc.Encode(resp); err != nil {
+			return err
+		}
+	}
+	return sc.Err()
+}
+
+func handleMCPRequest(dir string, key [32]byte, req mcpRequest) mcpResponse {
+	switch req.Method {
+	case "initialize":
+		return mcpResponse{
+			JSONRPC: "2.0", ID: req.ID,
+			Result: map[string]any{
+				"protocolVersion": "2024-11-05",
+				"capabilities":    map[string]any{"tools": map[string]any{}},
+				"serverInfo":      map[string]string{"name": "xyz-memory", "version": "1.0.0"},
+			},
+		}
+	case "tools/list":
+		return mcpResponse{
+			JSONRPC: "2.0", ID: req.ID,
+			Result: map[string]any{
+				"tools": []map[string]any{
+					{
+						"name":        "xyz_memory_stats",
+						"description": "Return encrypted volume count and per-platform record totals (no private text).",
+						"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+					},
+					{
+						"name":        "xyz_memory_search",
+						"description": "Search local AES-256-GCM encrypted .xyze memory volumes by keyword and optional source filter.",
+						"inputSchema": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"query":  map[string]any{"type": "string"},
+								"source": map[string]any{"type": "string"},
+							},
+						},
+					},
+				},
+			},
+		}
+	case "tools/call":
+		return handleMCPToolCall(dir, key, req.ID, req.Params)
+	default:
+		return mcpResponse{
+			JSONRPC: "2.0", ID: req.ID,
+			Error: map[string]any{"code": -32601, "message": "method not found"},
+		}
+	}
+}
+
+func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mcpResponse {
+	var call struct {
+		Name      string `json:"name"`
+		Arguments struct {
+			Query  string `json:"query"`
+			Source string `json:"source"`
+		} `json:"arguments"`
+	}
+	if err := json.Unmarshal(raw, &call); err != nil {
+		return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "invalid params"}}
+	}
+	switch call.Name {
+	case "xyz_memory_stats":
+		res, err := searchVaultDir(dir, key, "", "", 1)
+		if err != nil {
+			return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
+		}
+		summary, _ := json.Marshal(map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource})
+		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
+	case "xyz_memory_search":
+		res, err := searchVaultDir(dir, key, call.Arguments.Query, call.Arguments.Source, 10)
+		if err != nil {
+			return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Found %d match(es) across %d encrypted volume(s):\n", len(res.Matches), res.Volumes)
+		for _, m := range res.Matches {
+			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, m.ID[:12], m.Text)
+		}
+		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": b.String()}}}}
+	default:
+		return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "unknown tool"}}
+	}
+}

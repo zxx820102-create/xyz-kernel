@@ -93,6 +93,13 @@ nanosecond	cmd/xyz-hyper/multispectrum.go:39	-	无出处·待维护者定措辞	
 4096	cmd/xyz-hyper/heal_portal.go:255	-	常量·非主张	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 8799	cmd/xyz-hyper/heal_portal.go:351	-	常量·非主张	runHealingPortal(argOr(a, 2, "127.0.0.1:8799"), lan)
 8798	cmd/xyz-memory/studio.go:149	-	常量·非主张	listen = "127.0.0.1:8798"
+32700	cmd/xyz-memory/mcp.go:40	JSON-RPC 2.0 规范常量	常量·非主张	_ = enc.Encode(mcpResponse{JSONRPC: "2.0", Error: map[string]any{"code": -32700, "message": "parse error"}})
+2024	cmd/xyz-memory/mcp.go:60	MCP 协议版本常量	常量·非主张	"protocolVersion": "2024-11-05",
+32601	cmd/xyz-memory/mcp.go:94	JSON-RPC 2.0 规范常量	常量·非主张	Error: map[string]any{"code": -32601, "message": "method not found"},
+32602	cmd/xyz-memory/mcp.go:108	JSON-RPC 2.0 规范常量	常量·非主张	return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "invalid params"}}
+32000	cmd/xyz-memory/mcp.go:114	JSON-RPC 2.0 规范常量	常量·非主张	return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
+32000	cmd/xyz-memory/mcp.go:121	JSON-RPC 2.0 规范常量	常量·非主张	return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
+32602	cmd/xyz-memory/mcp.go:130	JSON-RPC 2.0 规范常量	常量·非主张	return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "unknown tool"}}
 4096	cmd/xyz-memory/local.go:16	-	常量·非主张	maxQuery   = 4096
 4096	cmd/xyz-memory/local.go:21	-	常量·非主张	errQuery    = errors.New("enter one non-empty search term of at most 4096 UTF-8 bytes")
 20000	cmd/xyz-memory/records.go:17	-	常量·非主张	maxRecords = 20000

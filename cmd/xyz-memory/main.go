@@ -24,7 +24,8 @@ var (
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
-  studio --dir DIR               start loopback-only Local Sovereign Memory Studio`)
+  studio --dir DIR               start loopback-only Local Sovereign Memory Studio
+  mcp --dir DIR                  run read-only MCP stdio server for Claude/Cursor/Antigravity/Codex`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )
@@ -50,6 +51,7 @@ func parse(args []string) (options, error) {
 		"import-folder": {"--key", "--dir", "--from", "--source"},
 		"stats-dir":     {"--key", "--dir"},
 		"studio":        {"--key", "--dir"},
+		"mcp":           {"--key", "--dir"},
 	}
 	required, ok := fields[args[0]]
 	if !ok {
@@ -176,6 +178,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	}
 	if o.command == "studio" {
 		return serveStudio(o.dir, key, o.listen, out)
+	}
+	if o.command == "mcp" {
+		return serveMCP(o.dir, key, stdin, out)
 	}
 	rows, err := collect(o, key, stdin)
 	if err != nil {

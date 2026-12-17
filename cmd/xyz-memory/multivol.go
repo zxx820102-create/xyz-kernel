@@ -39,11 +39,18 @@ type vaultSearchResult struct {
 }
 
 func listVaultVolumes(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
+	fi, err := os.Stat(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
+		return nil, err
+	}
+	if !fi.IsDir() {
+		return nil, errPrivate
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
 		return nil, err
 	}
 	var out []string

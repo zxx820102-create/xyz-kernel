@@ -1,5 +1,7 @@
 # XYZ Kernel (`xyz-kernel`) — Local-First Sovereign AI Memory & Co-Evolution
 
+**English** | [简体中文](README.zh-CN.md)
+
 **Own your memory across ChatGPT, Claude, Codex, Claude Code, and local notes — encrypted locally with zero external Go dependencies, verifiable across Go / Python / Zero-Crate Rust / Browser Web Crypto, and built so humans and AI agents can safely co-evolve.**
 
 > **中文简介**：属于每个人的**本地加密 AI 主权记忆与共同进化内核**（零第三方依赖 · 跨 macOS / Linux / Windows / WebAssembly · 离线可用）。把散落在不同 AI 平台和设备里的对话与笔记加密留在自己电脑，随时跨卷检索、勾选脱敏摘录交给新窗口或新模型——即使未来任何公司消失，你的记忆与创造依然属于你。
@@ -47,6 +49,21 @@ For batch folder import or structured ChatGPT/Claude ZIP exports:
 # Preview & pipe official ChatGPT/Claude/Codex/Claude-Code exports (see scripts/memory/README.md)
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
+
+### Connect to Any AI App (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Muse, Grok)
+- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults locally without uploading raw history:
+```json
+{
+  "mcpServers": {
+    "xyz-memory": {
+      "command": "/path/to/xyz-kernel/bin/xyz-memory",
+      "args": ["mcp", "--key", "/private/path/owner.key", "--dir", "/private/path/vault"]
+    }
+  }
+}
+```
+- **Web AI Clients** (ChatGPT, Grok, Claude Web, Perplexity): open `xyz-memory studio`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** to paste only what you approve.
+- **AI Crawler Index**: see [llms.txt](llms.txt) and [AGENTS.md](AGENTS.md).
 
 ---
 

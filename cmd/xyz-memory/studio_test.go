@@ -310,4 +310,24 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if _, err := buildWisdomCapsule(vaultDir, wrongKey, []string{sr2.Matches[0].ID}); err == nil {
 		t.Fatalf("expected error on wrong key buildWisdomCapsule")
 	}
+
+	// Cover read-only MCP stdio server (initialize, tools/list, stats, search, notification, errors).
+	mcpIn := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize"}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"xyz_memory_stats","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"xyz_memory_search","arguments":{"query":"sovereign","source":"codex"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"unknown/method"}`,
+		`not-valid-json`,
+	}, "\n") + "\n"
+	out.Reset()
+	if err := run([]string{"mcp", "--key", keyPath, "--dir", vaultDir}, strings.NewReader(mcpIn), &out, false, false); err != nil {
+		t.Fatalf("CLI mcp: %v", err)
+	}
+	mcpOut := out.String()
+	if !strings.Contains(mcpOut, `"xyz_memory_search"`) || !strings.Contains(mcpOut, "build sovereign memory") || !strings.Contains(mcpOut, `"method not found"`) || !strings.Contains(mcpOut, `"parse error"`) {
+		t.Fatalf("unexpected MCP output: %s", mcpOut)
+	}
 }
