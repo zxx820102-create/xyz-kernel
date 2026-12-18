@@ -58,6 +58,7 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 | **普通人 / 不会写代码** | 打开离线浏览器验真页 [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)，或在 GitHub **Releases** 下载对应系统的单文件直接运行 `xyz-memory studio` | 不用装开发工具，本机打开网页就能拖入笔记、加密保存与验真 |
 | **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory studio` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
 | **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
+| **查传导链的人** | 按[合成示例](kernel/chain/README.md#human-reach)运行 `xyz-hyper chain human-reach COSMOS-TIME.tsv --links LINKS.tsv` | 看正典 B 图从根能到哪些人步终点，对照旧表沿上条回到 Z0 的结果 |
 | **想 Fork 造行业版 / 团队中 XYZ** | Fork 本仓，按自己行业定制界面或适配器，底层继续沿用 `.xyz` v2.0 与 `.xyze` 协议 | 自主演化不卡壳，好方法提炼成脱敏经验胶囊通过 PR 反哺大 XYZ |
 | **安全研究员 / 系统架构师** | 直接跑 `make ci-local` 与 `bash scripts/family_handoff.sh`，抽查源码与 4 语言篡改对拍 | 不用听宣传，亲自在本地复现全部反例、模糊测试与零依赖安全边界 |
 | **非技术共建者 / 星际疗愈同行者** | 前往 GitHub **Discussions** 提真实体验反馈、翻译其他语言首页、试用 `/sanctuary` 极简静室 | 帮这套底座真正做到普通人好用、温暖、有尊严 |

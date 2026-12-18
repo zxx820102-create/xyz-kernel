@@ -1,6 +1,6 @@
 # 冻结链的离线查询
 
-从仓库根运行 `make build`。六个命令只读显式指定的 UTF-8 TSV，输出 JSON。frontier 另在当前工作目录新建起点池文件。要求标准 16 列、LF 结行。支持整行引号原文，双引号没有分列作用。
+从仓库根运行 `make build`。各命令只读显式指定的 UTF-8 TSV，输出 JSON。frontier 另在当前工作目录新建起点池文件。链表要求标准 16 列、LF 结行。支持整行引号原文，双引号没有分列作用。
 
 ```sh
 x=./bin/xyz-hyper
@@ -17,6 +17,29 @@ s=kernel/chain/testdata/small.tsv
 `dag` 把每条收录的 from→to 当作 138 亿年因果链的一个节点（`CosmicCommonsDAG.AddNode`），父不存在报断；入链且判词非空的行再走 `VerifyNode`（验者身份由行号拼出，所以 `verdict_filled` 只表示「非作者判列非空」，不是独立复核）。输出断点数（breaks）、卡在上游环或断之后未入链的行数（blocked，不是断点）、非作者判为空的收录行数（unverified，不论入链与否，与 `chain check` 口径一致）。入链用「与」语义（所有父先入链），与 `reach` 的「或」口径不同，`placed` 不要拿去和 reach 比。
 
 `gaps` 和 `path` 必须选 A 或 B。路径目标先按节点的规范名、完整 ID 或十六进制前缀匹配。无匹配时再按原始 key 或 seg/key 找终点，歧义报错。目标已知但不可达时返回「不可达」。关系标注跟随算法版本，第一版只认 how 原文「先后」，其余报「未知」。
+
+## human-reach
+
+从根能到哪些人步的终点？用合成样本对照正典图和旧连接表。
+
+```sh
+./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv \
+  --links kernel/chain/testdata/human-links.tsv
+```
+
+两边选同一批人步。沿用 `cube.py`，只取「收否」恰为「收」的行，同名 key 保留最后一行。原始 `to` 包含人类、智人、人体、大脑、情绪、心理、意识、记忆、爱、眼泪或安慰就算一步。多个 key 共用终点仍分开计数。
+
+- **主读数 `Canonical`**。按 `chain path --mode B` 的正典图，从 Z0/Z0-1 的起点沿规范化的 from → to 走。样本中 `Reached/HumanSteps` 为 2/3，`ViaPending` 为 1，表示其中一步去掉待核边就不可达。图上保留所有「收」开头的边。`AllIncluded` 另按这个较宽的范围选人步，以 (seg,key) 区分，样本为 3/4。
+- **对照 `LegacyLinks`**。只沿 LINKS 的「下条 key」查「上条 key」，两端都须在旧表选出的「收」行里。起点或任一上游步属于 Z0 即算一次，样本中 `ReachedZ0/HumanSteps` 为 1/3。必须提供含这两个具名列的 UTF-8 TSV。缺文件或格式错误会报错。
+
+`Canonical.Unreachable` 列出未达的人步。两边的 `Breaks` 都只统计未达的人步。正典图从终点回溯，遇到起点没有入边的步即为断顶。旧图按没有有效上条的步算断顶。每个人步对每个断顶的 `Count` 最多贡献一次，可遇到多个断顶，封闭的环不产生断顶。按次数降序，同分按 (seg,key) 升序。`ReachableInB` 和 `ViaPending` 标明断顶的终点在正典图能否到达、是否必须经过待核边。旧表断在 `mid`，正典图仍可经待核步到达它。
+
+本机可用可信的 Python 参考脚本对拍。两边共用冻结副本，核对源表和 LINKS 的 SHA-256。正典图用 `reach.py` 的规范化和遍历。旧表运行 `cube.py` 的 COS 计算段核对总数，再用其 `bfs_up` 逐个统计断顶。真源和两个参考脚本均不入仓。
+
+```sh
+make human-reach-parity SRC=COSMOS-TIME.tsv LINKS=LINKS.tsv \
+  REACH_PY=reach.py CUBE_PY=cube.py
+```
 
 ## 下一步补哪里
 

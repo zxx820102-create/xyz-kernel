@@ -15,6 +15,7 @@ import (
 )
 
 const chainUsage = `xyz-hyper chain reach <src.tsv> [--manifest]
+xyz-hyper chain human-reach <src.tsv> --links <LINKS.tsv>
 xyz-hyper chain check <src.tsv> [--prev manifest.json [--changes changes.json]] [--manifest]
 xyz-hyper chain gaps <src.tsv> --mode A|B [--tasks N]
 xyz-hyper chain cuts <src.tsv> --mode A|B [--min N]
@@ -25,6 +26,7 @@ xyz-hyper chain dag <src.tsv>
 cuts 默认列全部割边，丢步含断边。frontier 默认列全部入口，在当前目录新建起点池目录。
 起点池沿用脚本年代容差，含未知年代。--strict-time 仅保留年代已知且不晚于入口的起点。
 默认输出 JSON。reach 并报 A、B、Legacy。reach --manifest 只生成本地比较基线。
+human-reach 按 B 图查人步终点从根是否可达，并列旧 LINKS 沿上条回到 Z0 的读数。
 check 不传 --prev 时全表体检，传入时检查增量并逐键对账。
 dag 把每条收录的 from→to 建成 138 亿年因果链节点（父不存在即断），报断点数（breaks）、卡在上游环或断之后的行数（blocked）与非作者判为空的行数（unverified，不论入链与否）。入链用「与」语义，和 reach 的「或」口径不同，placed 不能拿去和 reach 比。
 gaps --tasks N 改出补链任务单：每条丢失其他步数 ≥N 的割边一张卡。
@@ -38,13 +40,15 @@ func cmdChain(args []string) {
 }
 
 type chainOptions struct {
-	op, src, prev, changes, mode, target string
-	manifest, strict                     bool
-	minSteps, top, tasks                 int
+	op, src, prev, changes, mode, target, links string
+	manifest, strict                            bool
+	minSteps, top, tasks                        int
 }
 
 func (o *chainOptions) value(flag, value string) error {
 	switch flag {
+	case "--links":
+		o.links = value
 	case "--prev":
 		o.prev = value
 	case "--changes":
@@ -91,7 +95,7 @@ func parseChain(args []string) (chainOptions, error) {
 				return o, errors.New(chainUsage)
 			}
 			o.tasks = n
-		case "--prev", "--changes", "--mode", "--min", "--top":
+		case "--prev", "--changes", "--mode", "--min", "--top", "--links":
 			i++
 			if i >= len(args) || args[i] == "" || strings.HasPrefix(args[i], "--") {
 				return o, errors.New(chainUsage)
@@ -117,7 +121,7 @@ func parseChain(args []string) (chainOptions, error) {
 }
 
 func (o chainOptions) valid() bool {
-	if o.src == "" {
+	if o.src == "" || (o.op == "human-reach") != (o.links != "") {
 		return false
 	}
 	if o.op != "check" && (o.prev != "" || o.changes != "") {
@@ -131,7 +135,7 @@ func (o chainOptions) valid() bool {
 		return o.mode == ""
 	case "gaps", "path", "cuts", "frontier", "spectrum":
 		return !o.manifest
-	case "dag":
+	case "dag", "human-reach":
 		return o.mode == "" && !o.manifest
 	}
 	return false
@@ -165,6 +169,8 @@ func checkTable(t *chain.Table, o chainOptions, enc *json.Encoder) error {
 
 func dispatchChainOp(t *chain.Table, o chainOptions, enc *json.Encoder) error {
 	switch o.op {
+	case "human-reach":
+		return runHumanReach(t, o.links, enc)
 	case "reach":
 		if o.manifest {
 			return enc.Encode(t.Manifest())
@@ -202,6 +208,18 @@ func dispatchChainOp(t *chain.Table, o chainOptions, enc *json.Encoder) error {
 		return runChainDAG(t, enc)
 	}
 	return errors.New(chainUsage)
+}
+
+func runHumanReach(t *chain.Table, path string, enc *json.Encoder) error {
+	links, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	report, err := t.HumanReach(links)
+	if err != nil {
+		return err
+	}
+	return enc.Encode(report)
 }
 
 func dispatchChainGaps(t *chain.Table, o chainOptions, enc *json.Encoder) error {

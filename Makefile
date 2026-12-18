@@ -124,3 +124,9 @@ REACH_NOW ?= ../../R/dna-1125/tools/reach-now.py
 chain-parity: build
 	@test -n "$(SRC)" || (echo 'Usage: make chain-parity SRC=<frozen.tsv>' >&2; exit 2)
 	@PGHOST=/nonexistent python3 -IB scripts/chain_parity.py ./$(BINARY) "$(REACH_NOW)" "$(SRC)"
+
+.PHONY: human-reach-parity
+human-reach-parity: build
+	@test -n "$(SRC)" && test -n "$(LINKS)" && test -n "$(REACH_PY)" && test -n "$(CUBE_PY)" || \
+		(echo 'Usage: make human-reach-parity SRC=... LINKS=... REACH_PY=reach.py CUBE_PY=cube.py' >&2; exit 2)
+	@PGHOST=/nonexistent python3 -IB scripts/human_reach_parity.py ./$(BINARY) "$(REACH_PY)" "$(CUBE_PY)" "$(SRC)" "$(LINKS)"
