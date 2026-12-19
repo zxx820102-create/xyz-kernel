@@ -64,6 +64,7 @@ const healingPortalHTML = `<!doctype html>
     <button class="btn-mini" id="btnRefresh" type="button">刷新</button>
   </div>
 
+  <div style="font-size:11px;color:#94a3b8;line-height:1.45">说明：确认与撤回均以持本机令牌者身份生效（--lan 下任何持令牌者皆可操作公开愿）；帮助者代号由填写者自填，未经身份核验。</div>
   <div id="panelWishes" class="list"></div>
 
   <form id="panelOffer" style="display:none;flex-direction:column;gap:8px">
@@ -148,11 +149,11 @@ function renderWishes(){
   }
   box.innerHTML = sorted.map(w => {
     const status = w.fulfilled
-      ? '<span class="badge-ok">愿主已确认 · 帮助者：' + esc(w.helper_id || '已回应') + '</span>'
+      ? '<span class="badge-ok">持本机令牌者已确认 · 代号：' + esc(w.helper_id || '已回应') + '（自填未核验）</span>'
       : '<span>正在等光</span>';
     const confirmRow = w.fulfilled ? '' :
       '<div class="inline-form" style="margin-top:4px">' +
-        '<input class="inline-input" data-helper-for="' + esc(w.id) + '" placeholder="输入回应者代号以确认帮助" maxlength="64" style="flex:1" />' +
+        '<input class="inline-input" data-helper-for="' + esc(w.id) + '" placeholder="输入回应者代号（自填、未经身份核验）" maxlength="64" style="flex:1" />' +
         '<button class="btn-mini" data-act="match" data-id="' + esc(w.id) + '" type="button">查匹配</button>' +
         '<button class="btn-mini" data-act="confirm" data-id="' + esc(w.id) + '" type="button">确认已帮到</button>' +
       '</div>';
@@ -231,7 +232,7 @@ document.getElementById('panelWishes').onclick = async (e) => {
       const j = await r.json();
       const helpers = Array.isArray(j.helpers) ? j.helpers : [];
       if (helpers.length) {
-        const inp = document.querySelector('[data-helper-for="' + id + '"]');
+        const inp = document.querySelector('[data-helper-for="' + CSS.escape(id) + '"]');
         if (inp) inp.value = helpers[0].helper_id || '';
         note.textContent = '找到 ' + helpers.length + ' 位可匹配帮助者，已填入首位代号。';
       } else {
@@ -239,12 +240,12 @@ document.getElementById('panelWishes').onclick = async (e) => {
       }
     }
   } else if (act === 'confirm') {
-    const inp = document.querySelector('[data-helper-for="' + id + '"]');
+    const inp = document.querySelector('[data-helper-for="' + CSS.escape(id) + '"]');
     const helper_id = inp ? inp.value.trim() : '';
     if (!helper_id) { note.textContent = '请先填写回应者代号再确认。'; return; }
     const r = await fetch('/api/confirm', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, helper_id})});
     if (r.ok) {
-      note.textContent = '已记录愿主确认：这份真实帮助已闭环。';
+      note.textContent = '已由持本机令牌者记录确认（代号由填写者自填，未经身份核验）。';
       await refresh();
     } else {
       note.textContent = (await r.text()).trim() || '确认失败，请检查代号。';
