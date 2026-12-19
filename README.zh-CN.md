@@ -57,7 +57,8 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 
 | 你的角色与意图 | 30 秒直接做什么 | 你会立刻得到什么 |
 | :--- | :--- | :--- |
-| **普通人 / 不会写代码** | 只想验真：打开离线浏览器验真页 [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)。想留住记忆：先装 [Go ≥ 1.22](https://go.dev/dl/)，再运行 `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start`（程序会装到 `$(go env GOPATH)/bin`）。注意：GitHub **Releases** 里现有的包（v1.0.0-alpha.2）比 `start` 出现得早，还没有 `start`；用它请先 `xyz-memory init-key --key owner.key`，再 `xyz-memory studio --key owner.key --dir vault` | 本机打开网页就能拖入笔记、加密保存与验真 |
+| **普通人 / 不会写代码** | 只想验真：单独保存 [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) 这一个文件（在仓库的 `verifiers/web/` 文件夹里，不在根目录），双击即可离线打开。想留住记忆：到 [v1.0.0-alpha.3 发布页](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3)（或更新的版本）下载对应系统的 `xyz-memory` 文件，直接运行 `xyz-memory start`。alpha.2 及更早的包没有 `start` 和 `key-split`，请不要用 | 不用装 Go，本机打开网页就能拖入笔记、加密保存与验真 |
+| **会写代码的人** | 装好 [Go ≥ 1.22](https://go.dev/dl/)，运行 `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start`（程序会装到 `$(go env GOPATH)/bin`） | 用最新源码，同一个记忆室 |
 | **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory studio` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
 | **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
 | **查传导链的人** | 先 `make build`，再运行 `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv`（[合成示例](kernel/chain/README.md#human-reach)） | 看正典 B 图从根能到哪些人步终点，对照旧表沿上条回到 Z0 的结果 |
@@ -102,7 +103,9 @@ flowchart LR
 
 ## 快速上手：启动你的本地主权记忆室
 
-请在克隆下来的 `xyz-kernel` 仓库根目录（含 `go.mod`）内执行以下命令：
+> **请马上备份钥匙。** `start` 会自动生成私钥文件 `owner.key`；钥匙一旦丢失，这份记忆就再也打不开。第一次 `start` 之后请立刻在终端运行下面的 `key-split`，把 3 份恢复码分开放在 3 个不同的地方。钥匙位置：macOS `~/Library/Application Support/xyz-memory/owner.key`；Linux `${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key`；Windows `%AppData%\xyz-memory\owner.key`。
+
+如果你下载的是 Releases 里的现成程序，跳过第 1 步，直接运行 `xyz-memory start`（不用装 Go）。下面是从源码编译的步骤，请在克隆下来的 `xyz-kernel` 仓库根目录（含 `go.mod`，需要 Go ≥ 1.22）内执行：
 
 ```bash
 # 1. 编译零依赖本地记忆工具（纯 Go 标准库）

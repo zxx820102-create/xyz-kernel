@@ -57,7 +57,8 @@ Your most valuable thoughts, decisions, and work are currently fragmented across
 
 | Who You Are | Start in 30 Seconds | What You Get Immediately |
 | :--- | :--- | :--- |
-| **Everyday User (No Coding)** | Open offline [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) (verify only). To keep memory: install [Go ≥ 1.22](https://go.dev/dl/), then run `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start` (the binary lands in `$(go env GOPATH)/bin`). The current GitHub **Releases** build (v1.0.0-alpha.2) predates `start`: with it, run `xyz-memory init-key --key owner.key` then `xyz-memory studio --key owner.key --dir vault` | Drag-and-drop encrypted local memory vault & offline verification |
+| **Everyday User (No Coding)** | Verify only: save the single file [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) (it lives in the `verifiers/web/` folder, not the repo root) and double-click it; it works offline. To keep memory: download the `xyz-memory` file for your system from the [v1.0.0-alpha.3 Releases page](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3) (or any newer release), then run `xyz-memory start`. Builds up to alpha.2 have no `start` or `key-split`, so do not use them | Drag-and-drop encrypted local memory vault & offline verification, no Go install needed |
+| **Developer (can run Go)** | Install [Go ≥ 1.22](https://go.dev/dl/), then `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start` (the binary lands in `$(go env GOPATH)/bin`) | The newest code, same Studio |
 | **Daily AI User (ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok)** | Launch `xyz-memory studio` or paste the 5-line local MCP config below | Search across all platforms locally, never lose continuity when switching AI apps |
 | **AI Coding Agent** | Read [llms.txt](llms.txt) + [AGENTS.md](AGENTS.md), then run `make next` and `./bin/xyz-hyper hotspot` | Claim a conflict-free isolated worktree task and self-certify via `make evidence` |
 | **Chain explorer** | After `make build`, run `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv` ([synthetic examples](kernel/chain/README.md#human-reach)) | Check which human-related endpoints the root can reach in mode B and compare with the old parent links |
@@ -98,7 +99,9 @@ Join via GitHub **Discussions** or filter Issues by `good first issue`, `small-x
 
 ## Quickstart: Local Sovereign Memory Studio
 
-Run all commands from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`).
+> **Back up your key right away.** `start` auto-creates a private key, `owner.key`. If it is lost, this memory can never be opened again. Right after the first `start`, run `key-split` (below) in a terminal and keep the 3 recovery shares in 3 different places. Key location: macOS `~/Library/Application Support/xyz-memory/owner.key`; Linux `${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key`; Windows `%AppData%\xyz-memory\owner.key`.
+
+If you downloaded a Release binary, skip step 1 and just run `xyz-memory start` (no Go needed). The steps below are for building from source: run them from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`; needs Go ≥ 1.22).
 
 ```bash
 # 1. Build the zero-dependency personal memory tool (pure Go stdlib)

@@ -51,6 +51,20 @@ jobs:
           python3 -B verifiers/python/verify_xyz_v2.py dist/xyz-kernel-source-v2.xyz
           (cd dist && sha256sum * > SHA256SUMS.txt)
 
+      - name: Gate - README commands run on the built binaries
+        run: |
+          # Release gate: what the README tells people to run must exist in the package we are about to publish.
+          set -u
+          fail=0
+          out="$(./dist/xyz-memory-linux-amd64 2>&1 || true)"
+          for w in start key-split; do
+            if ! printf '%s\n' "$out" | grep -q "$w"; then echo "GATE FAIL: xyz-memory usage lacks '$w'"; fail=1; fi
+          done
+          ./dist/xyz-hyper-linux-amd64 help >/dev/null 2>&1 || { echo "GATE FAIL: xyz-hyper help"; fail=1; }
+          ./dist/xyz-hyper-linux-amd64 chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv >/dev/null || { echo "GATE FAIL: chain human-reach"; fail=1; }
+          [ "$fail" -eq 0 ] || exit 1
+          echo "README commands gate: PASS"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
