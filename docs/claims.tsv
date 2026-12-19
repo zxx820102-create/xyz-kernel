@@ -2,6 +2,10 @@
 # docs/claims.tsv (TT-12): every number (>=4 digits) in cmd/*.go and every promo phrase (the five words in claims_lint.go) in README.md / SECURITY.md / cmd/*.go needs a row here.
 # identity is (file, claim) counted; the line number is a hint. Status: 有出处 (source = an existing Test name) | 常量·非主张 (plain code constant) | 无出处·待维护者定措辞 (exists today, no source, wording is the owner's call).
 # the number of 无出处 rows may only fall (claimsUnsourcedCap in cmd/xyz-hyper/claims_lint.go). This card registers, it does not rewrite any public wording.
+# F2: make gate also checks new text against docs/claim-terms.tsv, from the merge base with origin/main (local main as fallback) through the working tree, including new files.
+# Source archives without .git keep the original full-tree checks. Checking added terms and cartridge verdicts needs a Git checkout with main history.
+# Each match needs its exact spelling, file:line, an existing Test function and 有出处. The dictionary and this ledger are excluded from term matching. Append new RE2 patterns with a tab and a reason.
+# A test source must name a top-level func TestXxx(t *testing.T) in a Go test file. Fixtures under testdata/ and dependencies under vendor/ do not count.
 nanosecond	README.md:3	-	无出处·待维护者定措辞	A zero-dependency, cross-platform (macOS / Linux / Windows / WebAssembly) systems kernel with bit-for-bit 4-la
 0 functional orphan	README.md:13	-	无出处·待维护者定措辞	├── kernel/ # Zero-dependency Go core (7 permanent modules, 0 functional orphan islands)
 continuously	README.md:52	-	无出处·待维护者定措辞	- **Self-Certifying**: Verified continuously across Ubuntu, macOS, and Windows with race detection, native fuz

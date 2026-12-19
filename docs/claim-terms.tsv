@@ -1,0 +1,31 @@
+# F2: append one RE2 expression and its reason per line, separated by a tab.
+# Match the actual spelling in docs/claims.tsv. Preserve every existing rule.
+数学上强制	A mathematical necessity needs a proof and explicit assumptions.
+E8 级	A quality rating needs a defined scale and a reproducible measurement.
+百年	A lifetime claim needs a time horizon and a durability model.
+[Cc]entury	A lifetime claim needs a time horizon and a durability model.
+83 亿人主力	A population estimate does not establish adoption or active users.
+8\.3B	A population estimate does not establish users or tested capacity.
+企业级	Specify which operational requirements have been tested.
+[Ee]nterprise-grade	Specify which operational requirements have been tested.
+Linux 基金会	Affiliation and endorsement require evidence from the named organization.
+AAIF	Membership or compatibility needs independent documentation.
+WORM	Storage immutability requires evidence about the medium and retention controls.
+SIEM	An event log alone does not demonstrate monitoring and incident management.
+500 强	Customer rankings and adoption require named, dated evidence.
+Fortune	Ranking and endorsement claims require a specific published source.
+永不出域	A data boundary claim must account for exports and every network path.
+抗量子	Identify the exact algorithm and its scope before making a security claim.
+[Qq]uantum-proof	An absolute security guarantee needs a defined threat model and proof.
+[Qq]uantum-safe	Name the tested algorithm and the properties it provides.
+[Qq]uantum-resistant	Specify the protected operation and the underlying assumptions.
+[Pp]ost-quantum	A signature option alone cannot establish a property of the whole system.
+全知全觉	An unlimited knowledge claim needs a bounded, testable definition.
+觉醒	A claim about consciousness requires a specific observable criterion.
+爱能治	Companionship does not establish treatment efficacy.
+治愈癌	Clinical outcomes require clinical evidence and medical review.
+缺爱	Attributing illness to a personal deficit risks unsupported blame.
+mathematically enforced	Specify the invariant, its assumptions and a check for violations.
+mathematically guaranteed	A guarantee requires a proof with explicit assumptions.
+military-grade	Name the applicable standard and the test results.
+unbreakable	Absolute resistance to every failure cannot be inferred from passing tests.

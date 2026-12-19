@@ -250,6 +250,11 @@ func ttMiniRepo(t *testing.T) string {
 	must("kernel/k.go", "package kernel\n")
 	must("README.md", "# demo\n")
 	must("SECURITY.md", "# sec\n")
+	terms, err := os.ReadFile(filepath.Join("..", "..", "docs", "claim-terms.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	must("docs/claim-terms.tsv", string(terms))
 	must("cmd/xyz-hyper/a.go", "package main\n\nconst ok = 12\n")
 	return root
 }
