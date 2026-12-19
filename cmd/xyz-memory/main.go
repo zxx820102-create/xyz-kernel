@@ -26,19 +26,37 @@ var (
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
-  start                          zero-flag quickstart (auto-creates local key & vault, opens Studio)
+  start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
-  mcp [--key FILE --dir DIR]     run read-only MCP stdio server (0 flags uses start's default vault)`)
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run read-only MCP stdio server (0 flags uses start's default vault)`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )
 
 type options struct {
-	command, key, in, out, id, with, dir, listen, from, source, s1, s2 string
+	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos string
+	noOpen                                                                     bool
+}
+
+func stripStartNoOpen(args []string) ([]string, bool) {
+	if len(args) == 0 || args[0] != "start" {
+		return args, false
+	}
+	filtered := make([]string, 0, len(args))
+	var noOpen bool
+	for _, a := range args {
+		if a == "--no-open" && !noOpen {
+			noOpen = true
+			continue
+		}
+		filtered = append(filtered, a)
+	}
+	return filtered, noOpen
 }
 
 func parse(args []string) (options, error) {
+	args, noOpen := stripStartNoOpen(args)
 	if len(args) == 0 || len(args)%2 != 1 {
 		return options{}, errUsage
 	}
@@ -69,6 +87,10 @@ func parse(args []string) (options, error) {
 		required = append(append([]string(nil), required...), "--listen")
 	} else if args[0] == "mcp" && len(args) == 1 {
 		required = nil
+	} else if args[0] == "mcp" && len(args) == 3 && args[1] == "--cosmos" {
+		required = []string{"--cosmos"}
+	} else if args[0] == "mcp" && len(args) == maxLen+2 {
+		required = []string{"--key", "--dir", "--cosmos"}
 	} else if len(args) != maxLen {
 		return options{}, errUsage
 	}
@@ -80,8 +102,11 @@ func parse(args []string) (options, error) {
 		}
 		flags[name] = value
 	}
-	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"], flags["--s1"], flags["--s2"]}
+	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"], flags["--s1"], flags["--s2"], flags["--cosmos"], noOpen}
 	if o.id != "" && !digest.MatchString(o.id) {
+		return options{}, errUsage
+	}
+	if o.cosmos != "" && filepath.Ext(o.cosmos) != ".xyz" {
 		return options{}, errUsage
 	}
 	for _, path := range []string{o.in, o.out, o.with} {
@@ -189,9 +214,13 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 			return err
 		}
 		if o.command == "mcp" {
-			return serveMCP(vd, k, stdin, out)
+			cosmosPath := o.cosmos
+			if cosmosPath == "" {
+				cosmosPath = discoverDefaultCosmos(vd)
+			}
+			return serveMCP(vd, k, cosmosPath, stdin, out)
 		}
-		return serveStudio(vd, k, o.listen, out)
+		return serveStudio(vd, k, o.listen, out, outTTY && !o.noOpen)
 	}
 	key, err := loadKey(o.key)
 	if err != nil {
@@ -210,10 +239,10 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		return runStatsDir(o.dir, key, out)
 	}
 	if o.command == "studio" {
-		return serveStudio(o.dir, key, o.listen, out)
+		return serveStudio(o.dir, key, o.listen, out, false)
 	}
 	if o.command == "mcp" {
-		return serveMCP(o.dir, key, stdin, out)
+		return serveMCP(o.dir, key, o.cosmos, stdin, out)
 	}
 	rows, err := collect(o, key, stdin)
 	if err != nil {

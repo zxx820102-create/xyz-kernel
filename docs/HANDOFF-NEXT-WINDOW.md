@@ -21,7 +21,7 @@ Expected live invariants:
 - **Flagship Product (`xyz-memory`)**:
   - Zero-flag `xyz-memory start` & zero-flag `xyz-memory mcp`, 2-of-3 GF(256) offline key recovery (`key-split`/`key-recover`), direct ChatGPT/Claude JSON drag-and-drop, conflict-free immutable volume naming (`vol-<UTC>-<hash>.xyze` for iCloud/Syncthing sync), in-process fingerprint-invalidated vault cache + BM25 bilingual recall, and Studio HTTP security headers.
 - **Core engines implemented & tested**:
-  - Universal `.xyz` v2.0 (4-language parity, RFC 9162 Merkle, Ed25519, Zip-Slip fuzz-tested)
+  - Universal `.xyz` v2.0 (4-language parity, RFC 9162 Merkle, Ed25519, Zip-Slip fuzz-tested) + ADR 0005 13.8Ga cosmic chain capsule bridge (`xyz-hyper chain pack` / `verify` / transparent `.xyz` offline queries)
   - Nanosecond storage (16-shard WAL + zero-copy `mmap`, Predictive Hebbian Cache, Write-Native Compression, AES-256-GCM Golden Encryption Boundary)
   - Security & Transport (X25519 PFS, Ed25519 UCAN + cascading revocation, GF(256) Cauchy RS FEC, 2-node live TCP Merkle delta sync)
   - Evolution & Intelligence (JEPA latent world model, DNA double-helix XY×XX + epigenetics, 4D MAP-Elites, 12D NSGA-II)

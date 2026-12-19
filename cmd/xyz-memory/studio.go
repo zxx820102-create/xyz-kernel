@@ -171,6 +171,92 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		_, _ = w.Write([]byte(capMD))
 	})
 
+	mux.HandleFunc("/api/failed-lesson", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
+		if r.Method != http.MethodPost || !studioAuthed(r, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		var req struct {
+			IDs []string `json:"ids"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil || len(req.IDs) == 0 {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		flMD, err := buildFailedLessonCapsule(dir, key, req.IDs)
+		mu.Unlock()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(flMD))
+	})
+
+	mux.HandleFunc("/api/cosmos/status", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
+		if r.Method != http.MethodGet || !studioAuthed(r, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		paths := discoverCausalCapsules(dir)
+		w.Header().Set("Content-Type", "application/json")
+		if len(paths) == 0 {
+			_ = json.NewEncoder(w).Encode(map[string]any{"attached": false})
+			return
+		}
+		cartridges := make([]map[string]any, 0, len(paths))
+		for _, p := range paths {
+			vc, err := loadVerifiedCosmos(p)
+			if err != nil {
+				_ = json.NewEncoder(w).Encode(map[string]any{"attached": false, "error": err.Error()})
+				return
+			}
+			cartridges = append(cartridges, cosmosSummaryMap(vc))
+		}
+		out := map[string]any{"attached": true, "cartridges": cartridges}
+		for k, v := range cartridges[0] {
+			out[k] = v
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	})
+
+	mux.HandleFunc("/api/cosmos/path", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
+		if r.Method != http.MethodGet || !studioAuthed(r, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		target := strings.TrimSpace(r.URL.Query().Get("target"))
+		if target == "" {
+			http.Error(w, "target is required", http.StatusBadRequest)
+			return
+		}
+		mode := r.URL.Query().Get("mode")
+		if mode == "" {
+			mode = "B"
+		}
+		paths := discoverCausalCapsules(dir)
+		if len(paths) == 0 {
+			http.Error(w, "no cosmos.xyz capsule attached", http.StatusNotFound)
+			return
+		}
+		cartName, p, err := resolveCosmosPathAcross(paths, strings.TrimSpace(r.URL.Query().Get("capsule")), target, mode)
+		if err != nil {
+			code := http.StatusNotFound
+			if strings.Contains(err.Error(), "cosmos capsule") {
+				code = http.StatusBadRequest
+			}
+			http.Error(w, err.Error(), code)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-XYZ-Cartridge", cartName)
+		_ = json.NewEncoder(w).Encode(p)
+	})
+
 	return mux
 }
 
@@ -181,7 +267,7 @@ func studioAuthed(r *http.Request, token string) bool {
 	return tokenMatches(r.Header.Get("X-XYZ-Memory-Token"), token)
 }
 
-func listenStudio(dir string, key [32]byte, listen string, out io.Writer) (*http.Server, net.Listener, error) {
+func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
 	if listen == "" {
 		listen = "127.0.0.1:8798"
 	}
@@ -197,7 +283,11 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer) (*http
 	if err != nil {
 		return nil, nil, err
 	}
-	fmt.Fprintf(out, "XYZ 主权记忆室已就绪（仅本机）：http://%s/?token=%s\n", ln.Addr().String(), tok)
+	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), tok)
+	fmt.Fprintf(out, "XYZ 主权记忆室已就绪（仅本机）：%s\n", url)
+	if autoOpen {
+		_ = openBrowserFn(url)
+	}
 	srv := &http.Server{
 		Handler:           newStudioHandler(dir, key, tok),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -205,8 +295,8 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer) (*http
 	return srv, ln, nil
 }
 
-func serveStudio(dir string, key [32]byte, listen string, out io.Writer) error {
-	srv, ln, err := listenStudio(dir, key, listen, out)
+func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) error {
+	srv, ln, err := listenStudio(dir, key, listen, out, autoOpen)
 	if err != nil {
 		return err
 	}

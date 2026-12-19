@@ -8,6 +8,15 @@ import (
 	"strings"
 )
 
+const (
+	mcpErrInvalidParams = -32602
+	mcpErrServer        = -32000
+)
+
+func mcpErrorResp(id any, code int, msg string) mcpResponse {
+	return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": code, "message": msg}}
+}
+
 type mcpRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      any             `json:"id,omitempty"`
@@ -26,7 +35,7 @@ type mcpResponse struct {
 // JSON-RPC 2.0 server over stdio so Claude Desktop, Cursor, Antigravity, Codex,
 // Windsurf, and any MCP-capable AI client can query local encrypted .xyze vaults
 // without ever uploading raw archives to the cloud.
-func serveMCP(dir string, key [32]byte, in io.Reader, out io.Writer) error {
+func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.Writer) error {
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 2<<20)
 	enc := json.NewEncoder(out)
@@ -43,7 +52,7 @@ func serveMCP(dir string, key [32]byte, in io.Reader, out io.Writer) error {
 		if req.ID == nil && strings.HasPrefix(req.Method, "notifications/") {
 			continue
 		}
-		resp := handleMCPRequest(dir, key, req)
+		resp := handleMCPRequest(dir, key, cosmosPath, req)
 		if err := enc.Encode(resp); err != nil {
 			return err
 		}
@@ -51,7 +60,7 @@ func serveMCP(dir string, key [32]byte, in io.Reader, out io.Writer) error {
 	return sc.Err()
 }
 
-func handleMCPRequest(dir string, key [32]byte, req mcpRequest) mcpResponse {
+func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpRequest) mcpResponse {
 	switch req.Method {
 	case "initialize":
 		return mcpResponse{
@@ -63,32 +72,53 @@ func handleMCPRequest(dir string, key [32]byte, req mcpRequest) mcpResponse {
 			},
 		}
 	case "tools/list":
-		return mcpResponse{
-			JSONRPC: "2.0", ID: req.ID,
-			Result: map[string]any{
-				"tools": []map[string]any{
-					{
-						"name":        "xyz_memory_stats",
-						"description": "Return encrypted volume count and per-platform record totals (no private text).",
-						"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
-					},
-					{
-						"name":        "xyz_memory_search",
-						"description": "Search local AES-256-GCM encrypted .xyze memory volumes by keyword, optional source filter, and optional limit (1-50).",
-						"inputSchema": map[string]any{
-							"type": "object",
-							"properties": map[string]any{
-								"query":  map[string]any{"type": "string"},
-								"source": map[string]any{"type": "string"},
-								"limit":  map[string]any{"type": "integer"},
-							},
-						},
+		tools := []map[string]any{
+			{
+				"name":        "xyz_memory_stats",
+				"description": "Return encrypted volume count and per-platform record totals (no private text).",
+				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+			},
+			{
+				"name":        "xyz_memory_search",
+				"description": "Search local AES-256-GCM encrypted .xyze memory volumes by keyword, optional source filter, and optional limit (1-50).",
+				"inputSchema": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"query":  map[string]any{"type": "string"},
+						"source": map[string]any{"type": "string"},
+						"limit":  map[string]any{"type": "integer"},
 					},
 				},
 			},
 		}
+		if cosmosPath != "" {
+			tools = append(tools,
+				map[string]any{
+					"name":        "xyz_cosmos_reach",
+					"description": "Return verified ADR 0005 138Ga cosmic spacetime chain reachability and Merkle root from the attached public cosmos.xyz capsule.",
+					"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+				},
+				map[string]any{
+					"name":        "xyz_cosmos_path",
+					"description": "Return the verified shortest 138Ga causal transmission path from the Big Bang to a target node ID or label in the attached public cosmos.xyz capsule.",
+					"inputSchema": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"target":  map[string]any{"type": "string"},
+							"mode":    map[string]any{"type": "string"},
+							"capsule": map[string]any{"type": "string"},
+						},
+						"required": []string{"target"},
+					},
+				},
+			)
+		}
+		return mcpResponse{
+			JSONRPC: "2.0", ID: req.ID,
+			Result:  map[string]any{"tools": tools},
+		}
 	case "tools/call":
-		return handleMCPToolCall(dir, key, req.ID, req.Params)
+		return handleMCPToolCall(dir, key, cosmosPath, req.ID, req.Params)
 	default:
 		return mcpResponse{
 			JSONRPC: "2.0", ID: req.ID,
@@ -97,13 +127,16 @@ func handleMCPRequest(dir string, key [32]byte, req mcpRequest) mcpResponse {
 	}
 }
 
-func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mcpResponse {
+func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw json.RawMessage) mcpResponse {
 	var call struct {
 		Name      string `json:"name"`
 		Arguments struct {
 			Query  string `json:"query"`
 			Source string `json:"source"`
 			Limit  int    `json:"limit"`
+			Target  string `json:"target"`
+			Mode    string `json:"mode"`
+			Capsule string `json:"capsule"`
 		} `json:"arguments"`
 	}
 	if err := json.Unmarshal(raw, &call); err != nil {
@@ -113,7 +146,7 @@ func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mc
 	case "xyz_memory_stats":
 		res, err := vaultStatsDir(dir, key)
 		if err != nil {
-			return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
+			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
 		summary, _ := json.Marshal(map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource})
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
@@ -127,7 +160,7 @@ func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mc
 		}
 		res, err := searchVaultDir(dir, key, call.Arguments.Query, call.Arguments.Source, limit)
 		if err != nil {
-			return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
+			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Found %d match(es) across %d encrypted volume(s):\n", len(res.Matches), res.Volumes)
@@ -135,7 +168,17 @@ func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mc
 			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, m.ID[:12], m.Text)
 		}
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": b.String()}}}}
+	case "xyz_cosmos_reach":
+		if cosmosPath == "" {
+			return mcpErrorResp(id, mcpErrInvalidParams, "no cosmos.xyz capsule attached")
+		}
+		return handleMCPCosmosReach(dir, cosmosPath, id)
+	case "xyz_cosmos_path":
+		if cosmosPath == "" {
+			return mcpErrorResp(id, mcpErrInvalidParams, "no cosmos.xyz capsule attached")
+		}
+		return handleMCPCosmosPath(dir, cosmosPath, id, call.Arguments.Capsule, call.Arguments.Target, call.Arguments.Mode)
 	default:
-		return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "unknown tool"}}
+		return mcpErrorResp(id, mcpErrInvalidParams, "unknown tool")
 	}
 }

@@ -14,15 +14,19 @@ import (
 	"github.com/zxx820102-create/xyz-kernel/kernel/chain"
 )
 
-const chainUsage = `xyz-hyper chain reach <src.tsv> [--manifest]
-xyz-hyper chain human-reach <src.tsv> --links <LINKS.tsv>
+const chainUsage = `xyz-hyper chain reach <src.tsv|cosmos.xyz> [--manifest]
+xyz-hyper chain pack <src.tsv> --out <cosmos.xyz>
+xyz-hyper chain verify <cosmos.xyz>
+xyz-hyper chain human-reach <src.tsv|cosmos.xyz> --links <LINKS.tsv>
 xyz-hyper chain check <src.tsv> [--prev manifest.json [--changes changes.json]] [--manifest]
-xyz-hyper chain gaps <src.tsv> --mode A|B [--tasks N]
-xyz-hyper chain cuts <src.tsv> --mode A|B [--min N]
-xyz-hyper chain frontier <src.tsv> --mode A|B [--top N] [--strict-time]
-xyz-hyper chain spectrum <src.tsv> --mode A|B
-xyz-hyper chain path <src.tsv> <目标> --mode A|B
-xyz-hyper chain dag <src.tsv>
+xyz-hyper chain gaps <src.tsv|cosmos.xyz> --mode A|B [--tasks N]
+xyz-hyper chain cuts <src.tsv|cosmos.xyz> --mode A|B [--min N]
+xyz-hyper chain frontier <src.tsv|cosmos.xyz> --mode A|B [--top N] [--strict-time]
+xyz-hyper chain spectrum <src.tsv|cosmos.xyz> --mode A|B
+xyz-hyper chain path <src.tsv|cosmos.xyz> <目标> --mode A|B
+xyz-hyper chain dag <src.tsv|cosmos.xyz>
+pack 按 ADR 0005 将收录双表（edges.tsv/nodes.tsv）与 manifest.json 打包为可四语言验真的 .xyz v2.0 胶囊。
+verify 对 .xyz 胶囊做外层 SHA-256、Merkle 根、清单摘要与双表逐字节重建校验（任一篡改即拒绝）。
 cuts 默认列全部割边，丢步含断边。frontier 默认列全部入口，在当前目录新建起点池目录。
 起点池沿用脚本年代容差，含未知年代。--strict-time 仅保留年代已知且不晚于入口的起点。
 默认输出 JSON。reach 并报 A、B、Legacy。reach --manifest 只生成本地比较基线。
@@ -40,13 +44,15 @@ func cmdChain(args []string) {
 }
 
 type chainOptions struct {
-	op, src, prev, changes, mode, target, links string
-	manifest, strict                            bool
-	minSteps, top, tasks                        int
+	op, src, out, prev, changes, mode, target, links string
+	manifest, strict                                 bool
+	minSteps, top, tasks                             int
 }
 
 func (o *chainOptions) value(flag, value string) error {
 	switch flag {
+	case "--out":
+		o.out = value
 	case "--links":
 		o.links = value
 	case "--prev":
@@ -95,7 +101,7 @@ func parseChain(args []string) (chainOptions, error) {
 				return o, errors.New(chainUsage)
 			}
 			o.tasks = n
-		case "--prev", "--changes", "--mode", "--min", "--top", "--links":
+		case "--out", "--prev", "--changes", "--mode", "--min", "--top", "--links":
 			i++
 			if i >= len(args) || args[i] == "" || strings.HasPrefix(args[i], "--") {
 				return o, errors.New(chainUsage)
@@ -124,6 +130,9 @@ func (o chainOptions) valid() bool {
 	if o.src == "" || (o.op == "human-reach") != (o.links != "") {
 		return false
 	}
+	if (o.op == "pack") != (o.out != "") || (o.out != "" && !strings.HasSuffix(o.out, ".xyz")) {
+		return false
+	}
 	if o.op != "check" && (o.prev != "" || o.changes != "") {
 		return false
 	}
@@ -135,7 +144,7 @@ func (o chainOptions) valid() bool {
 		return o.mode == ""
 	case "gaps", "path", "cuts", "frontier", "spectrum":
 		return !o.manifest
-	case "dag", "human-reach":
+	case "dag", "human-reach", "pack", "verify":
 		return o.mode == "" && !o.manifest
 	}
 	return false
@@ -249,15 +258,18 @@ func runChain(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	raw, err := os.ReadFile(o.src)
+	enc := json.NewEncoder(out)
+	if o.op == "pack" {
+		return runChainPack(o.src, o.out, enc)
+	}
+	if o.op == "verify" {
+		return runChainVerify(o.src, enc)
+	}
+	t, err := loadChainSource(o.src)
 	if err != nil {
 		return err
 	}
-	t, err := chain.Load(raw)
-	if err != nil {
-		return err
-	}
-	return dispatchChainOp(t, o, json.NewEncoder(out))
+	return dispatchChainOp(t, o, enc)
 }
 
 type frontierHead struct {

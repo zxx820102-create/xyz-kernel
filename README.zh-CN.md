@@ -150,6 +150,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
   }
 }
 ```
+- **双舟挂载 138 亿年宇宙因果胶囊（`--cosmos cosmos.xyz`）**：把按 ADR 0005 打包验真的公开 `cosmos.xyz` 放在 `vault/` 同级目录（或传 `--cosmos FILE.xyz`），即可在 `xyz-memory mcp` 中自动解锁只读 `xyz_cosmos_reach` / `xyz_cosmos_path` 工具，并在 Studio 中热插拔开启「138 亿年宇宙因果尺」双舟视窗（与本地加密 `.xyze` 私密记忆严格物理隔离）。
 - **跨设备无冲突加密同步**：分卷采用不可变 `vol-<UTC>-<hash>.xyze` 命名，直接将 `vault/` 放进 iCloud、Syncthing 或网盘即可零服务器多端加密同步且不撞名。
 - **一行校验安装（macOS / Linux）**：运行 `bash scripts/install.sh`（自动下载对应架构并校验 `SHA256SUMS.txt`）。
 - **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory start`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，直接粘贴过去即可。
