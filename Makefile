@@ -98,6 +98,10 @@ fuzz:
 	go test -run='^$$' -fuzz=FuzzParseDirectInput -fuzztime=3s ./cmd/xyz-memory
 	go test -run='^$$' -fuzz=FuzzRecoverKey2Of3 -fuzztime=3s ./cmd/xyz-memory
 	go test -run='^$$' -fuzz=FuzzHandleMCPRequest -fuzztime=3s ./cmd/xyz-memory
+	go test -run='^$$' -fuzz=FuzzEncodeDecode -fuzztime=3s ./kernel/gf256
+	go test -run='^$$' -fuzz=FuzzDecodeAndVerifyBytes -fuzztime=3s ./kernel/capsule
+	go test -run='^$$' -fuzz=FuzzLoadTable -fuzztime=3s ./kernel/chain
+	go test -run='^$$' -fuzz=FuzzEthicsCheck -fuzztime=3s ./kernel/healing
 
 bench:
 	go test -run='^$$' -bench=. -benchmem ./kernel ./cmd/xyz-memory
