@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zxx820102-create/xyz-kernel/kernel/chain"
 )
 
 // A real commit under origin/main lets the tests distinguish changes on the
@@ -162,4 +164,41 @@ func TestClaimTermsAppendOnly(t *testing.T) {
 	if res, err := RunHardGate(root); err == nil && res.Passed() {
 		t.Fatal("missing policy passed")
 	}
+}
+
+func cartridgeLine(seg, verdict string) string {
+	return seg + "\tk\ta\tb\trelation\tsource\t0\tx\tpage\t1\tgrade\t核\t" + verdict + "\treason\t收\tsentence\n"
+}
+
+func TestGateCartridgeVerdict(t *testing.T) {
+	const file = "examples/cartridges/一个 案例.tsv"
+	const hint = "判词由非作者在复核时填写"
+	history := chain.Header + "\n" + cartridgeLine("Z0", "撑")
+	root := changeRepo(t, map[string]string{file: history})
+	wantGateProblems(t, root, 0)
+	ttWrite(t, root, file, history+cartridgeLine("Z1", ""))
+	wantGateProblems(t, root, 0)
+	ttWrite(t, root, file, history+cartridgeLine("Z1", "撑"))
+	wantGateProblems(t, root, 1, file+":3:", hint)
+	gitIn(t, root, "add", file)
+	gitIn(t, root, "commit", "-qm", "submitted verdict")
+	gitIn(t, root, "commit", "--allow-empty", "-qm", "unrelated change")
+	wantGateProblems(t, root, 1, file+":3:", hint)
+	ttWrite(t, root, file, history+cartridgeLine("Z1", ""))
+	wantGateProblems(t, root, 0)
+}
+
+func TestGateCartridgeNewFile(t *testing.T) {
+	root := changeRepo(t, nil)
+	const path = "examples/cartridges/new.tsv"
+	header := chain.Header + "\r\n"
+	ttWrite(t, root, "examples/other.tsv", cartridgeLine("X", "撑"))
+	ttWrite(t, root, path, header+cartridgeLine("X", ""))
+	wantGateProblems(t, root, 0)
+	ttWrite(t, root, path, header+cartridgeLine("++ example", "撑")+cartridgeLine("seg", "驳")+cartridgeLine("Z", " "))
+	wantGateProblems(t, root, 3, path+":2:", path+":3:", path+":4:", "判词由非作者在复核时填写")
+	gitIn(t, root, "add", path)
+	wantGateProblems(t, root, 3, path+":2:", path+":3:", path+":4:")
+	ttWrite(t, root, path, header+strings.Repeat("x\t", 12)+"\r\n")
+	wantGateProblems(t, root, 0)
 }

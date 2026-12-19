@@ -251,6 +251,7 @@ func CheckClaims(repoRoot string) ([]string, error) {
 		return nil, err
 	}
 	problems = append(problems, extra...)
+	problems = append(problems, checkCartridgeVerdicts(changes.added)...)
 	sort.Strings(problems)
 	return problems, nil
 }
