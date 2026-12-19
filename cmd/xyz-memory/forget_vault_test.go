@@ -86,6 +86,11 @@ func TestForgetPreflight(t *testing.T) {
 			case "extra-field":
 				err = os.WriteFile(receipt, []byte(`{"id_sha256":"`+hash+`","time":"2026-01-11T12:12:12Z","text":"not a receipt"}`+"\n"), 0o600)
 			case "other-writer":
+				lock, lockErr := lockForget(f.dir)
+				if lockErr != nil {
+					t.Fatal(lockErr)
+				}
+				defer lock.Close()
 				err = os.Mkdir(filepath.Join(f.dir, ".xyz-forget"), 0o700)
 			}
 			if err != nil {

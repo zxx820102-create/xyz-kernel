@@ -25,7 +25,7 @@ type forgetReceipt struct {
 var (
 	forgetMu        sync.Mutex
 	errForgetBusy   = errors.New("vault rewrite already in progress")
-	errForgetCommit = errors.New("vault rewrite interrupted, check the vault before retrying")
+	errForgetCommit = errors.New("vault rewrite interrupted. Retry the confirmed operation with the same vault and key. If it still fails, check permissions and .xyz-forget before changing any files")
 )
 
 // Scan physical volumes. The search snapshot intentionally coalesces identical
@@ -126,17 +126,27 @@ func forgetRecord(dir string, key [32]byte, id string) (int, error) {
 	}
 	forgetMu.Lock()
 	defer forgetMu.Unlock()
-	stage := filepath.Join(dir, ".xyz-forget")
-	if err := os.Mkdir(stage, 0o700); err != nil {
+	lock, err := lockForget(dir)
+	if err != nil {
 		if os.IsNotExist(err) {
 			return 0, nil
 		}
-		if os.IsExist(err) {
-			return 0, errForgetBusy
-		}
+		return 0, err
+	}
+	defer lock.Close()
+	stage := filepath.Join(dir, ".xyz-forget")
+	if err := recoverForget(dir, stage, key); err != nil {
+		return 0, err
+	}
+	if err := os.Mkdir(stage, 0o700); err != nil {
 		return 0, errPublish
 	}
-	defer os.RemoveAll(stage)
+	prepared := false
+	defer func() {
+		if !prepared {
+			os.RemoveAll(stage)
+		}
+	}()
 	changed, err := stageForget(dir, stage, key, id)
 	if err != nil || len(changed) == 0 {
 		return 0, err
@@ -144,13 +154,12 @@ func forgetRecord(dir string, key [32]byte, id string) (int, error) {
 	if err := stageForgetReceipt(dir, stage, id); err != nil {
 		return 0, err
 	}
-	defer defaultVaultCache.invalidate(dir, key)
-	for _, path := range append(changed, filepath.Join(dir, forgetReceiptFile)) {
-		if os.Rename(filepath.Join(stage, filepath.Base(path)), path) != nil {
-			return 0, errForgetCommit
-		}
+	moves, err := prepareForgetPlan(stage, key, append(changed, filepath.Join(dir, forgetReceiptFile)))
+	if err != nil {
+		return 0, err
 	}
-	if err := syncVaultDir(dir); err != nil {
+	prepared = true
+	if err := publishForgetPlan(dir, stage, key, moves); err != nil {
 		return 0, err
 	}
 	return 1, nil

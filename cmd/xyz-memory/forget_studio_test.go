@@ -3,8 +3,6 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -67,10 +65,15 @@ func TestForgetStudio(t *testing.T) {
 	}
 	f.checkReceipt(t)
 	f.checkViews(t, false)
-	if err := os.Mkdir(filepath.Join(f.dir, ".xyz-forget"), 0o700); err != nil {
+	lock, err := lockForget(f.dir)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = lock.Close() })
 	call(post, endpoint, strings.Replace(body, id, f.rows[0]["id"], 1), token, media, origin, 500)
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
 		t.Fatal("failed request changed vault")
 	}
