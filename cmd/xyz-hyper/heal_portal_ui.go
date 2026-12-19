@@ -34,14 +34,22 @@ const healingPortalHTML = `<!doctype html>
   .badge-ok{color:#5eead4;background:rgba(94,234,212,.12);border-radius:999px;padding:2px 8px}
   .empty{font-size:12.5px;color:#94a3b8;text-align:center;padding:16px 8px}
   .dock{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(520px,94vw);display:flex;flex-direction:column;gap:8px;z-index:2}
-  .row{display:flex;gap:8px;background:rgba(12,17,30,.76);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 8px 6px 16px}
-  .row input{flex:1;background:transparent;border:none;color:#f8fafc;font-size:14px;outline:none}
-  .btn-gold{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#111827;border:none;border-radius:999px;padding:8px 16px;font-weight:600;cursor:pointer;font-size:13px}
+  .row{display:flex;align-items:center;gap:8px;background:rgba(12,17,30,.78);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 8px 6px 16px;transition:border-color .25s,box-shadow .25s}
+  .row:focus-within{border-color:rgba(251,191,36,.52);box-shadow:0 0 24px rgba(251,191,36,.12)}
+  .row input{flex:1;min-width:0;background:transparent;border:none;color:#f8fafc;font-size:14px;outline:none}
+  .char-cnt{font-size:11px;color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .char-cnt.warn{color:#fbbf24}
+  .btn-gold{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#111827;border:none;border-radius:999px;padding:8px 16px;font-weight:600;cursor:pointer;font-size:13px;transition:opacity .2s,transform .15s}
+  .btn-gold:disabled{opacity:.55;cursor:wait}
+  .btn-gold:active:not(:disabled){transform:scale(.97)}
+  .breath-cue{text-align:center;font-size:11.5px;color:rgba(226,232,240,.58);letter-spacing:.18em;transition:opacity .6s}
+  .vis-hint{text-align:center;font-size:11px;color:#64748b;min-height:15px}
   .opts{display:flex;justify-content:center;gap:14px;font-size:12px;color:#94a3b8;flex-wrap:wrap}
   .opts label{cursor:pointer;display:flex;align-items:center;gap:5px}
   .wait{text-align:center;font-size:12px;color:#94a3b8;letter-spacing:.03em}
   .note{text-align:center;font-size:12px;color:#fcd34d;min-height:18px}
   .sound{background:transparent;color:#94a3b8;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:400;cursor:pointer}
+  @media (max-width:520px){.topbar{top:10px}.drawer{top:54px;padding:11px}.dock{bottom:14px}.btn-gold{padding:8px 13px}}
 </style>
 </head>
 <body>
@@ -80,12 +88,14 @@ const healingPortalHTML = `<!doctype html>
 </section>
 
 <div class="dock">
+  <div class="breath-cue" id="breathCue" aria-hidden="true">缓缓吸气</div>
   <div class="wait" id="cosmosAnchor" style="color:#fde68a;display:none"></div>
   <form class="row" id="f">
-    <input id="txt" placeholder="写下一个心愿，化作一粒光…" maxlength="500" autocomplete="off" />
-    <button class="btn-gold" type="submit">许愿</button>
+    <input id="txt" placeholder="写下一个心愿，化作一粒光…" maxlength="500" autocomplete="off" aria-label="写下一个心愿（最多 500 字）" />
+    <span class="char-cnt" id="charCnt" aria-hidden="true">0/500</span>
+    <button class="btn-gold" id="btnWishSubmit" type="submit">许愿</button>
   </form>
-  <div class="note" id="note"></div>
+  <div class="note" id="note" role="status" aria-live="polite"></div>
   <div class="wait" id="wait">还在等的愿：…</div>
   <div class="opts">
     <label><input type="radio" name="vis" value="pub" checked /> 放进星愿海</label>
@@ -93,6 +103,7 @@ const healingPortalHTML = `<!doctype html>
     <button class="sound" id="btnBday" type="button" title="仅存在你的浏览器本地，绝不上传">本机生日坐标</button>
     <button class="sound" id="snd" type="button">432Hz 轻音：关</button>
   </div>
+  <div class="vis-hint" id="visHint">当前：放进本机星愿海，可供持本机令牌者查看与互助</div>
   <div class="inline-form" id="bdayBar" style="display:none;justify-content:center">
     <input class="inline-input" id="bdayInput" type="date" aria-label="出生日期（仅存本机）" />
     <button class="btn-mini" id="btnBdaySave" type="button">留在本机</button>
@@ -108,6 +119,16 @@ addEventListener('resize', resize); resize();
 
 const GOLDEN_ANGLE = 137.508 * Math.PI / 180;
 const CYCLE = 16.18;
+const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const breathCueEl = document.getElementById('breathCue');
+let lastCue = '';
+function breathPhaseText(t){
+  const p = t % CYCLE;
+  if (p < 2.36) return '轻轻吸气';
+  if (p < 6.18) return '缓缓呼出';
+  if (p < 10.0) return '深深吸气';
+  return '慢慢放松';
+}
 function breathScale(t){
   const p = t % CYCLE;
   if (p < 2.36) return 0.92 + 0.08 * (p/2.36);
@@ -117,21 +138,40 @@ function breathScale(t){
 }
 
 function draw(ms){
-  const t = ms / 1000, sc = breathScale(t);
-  ctx.fillStyle = 'rgba(4,6,13,0.22)';
+  const t = REDUCE_MOTION ? 3.0 : ms / 1000, sc = breathScale(t);
+  ctx.fillStyle = REDUCE_MOTION ? '#04060d' : 'rgba(4,6,13,0.22)';
   ctx.fillRect(0,0,W,H);
   const cx = W/2, cy = H*0.44, step = Math.min(W,H)*0.022*sc;
+  const neb = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W,H)*0.48*sc);
+  neb.addColorStop(0, 'rgba(251,191,36,0.075)');
+  neb.addColorStop(0.5, 'rgba(56,189,248,0.032)');
+  neb.addColorStop(1, 'rgba(4,6,13,0)');
+  ctx.fillStyle = neb;
+  ctx.fillRect(0,0,W,H);
   for (let n=1; n<=stars; n++){
     const a = n * GOLDEN_ANGLE + t*0.03;
     const r = Math.sqrt(n) * step;
     const x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r;
     const hue = 38 + (n%45)*0.6;
     const sz = (1.6 + (n%5)*0.45) * devicePixelRatio * sc;
+    const alpha = 0.35 + 0.45*Math.sin(t*0.6 + n*0.15);
     ctx.beginPath();
-    ctx.fillStyle = 'hsla('+hue+',90%,72%,'+(0.35 + 0.45*Math.sin(t*0.6 + n*0.15))+')';
+    ctx.fillStyle = 'hsla('+hue+',90%,72%,'+alpha+')';
     ctx.arc(x,y,sz,0,Math.PI*2);
     ctx.fill();
+    if (n % 17 === 0) {
+      ctx.beginPath();
+      ctx.fillStyle = 'hsla('+hue+',95%,78%,'+(alpha*0.18)+')';
+      ctx.arc(x,y,sz*2.8,0,Math.PI*2);
+      ctx.fill();
+    }
   }
+  if (REDUCE_MOTION) {
+    if (breathCueEl) breathCueEl.textContent = '静谧星海';
+    return;
+  }
+  const cue = breathPhaseText(t);
+  if (breathCueEl && cue !== lastCue) { breathCueEl.textContent = cue; lastCue = cue; }
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
@@ -269,18 +309,45 @@ document.getElementById('panelOffer').onsubmit = async (e) => {
   }
 };
 
+const txtEl = document.getElementById('txt');
+const charCntEl = document.getElementById('charCnt');
+function syncCharCnt(){
+  const n = Array.from(txtEl.value).length;
+  charCntEl.textContent = n + '/500';
+  charCntEl.classList.toggle('warn', n >= 450);
+}
+txtEl.addEventListener('input', syncCharCnt);
+document.querySelectorAll('input[name="vis"]').forEach(el => {
+  el.addEventListener('change', () => {
+    const pub = document.querySelector('input[name="vis"]:checked').value === 'pub';
+    document.getElementById('visHint').textContent = pub
+      ? '当前：放进本机星愿海，可供持本机令牌者查看与互助'
+      : '当前：仅加密留在你的本机磁盘，不进入星愿海、绝不上传';
+  });
+});
+
 document.getElementById('f').onsubmit = async (e) => {
   e.preventDefault();
-  const inp = document.getElementById('txt'), note = document.getElementById('note'), text = inp.value.trim();
+  const inp = txtEl, note = document.getElementById('note'), btn = document.getElementById('btnWishSubmit'), text = inp.value.trim();
   if (!text) return;
   const pub = document.querySelector('input[name="vis"]:checked').value === 'pub';
-  const r = await fetch('/api/wish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, public:pub})});
-  if (r.ok) {
-    inp.value = '';
-    note.textContent = pub ? '心愿已轻轻放进星愿海。' : '已加密留在你本机，只有你自己能读。';
-    await refresh();
-  } else {
-    note.textContent = (await r.text()).trim() || '未能收下，请稍后再试。';
+  btn.disabled = true;
+  btn.textContent = '寄出中…';
+  try {
+    const r = await fetch('/api/wish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, public:pub})});
+    if (r.ok) {
+      inp.value = '';
+      syncCharCnt();
+      note.textContent = pub ? '心愿已轻轻放进星愿海。' : '已加密留在你本机，只有你自己能读。';
+      await refresh();
+    } else {
+      note.textContent = (await r.text()).trim() || '未能收下，请稍后再试。';
+    }
+  } catch {
+    note.textContent = '连接中断，刚才的心愿还没寄出，请再点一次。';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '许愿';
   }
 };
 
