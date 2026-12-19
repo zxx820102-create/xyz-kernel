@@ -1,5 +1,6 @@
 // Command xyz-memory seals one bounded document into a local XYZE capsule.
-// It never sends data to a model, records a history, or opens a network port.
+// It never sends data to a model or records a history. Its only network
+// listener is the loopback-only Studio started by `studio` or `start`, bound to 127.0.0.1.
 package main
 
 import (

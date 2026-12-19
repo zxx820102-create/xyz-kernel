@@ -13,6 +13,8 @@
 
 *让每一个人真正拥有自己跨越不同 AI 与设备的一生记忆；让一个人踩过的坑全人类不再重踩，一个人点亮的光 83 亿人都能和平借光。*
 
+**这是什么？** 一个免费开源的小工具：把你和各种 AI 的聊天记录、笔记收进你自己电脑上的一个加密文件夹，换 AI 也能带着走。官网：[uvwxyz.cc.cd](https://uvwxyz.cc.cd/)
+
 </div>
 
 ---
@@ -55,10 +57,10 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 
 | 你的角色与意图 | 30 秒直接做什么 | 你会立刻得到什么 |
 | :--- | :--- | :--- |
-| **普通人 / 不会写代码** | 打开离线浏览器验真页 [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)，或在 GitHub **Releases** 下载对应系统的单文件直接运行 `xyz-memory studio` | 不用装开发工具，本机打开网页就能拖入笔记、加密保存与验真 |
+| **普通人 / 不会写代码** | 只想验真：打开离线浏览器验真页 [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)。想留住记忆：先装 [Go ≥ 1.22](https://go.dev/dl/)，再运行 `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start`（程序会装到 `$(go env GOPATH)/bin`）。注意：GitHub **Releases** 里现有的包（v1.0.0-alpha.2）比 `start` 出现得早，还没有 `start`；用它请先 `xyz-memory init-key --key owner.key`，再 `xyz-memory studio --key owner.key --dir vault` | 本机打开网页就能拖入笔记、加密保存与验真 |
 | **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory studio` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
 | **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
-| **查传导链的人** | 按[合成示例](kernel/chain/README.md#human-reach)运行 `xyz-hyper chain human-reach COSMOS-TIME.tsv --links LINKS.tsv` | 看正典 B 图从根能到哪些人步终点，对照旧表沿上条回到 Z0 的结果 |
+| **查传导链的人** | 先 `make build`，再运行 `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv`（[合成示例](kernel/chain/README.md#human-reach)） | 看正典 B 图从根能到哪些人步终点，对照旧表沿上条回到 Z0 的结果 |
 | **想 Fork 造行业版 / 团队中 XYZ** | Fork 本仓，按自己行业定制界面或适配器，底层继续沿用 `.xyz` v2.0 与 `.xyze` 协议 | 自主演化不卡壳，好方法提炼成脱敏经验胶囊通过 PR 反哺大 XYZ |
 | **安全研究员 / 系统架构师** | 直接跑 `make ci-local` 与 `bash scripts/family_handoff.sh`，抽查源码与 4 语言篡改对拍 | 不用听宣传，亲自在本地复现全部反例、模糊测试与零依赖安全边界 |
 | **非技术共建者 / 星际疗愈同行者** | 前往 GitHub **Discussions** 提真实体验反馈、翻译其他语言首页、试用 `/sanctuary` 极简静室 | 帮这套底座真正做到普通人好用、温暖、有尊严 |
@@ -110,8 +112,14 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 ./bin/xyz-memory start
 
 # 可选防丢保险：把本地密钥拆成 3 份离线恢复份额（任意 2 份即可还原，单份 0 信息泄露！）
-./bin/xyz-memory key-split --key ~/.config/xyz-memory/owner.key
+# 必须在真实终端里运行（管道/重定向时它拒绝打印份额）。密钥路径按你的系统选：
+#   macOS：   ~/Library/Application Support/xyz-memory/owner.key
+#   Linux：   ${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key
+#   Windows： %AppData%\xyz-memory\owner.key
+./bin/xyz-memory key-split --key "$HOME/Library/Application Support/xyz-memory/owner.key"   # 这是 macOS 的写法
 ```
+
+`start` 不需要任何参数。更底层的 `studio`（和 `mcp`）必须同时给 `--key 密钥文件` 与 `--dir 库目录`；`start` 用的库目录就在密钥旁边的 `vault` 文件夹里。拿不准就直接用 `start`。
 
 打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
