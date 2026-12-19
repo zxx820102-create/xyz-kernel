@@ -35,7 +35,7 @@ type mcpAuditEntry struct {
 
 func normalizeMCPAuditTool(tool string) string {
 	switch tool {
-	case "xyz_memory_stats", "xyz_memory_search", "xyz_cosmos_reach", "xyz_cosmos_path":
+	case "xyz_memory_stats", "xyz_memory_search", mcpForgetTool, "xyz_cosmos_reach", "xyz_cosmos_path":
 		return tool
 	default:
 		return "unknown"

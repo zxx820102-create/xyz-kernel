@@ -31,7 +31,7 @@ type mcpResponse struct {
 	Error   any    `json:"error,omitempty"`
 }
 
-// serveMCP runs a zero-dependency, strictly read-only Model Context Protocol (MCP)
+// serveMCP runs a zero-dependency, read-only by default Model Context Protocol (MCP)
 // JSON-RPC 2.0 server over stdio so Claude Desktop, Cursor, Antigravity, Codex,
 // Windsurf, and any MCP-capable AI client can query local encrypted .xyze vaults
 // without ever uploading raw archives to the cloud.
@@ -50,6 +50,13 @@ func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.
 			continue
 		}
 		if req.ID == nil && strings.HasPrefix(req.Method, "notifications/") {
+			continue
+		}
+		if req.Method == "tools/call" && mcpForgetEnabled() && forgetFields([]byte(line), "jsonrpc", "id", "method", "params") == nil {
+			recordMCPAuditEvent("invalid_params", false)
+			if err := enc.Encode(mcpErrorResp(req.ID, mcpErrInvalidParams, "invalid params")); err != nil {
+				return err
+			}
 			continue
 		}
 		resp := handleMCPRequest(dir, key, cosmosPath, req)
@@ -91,6 +98,9 @@ func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpReques
 				},
 			},
 		}
+		if mcpForgetEnabled() {
+			tools = append(tools, mcpForgetDefinition())
+		}
 		if cosmosPath != "" {
 			tools = append(tools,
 				map[string]any{
@@ -118,6 +128,10 @@ func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpReques
 			Result: map[string]any{"tools": tools},
 		}
 	case "tools/call":
+		if req.JSONRPC != "2.0" && mcpForgetEnabled() {
+			recordMCPAuditEvent("invalid_params", false)
+			return mcpErrorResp(req.ID, mcpErrInvalidParams, "invalid params")
+		}
 		return handleMCPToolCall(dir, key, cosmosPath, req.ID, req.Params)
 	default:
 		return mcpResponse{
@@ -143,7 +157,17 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 		recordMCPAuditEvent("invalid_params", false)
 		return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "invalid params"}}
 	}
-	resp := dispatchMCPToolCall(dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
+	var resp mcpResponse
+	if call.Name == mcpForgetTool {
+		var noReceipt bool
+		resp, noReceipt = handleMCPForget(dir, key, id, raw)
+		if noReceipt {
+			// A successful opt-out must not leave a second timestamp in the tool log.
+			return resp
+		}
+	} else {
+		resp = dispatchMCPToolCall(dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
+	}
 	recordMCPAuditEvent(call.Name, resp.Error == nil)
 	return resp
 }
@@ -169,9 +193,14 @@ func dispatchMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, na
 			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
 		var b strings.Builder
+		showFullID := mcpForgetEnabled()
 		fmt.Fprintf(&b, "Found %d match(es) across %d encrypted volume(s):\n", len(res.Matches), res.Volumes)
 		for _, m := range res.Matches {
-			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, m.ID[:12], m.Text)
+			recordID := m.ID
+			if !showFullID {
+				recordID = recordID[:12]
+			}
+			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, recordID, m.Text)
 		}
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": b.String()}}}}
 	case "xyz_cosmos_reach":

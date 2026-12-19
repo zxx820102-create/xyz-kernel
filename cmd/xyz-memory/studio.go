@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 const (
 	studioCookieName = "xyz_memory_studio"
 	maxStudioImport  = 8 << 20
+	maxStudioForget  = 1 << 10
 )
 
 func isLoopbackAddr(addr string) bool {
@@ -119,6 +121,40 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+	}
+}
+
+func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
+		if r.Method != http.MethodPost || !studioAuthed(r, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || media != "application/json" {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStudioForget))
+		id, opt, confirmed := confirmedForgetID(raw)
+		if err != nil || !confirmed {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		n, err := forgetRecord(dir, key, id, opt)
+		mu.Unlock()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]int{"forgotten": n})
 	}
 }
 
@@ -232,6 +268,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/capabilities", handleStudioCapabilities(dir, token))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
+	mux.HandleFunc("/api/forget", handleStudioForget(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))
 	mux.HandleFunc("/api/failed-lesson", handleStudioSelection(&mu, dir, key, token, buildFailedLessonCapsule))

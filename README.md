@@ -130,6 +130,10 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
+`xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
+
+This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
+
 For batch folder import or structured ChatGPT/Claude ZIP exports:
 ```bash
 # Batch-import a local folder of notes or JSONL sessions into auto-sharded encrypted volumes

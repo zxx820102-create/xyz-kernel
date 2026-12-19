@@ -134,6 +134,10 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
+`xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
+
+这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。
+
 批量导入整夹笔记或官方导出包：
 ```bash
 # 一键批量导入整个本地文件夹（自动多卷加密）

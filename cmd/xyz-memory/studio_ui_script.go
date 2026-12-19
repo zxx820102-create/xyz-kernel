@@ -87,7 +87,7 @@ let lang = (function() {
   try { const s = localStorage.getItem('xyz_lang'); if (s === 'zh' || s === 'en') return s; } catch {}
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
-let activeSrc = '', selected = new Set();
+let activeSrc = '', selected = new Set(), forgetVersion = 0;
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
 
@@ -127,10 +127,31 @@ function applyLang() {
   updateBar();
 }
 
+async function forgetMemory(id, button, noReceipt) {
+  if (!confirm(lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `')) return;
+  button.disabled = true;
+  try {
+    const r = await fetch('/api/forget', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id, confirm: true, no_receipt: noReceipt})
+    });
+    if (!r.ok) { $('msg').textContent = await r.text(); return; }
+    forgetVersion++;
+    selected.delete(id);
+    $('msg').textContent = '';
+    $('list').replaceChildren();
+    updateBar();
+    await doSearch();
+  } catch (e) { $('msg').textContent = e.message; }
+  finally { button.disabled = false; }
+}
+
 async function doSearch() {
+  const version = forgetVersion;
   const r = await fetch('/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc));
   if (!r.ok) return;
   const d = await r.json();
+  if (version !== forgetVersion) return;
   $('stats').textContent = T().stats(d.volumes, d.total);
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
@@ -154,7 +175,14 @@ async function doSearch() {
     const meta = document.createElement('div'); meta.className = 'meta';
     const s = document.createElement('span'); s.className = 'badge'; s.textContent = m.source;
     const role = document.createElement('span'); role.textContent = m.role + ' · ' + m.volume;
-    meta.append(s, role);
+    const forget = document.createElement('button');
+    forget.type = 'button'; forget.className = 'soft forget';
+    forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
+    const omit = document.createElement('input'); omit.type = 'checkbox';
+    const label = document.createElement('label');
+    label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
+    forget.onclick = () => forgetMemory(m.id, forget, omit.checked);
+    meta.append(s, role, forget, label);
     const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
     body.append(meta, txt); el.append(cb, body); l.appendChild(el);
   });
@@ -180,11 +208,13 @@ async function importPayload(filename, content) {
 }
 
 async function copyEndpoint(url, okZh, okEn) {
+  const version = forgetVersion;
   const r = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [...selected]}) });
-  if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '操作失败：' : 'Failed: ') + await r.text(); return; }
   const text = await r.text();
-  try { await navigator.clipboard.writeText(text); $('msg').textContent = lang === 'zh' ? okZh : okEn; }
-  catch { $('msg').textContent = text; }
+  if (version !== forgetVersion) return;
+  if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '操作失败：' : 'Failed: ') + text; return; }
+  try { await navigator.clipboard.writeText(text); if (version === forgetVersion) $('msg').textContent = lang === 'zh' ? okZh : okEn; }
+  catch { if (version === forgetVersion) $('msg').textContent = text; }
 }
 
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
