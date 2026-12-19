@@ -127,13 +127,13 @@ function applyLang() {
   updateBar();
 }
 
-async function forgetMemory(id, button) {
+async function forgetMemory(id, button, noReceipt) {
   if (!confirm('` + forgetWarning + `')) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({id, confirm: true})
+      body: JSON.stringify({id, confirm: true, no_receipt: noReceipt})
     });
     if (!r.ok) { $('msg').textContent = await r.text(); return; }
     forgetVersion++;
@@ -178,8 +178,11 @@ async function doSearch() {
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
     forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
-    forget.onclick = () => forgetMemory(m.id, forget);
-    meta.append(s, role, forget);
+    const omit = document.createElement('input'); omit.type = 'checkbox';
+    const label = document.createElement('label');
+    label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
+    forget.onclick = () => forgetMemory(m.id, forget, omit.checked);
+    meta.append(s, role, forget, label);
     const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
     body.append(meta, txt); el.append(cb, body); l.appendChild(el);
   });

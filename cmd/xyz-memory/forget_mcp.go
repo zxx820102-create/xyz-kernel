@@ -23,8 +23,9 @@ func mcpForgetDefinition() map[string]any {
 		"inputSchema": map[string]any{
 			"type": "object", "required": []string{"id", "confirm"}, "additionalProperties": false,
 			"properties": map[string]any{
-				"id":      map[string]any{"type": "string", "pattern": digest.String()},
-				"confirm": map[string]any{"type": "boolean", "enum": []bool{true}},
+				"id":         map[string]any{"type": "string", "pattern": digest.String()},
+				"confirm":    map[string]any{"type": "boolean", "enum": []bool{true}},
+				"no_receipt": map[string]any{"type": "boolean", "default": false},
 			},
 		},
 	}
@@ -59,32 +60,39 @@ func forgetFields(raw []byte, allowed ...string) map[string]json.RawMessage {
 	return fields
 }
 
-func confirmedForgetID(raw []byte) (string, bool) {
-	fields := forgetFields(raw, "id", "confirm")
+func confirmedForgetID(raw []byte) (string, forgetOptions, bool) {
+	fields := forgetFields(raw, "id", "confirm", "no_receipt")
 	var id string
 	if string(fields["confirm"]) != "true" || json.Unmarshal(fields["id"], &id) != nil || !digest.MatchString(id) {
-		return "", false
+		return "", forgetOptions{}, false
 	}
-	return id, true
+	switch string(fields["no_receipt"]) {
+	case "", "false":
+		return id, forgetOptions{}, true
+	case "true":
+		return id, forgetOptions{noReceipt: true}, true
+	default:
+		return "", forgetOptions{}, false
+	}
 }
 
-func handleMCPForget(dir string, key [32]byte, id any, raw json.RawMessage) mcpResponse {
+func handleMCPForget(dir string, key [32]byte, id any, raw json.RawMessage) (mcpResponse, bool) {
 	if !mcpForgetEnabled() {
-		return mcpErrorResp(id, mcpErrInvalidParams, "unknown tool")
+		return mcpErrorResp(id, mcpErrInvalidParams, "unknown tool"), false
 	}
 	fields := forgetFields(raw, "name", "arguments", "_meta")
-	recordID, ok := confirmedForgetID(fields["arguments"])
+	recordID, opt, ok := confirmedForgetID(fields["arguments"])
 	switch id.(type) {
 	case string, int, float64:
 	default:
-		return mcpErrorResp(id, mcpErrInvalidParams, "invalid params")
+		return mcpErrorResp(id, mcpErrInvalidParams, "invalid params"), false
 	}
 	if !ok {
-		return mcpErrorResp(id, mcpErrInvalidParams, "invalid params")
+		return mcpErrorResp(id, mcpErrInvalidParams, "invalid params"), false
 	}
-	n, err := forgetRecord(dir, key, recordID)
+	n, err := forgetRecord(dir, key, recordID, opt)
 	if err != nil {
-		return mcpErrorResp(id, mcpErrServer, err.Error())
+		return mcpErrorResp(id, mcpErrServer, err.Error()), false
 	}
-	return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": strconv.Itoa(n)}}}}
+	return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": strconv.Itoa(n)}}}}, opt.noReceipt
 }

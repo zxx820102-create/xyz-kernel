@@ -20,6 +20,8 @@ func parseForget(args []string) (options, error) {
 			o.yes = true
 		case arg == "--verify-receipt" && !o.verifyReceipt:
 			o.verifyReceipt = true
+		case arg == "--no-receipt" && !o.noReceipt:
+			o.noReceipt = true
 		case arg == "--key" && o.key == "", arg == "--dir" && o.dir == "":
 			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
 				return options{}, errUsage
@@ -36,7 +38,11 @@ func parseForget(args []string) (options, error) {
 			return options{}, errUsage
 		}
 	}
-	if o.id == "" || (o.key == "") != (o.dir == "") || (o.yes && o.verifyReceipt) {
+	return resolveForgetOptions(o)
+}
+
+func resolveForgetOptions(o options) (options, error) {
+	if o.id == "" || (o.key == "") != (o.dir == "") || ((o.yes || o.noReceipt) && o.verifyReceipt) {
 		return options{}, errUsage
 	}
 	if o.dir == "" {
@@ -74,7 +80,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		_, err = fmt.Fprintln(out, 0)
 		return err
 	}
-	n, err := forgetRecord(o.dir, key, o.id)
+	n, err := forgetRecord(o.dir, key, o.id, o.forgetOptions)
 	if err != nil {
 		return err
 	}

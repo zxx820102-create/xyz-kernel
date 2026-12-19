@@ -24,7 +24,7 @@ var (
   find --in FILE.xyze            read a search term at the terminal, list matches
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
-  forget ID [--yes | --verify-receipt] [--key FILE --dir DIR]
+  forget ID [--yes [--no-receipt] | --verify-receipt] [--key FILE --dir DIR]
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
@@ -38,6 +38,7 @@ var (
 )
 
 type options struct {
+	forgetOptions
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos string
 	noOpen, yes, verifyReceipt                                                 bool
 }

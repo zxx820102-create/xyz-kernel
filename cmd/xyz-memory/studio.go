@@ -141,13 +141,13 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStudioForget))
-		id, confirmed := confirmedForgetID(raw)
+		id, opt, confirmed := confirmedForgetID(raw)
 		if err != nil || !confirmed {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
 		mu.Lock()
-		n, err := forgetRecord(dir, key, id)
+		n, err := forgetRecord(dir, key, id, opt)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

@@ -86,7 +86,7 @@ func TestForgetStudioConfirmation(t *testing.T) {
 	if confirm < 0 || send <= confirm || strings.Count(studioHTML, warning) != 1 {
 		t.Fatal("must confirm once before POST")
 	}
-	for _, s := range []string{"forgetMemory(m.id", "selected.delete(id)", "JSON.stringify({id, confirm: true})"} {
+	for _, s := range []string{"forgetMemory(m.id, forget, omit.checked)", "selected.delete(id)", "JSON.stringify({id, confirm: true, no_receipt: noReceipt})"} {
 		if !strings.Contains(studioHTML, s) {
 			t.Fatalf("missing Studio control %q", s)
 		}

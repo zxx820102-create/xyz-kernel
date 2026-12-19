@@ -54,10 +54,14 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 	return changed, nil
 }
 
+type forgetOptions struct {
+	noReceipt bool
+}
+
 // forgetRecord returns the number of logical records removed (zero or one).
 // Stage all replacements before changing any live name. Each rename replaces
 // one whole file on the same filesystem, without retaining an old-volume copy.
-func forgetRecord(dir string, key [32]byte, id string) (int, error) {
+func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (int, error) {
 	if !digest.MatchString(id) {
 		return 0, errFormat
 	}
@@ -88,10 +92,13 @@ func forgetRecord(dir string, key [32]byte, id string) (int, error) {
 	if err != nil || len(changed) == 0 {
 		return 0, err
 	}
-	if err := stageForgetReceipt(dir, stage, key, id); err != nil {
-		return 0, err
+	if len(opt) == 0 || !opt[0].noReceipt {
+		if err := stageForgetReceipt(dir, stage, key, id); err != nil {
+			return 0, err
+		}
+		changed = append(changed, filepath.Join(dir, forgetReceiptFile))
 	}
-	moves, err := prepareForgetPlan(stage, key, append(changed, filepath.Join(dir, forgetReceiptFile)))
+	moves, err := prepareForgetPlan(stage, key, changed)
 	if err != nil {
 		return 0, err
 	}
