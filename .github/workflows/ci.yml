@@ -85,12 +85,15 @@ jobs:
           GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/xyz-hyper
           GOOS=js GOARCH=wasm go build -o /dev/null ./kernel
 
-      - name: Continuous Security Fuzzing (Path + Capsule + VM)
+      - name: Continuous Security Fuzzing (Path + Capsule + VM + Memory Inputs)
         shell: bash
         run: |
           go test -run='^$' -fuzz=FuzzSanitizeCapsulePath -fuzztime=3s ./kernel
           go test -run='^$' -fuzz=FuzzVerifyAndGunzipCapsule -fuzztime=3s ./kernel
           go test -run='^$' -fuzz=FuzzExecuteXYZLang -fuzztime=3s ./kernel
+          go test -run='^$' -fuzz=FuzzParseDirectInput -fuzztime=3s ./cmd/xyz-memory
+          go test -run='^$' -fuzz=FuzzRecoverKey2Of3 -fuzztime=3s ./cmd/xyz-memory
+          go test -run='^$' -fuzz=FuzzHandleMCPRequest -fuzztime=3s ./cmd/xyz-memory
 
       - name: Build CLI + Pack & Verify Universal .xyz v2.0 (Go + Python + Rust)
         shell: bash

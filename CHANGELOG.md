@@ -2,6 +2,16 @@
 
 All notable changes to `xyz-kernel` are documented here.
 
+## [Unreleased]
+### Added & Optimized
+- **Conflict-Free Sync & Cached BM25 Recall (`cmd/xyz-memory/`)**: Switched multi-volume naming to immutable `vol-<UTC>-<hash>.xyze` chunks for conflict-free iCloud/Syncthing/Dropbox sync, added in-process file-fingerprint vault caching with incremental reload and BM25 bilingual ranking, and enabled zero-flag `xyz-memory mcp` (defaulting to `start`'s vault) with configurable `limit` and O(1) `xyz_memory_stats`.
+- **Security, Fuzzing & Release Hardening**: Added Studio HTTP security headers (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Cache-Control: no-store`), dismissible key-backup reminder in Studio UI, 3 new fuzz targets for `cmd/xyz-memory` (`FuzzParseDirectInput`, `FuzzRecoverKey2Of3`, `FuzzHandleMCPRequest`), `linux/arm64` & `windows/arm64` release artifacts, `scripts/install.sh` SHA-256 verified installer, and `make bench` performance benchmark target.
+- **Modular Kernel Architecture**: Extracted standalone zero-dependency `kernel/gf256` subpackage (Cauchy Reed-Solomon erasure coding) with thin backwards-compatible wrappers in `kernel/reed_solomon_gf256.go`.
+
+## [1.0.0-alpha.3] - 2026-12-19
+### Added & Fixed
+- **Day-1 UX & Release Gate (`DAY1-1219`)**: 1-word `xyz-memory start`, 2-of-3 GF(256) offline key recovery (`key-split` / `key-recover`), direct ChatGPT/Claude `conversations.json` drag-and-drop parsing, standalone `kernel/trispiral` subpackage, release gate executing README commands against built binaries, and automatic pre-release marking for hyphenated tags.
+
 ## [1.0.0-alpha.2] - 2026-12-17
 ### Added
 - **Local Sovereign Memory Studio & Auto Multi-Volume `.xyze` Vaults** (`cmd/xyz-memory/`): Loopback-only (`127.0.0.1`) visual web UI with random HttpOnly session cookies, drag-and-drop import, automatic multi-volume AES-256-GCM sharding (`vol-0001.xyze`, ...), cross-volume search, folder batch import (`import-folder`), 1-click sanitized Markdown handoff excerpts, and 1-click privacy-stripped Wisdom Capsules (`POST /api/wisdom-capsule`).

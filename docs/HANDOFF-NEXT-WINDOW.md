@@ -14,10 +14,12 @@ Expected live invariants:
 - `make verify-all` passes `go vet`, `-race` tests, `examples/quickstart`, `doctor` (**0 finding(s)**), `nervous` live pulse, and `.xyz` v2.0 **Go == Python 3 == Pure Zero-GC Rust** parity.
 - `HOLO-CAUSAL-GRAPH.md` shows **0 functional orphan islands** (only 3 leaves: apex + 2 OS `mmap_os_*.go` adapters).
 
-## 2. Current Milestone State (`v0.3.0` + `main`)
-- **Repository layout**: Clean top-tier Go layout (`cmd/xyz-hyper/`, `kernel/`, `verifiers/{python,rust,web}/`, `docs/`, `examples/quickstart/`, `.github/workflows/{ci,security,release}.yml`).
-- **Releases live**: `v0.1.0`, `v0.2.0`, `v0.3.0` (4-platform binaries + `.xyz` capsule + `SHA256SUMS.txt`).
-- **CI gates**: 3-OS real-machine CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + 3 native Go security fuzzers + `govulncheck` + 0-external-dep gate + `doctor` 0-warning gate.
+## 2. Current Milestone State (`v1.0.0-alpha.3` + public `main`)
+- **Repository layout**: Clean zero-dependency Go layout (`cmd/xyz-memory/`, `cmd/xyz-hyper/`, `kernel/` + standalone `kernel/{trispiral,gf256,chain,healing}/`, `verifiers/{python,rust,web}/`, `docs/`, `scripts/install.sh`, `.github/workflows/{ci,security,release}.yml`).
+- **Releases live (public repo)**: `v0.1.0` → `v0.3.0`, `v1.0.0-alpha.1` → `v1.0.0-alpha.3` (multi-OS binaries incl. `linux/arm64` & `windows/arm64` + `.xyz` capsule + `SHA256SUMS.txt` + README-command release gate).
+- **CI gates**: 3-OS real-machine CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + 6 native Go security fuzzers (`kernel` + `cmd/xyz-memory`) + `govulncheck` + 0-external-dep gate + `doctor` 0-warning gate + `make evidence` + `make bench`.
+- **Flagship Product (`xyz-memory`)**:
+  - Zero-flag `xyz-memory start` & zero-flag `xyz-memory mcp`, 2-of-3 GF(256) offline key recovery (`key-split`/`key-recover`), direct ChatGPT/Claude JSON drag-and-drop, conflict-free immutable volume naming (`vol-<UTC>-<hash>.xyze` for iCloud/Syncthing sync), in-process fingerprint-invalidated vault cache + BM25 bilingual recall, and Studio HTTP security headers.
 - **Core engines implemented & tested**:
   - Universal `.xyz` v2.0 (4-language parity, RFC 9162 Merkle, Ed25519, Zip-Slip fuzz-tested)
   - Nanosecond storage (16-shard WAL + zero-copy `mmap`, Predictive Hebbian Cache, Write-Native Compression, AES-256-GCM Golden Encryption Boundary)
@@ -30,7 +32,7 @@ Expected live invariants:
 2. **Real-World Deployment & Mobile Soak Test**: Deploy the 6MB `xyz-hyper-linux-amd64` binary from `v0.3.0` onto an HTTPS VPS so real users on iPhone/Android can test Wishes, Two-Step Gratitude, Bounties, Guilds, and Burn-After-Read DM across the public internet.
 3. **Human UX Polish & Abuse Hardening**: Add rate-limiting, gentle crisis-safety responder (only on explicit crisis text), humane moderation/blocklists per local node (so every user controls their own peace without a central censor), and push `cmd/xyz-hyper` coverage from `32.7%` toward `70%+`.
 4. **Wire `HumaneCommonsExchange` & `RecursiveWhyTree` into Warm PWA**: Expose neighborhood group-buy / 0%-fee exchange and recursive "Why?" threads directly in `warm_app.go` with disk persistence.
-5. **External Security Audit & Public Open-Source Launch**: Keep repo **private** until owner approves public launch (which will also unlock GitHub Free `main` branch protection).
+5. **External Security Audit & `v1.0.0` Stable Promotion**: Complete independent security audit, OS keychain/passphrase key-wrapping option, and real multi-node soak tests before promoting `v1.0.0-alpha.*` to stable `v1.0.0`.
 
 ## 4. Fast Agent Tools
 - `./bin/xyz-hyper sig <keyword>` — `<5ms` exact Go signature & line-number lookup across `kernel/`.

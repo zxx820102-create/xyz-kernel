@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
@@ -65,34 +66,25 @@ func listVaultVolumes(dir string) ([]string, error) {
 }
 
 func loadAllVolumeRecords(dir string, key [32]byte) (map[string]record, map[string]string, int, error) {
-	vols, err := listVaultVolumes(dir)
+	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		return nil, nil, 0, err
 	}
-	byID := map[string]record{}
-	volOf := map[string]string{}
-	for _, vp := range vols {
-		raw, err := openMemory(vp, key)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		rows, err := decode(raw)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		base := filepath.Base(vp)
-		for _, r := range rows {
-			if prev, exists := byID[r["id"]]; exists {
-				if !sameRecord(prev, r) {
-					return nil, nil, 0, errDirConflict
-				}
-				continue
-			}
-			byID[r["id"]] = r
-			volOf[r["id"]] = base
-		}
+	byID := make(map[string]record, len(snap.byID))
+	maps.Copy(byID, snap.byID)
+	volOf := make(map[string]string, len(snap.volOf))
+	maps.Copy(volOf, snap.volOf)
+	return byID, volOf, snap.volCount, nil
+}
+
+func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string {
+	sum := sha256.Sum256(raw)
+	prefix := fmt.Sprintf("vol-%s-%s", now.UTC().Format("20060102T150405Z"), hex.EncodeToString(sum[:4]))
+	candidate := filepath.Join(dir, prefix+".xyze")
+	if _, err := os.Lstat(candidate); os.IsNotExist(err) {
+		return candidate
 	}
-	return byID, volOf, len(vols), nil
+	return filepath.Join(dir, fmt.Sprintf("%s-%09d.xyze", prefix, now.UTC().UnixNano()%1_000_000_000))
 }
 
 func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
@@ -102,7 +94,7 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 	if err = core.MkdirPrivate(dir); err != nil {
 		return 0, 0, 0, errPublish
 	}
-	existing, _, volCount, err := loadAllVolumeRecords(dir, key)
+	existing, _, _, err := loadAllVolumeRecords(dir, key)
 	if err != nil {
 		return 0, 0, 0, err
 	}
@@ -137,8 +129,7 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 		if eErr != nil {
 			return added, skipped, written, eErr
 		}
-		volCount++
-		volPath := filepath.Join(dir, fmt.Sprintf("vol-%04d.xyze", volCount))
+		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
 		if err = seal(volPath, key, raw); err != nil {
 			return added, skipped, written, err
 		}
@@ -149,26 +140,44 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 	return added, skipped, written, nil
 }
 
+func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil {
+		return vaultSearchResult{}, err
+	}
+	bySource := make(map[string]int, len(snap.bySource))
+	maps.Copy(bySource, snap.bySource)
+	return vaultSearchResult{
+		Volumes:  snap.volCount,
+		Total:    len(snap.byID),
+		BySource: bySource,
+		Matches:  []vaultSearchItem{},
+	}, nil
+}
+
 func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit int) (vaultSearchResult, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	byID, volOf, volCount, err := loadAllVolumeRecords(dir, key)
+	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		return vaultSearchResult{}, err
 	}
+	bySource := make(map[string]int, len(snap.bySource))
+	maps.Copy(bySource, snap.bySource)
 	res := vaultSearchResult{
-		Volumes:  volCount,
-		Total:    len(byID),
-		BySource: map[string]int{},
+		Volumes:  snap.volCount,
+		Total:    len(snap.byID),
+		BySource: bySource,
 		Matches:  []vaultSearchItem{},
 	}
 	q := strings.ToLower(strings.TrimSpace(query))
 	sf := strings.TrimSpace(sourceFilter)
+	qToks := tokenizeLocal(q)
+	expQ := expandConceptTokens(qToks)
 
-	ids := make([]string, 0, len(byID))
-	for id, r := range byID {
-		res.BySource[r["source"]]++
+	ids := make([]string, 0, len(snap.byID))
+	for id := range snap.byID {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
@@ -178,16 +187,16 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 	}
 	var scored []scoredItem
 	for _, id := range ids {
-		r := byID[id]
+		r := snap.byID[id]
 		if sf != "" && r["source"] != sf {
 			continue
 		}
-		sc := scoreFuzzyMatch(q, r["text"])
+		sc := scoreBM25Record(q, qToks, expQ, id, r["text"], snap)
 		if sc <= 0 {
 			continue
 		}
 		scored = append(scored, scoredItem{
-			item:  vaultSearchItem{ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: volOf[id]},
+			item:  vaultSearchItem{ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: snap.volOf[id]},
 			score: sc,
 		})
 	}
@@ -207,7 +216,7 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 }
 
 func buildHandoffExcerpt(dir string, key [32]byte, ids []string) (string, error) {
-	byID, _, _, err := loadAllVolumeRecords(dir, key)
+	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		return "", err
 	}
@@ -215,7 +224,7 @@ func buildHandoffExcerpt(dir string, key [32]byte, ids []string) (string, error)
 	b.WriteString("# XYZ 安全交接摘录（仅含本人勾选条目，原件仍加密留存本机）\n\n")
 	count := 0
 	for _, id := range ids {
-		r, ok := byID[id]
+		r, ok := snap.byID[id]
 		if !ok {
 			continue
 		}
@@ -321,7 +330,7 @@ func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) erro
 }
 
 func runStatsDir(dir string, key [32]byte, out io.Writer) error {
-	res, err := searchVaultDir(dir, key, "", "", 1)
+	res, err := vaultStatsDir(dir, key)
 	if err != nil {
 		return err
 	}

@@ -35,6 +35,8 @@ const studioHTML = `<!doctype html>
   .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:999px; display:none; align-items:center; gap:12px; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; }
   .bar.show { display:flex; }
   .msg { font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; }
+  .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#fdf4e7; border:1px solid #ead4b7; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#5e3f24; }
+  .tip code { background:rgba(184,93,59,.1); padding:1px 6px; border-radius:6px; font-size:12px; }
 </style>
 </head>
 <body>
@@ -46,6 +48,11 @@ const studioHTML = `<!doctype html>
     </div>
     <div class="pill" id="stats">加载中…</div>
   </header>
+
+  <div class="tip" id="keyTip">
+    <span>防丢提醒：首次使用请尽快在终端运行 <code>xyz-memory key-split</code> 备份 2-of-3 恢复份额（丢钥匙将无法解密）。分卷已采用无冲突命名，可直接放进网盘/Syncthing 跨设备同步。</span>
+    <button class="soft" id="dismissTip">知道了</button>
+  </div>
 
   <section class="card">
     <div class="drop" id="drop">拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）</div>
@@ -169,6 +176,8 @@ $('wisdomBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(text); $('msg').textContent = '已复制脱敏经验胶囊（已自动遮蔽邮箱/路径/手机号），可安全反哺中/大 XYZ'; }
   catch { $('msg').textContent = text; }
 };
+$('dismissTip').onclick = () => { $('keyTip').style.display = 'none'; try { localStorage.setItem('xyz_key_tip_seen', '1'); } catch {} };
+try { if (localStorage.getItem('xyz_key_tip_seen') === '1') $('keyTip').style.display = 'none'; } catch {}
 doSearch();
 </script>
 </body>

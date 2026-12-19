@@ -34,12 +34,16 @@ jobs:
           GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper-darwin-arm64 ./cmd/xyz-hyper
           GOOS=darwin  GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper-darwin-amd64 ./cmd/xyz-hyper
           GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper-linux-amd64 ./cmd/xyz-hyper
+          GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper-linux-arm64 ./cmd/xyz-hyper
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper-windows-amd64.exe ./cmd/xyz-hyper
+          GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper-windows-arm64.exe ./cmd/xyz-hyper
           GOOS=js      GOARCH=wasm  go build -trimpath -ldflags="-s -w" -o dist/xyz-hyper.wasm ./cmd/xyz-hyper
           GOOS=darwin  GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-darwin-arm64 ./cmd/xyz-memory
           GOOS=darwin  GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-darwin-amd64 ./cmd/xyz-memory
           GOOS=linux   GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-linux-amd64 ./cmd/xyz-memory
+          GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-linux-arm64 ./cmd/xyz-memory
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-windows-amd64.exe ./cmd/xyz-memory
+          GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-windows-arm64.exe ./cmd/xyz-memory
           # Pack only what HEAD contains, from a clean directory: git archive carries no .git,
           # so no credentials, hooks or untracked files can reach the public capsule.
           CLEAN="$(mktemp -d)"

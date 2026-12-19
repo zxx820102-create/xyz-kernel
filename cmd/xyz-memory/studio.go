@@ -35,11 +35,21 @@ func tokenMatches(got, want string) bool {
 	return len(got) == len(want) && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
+func writeStudioSecurityHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
+}
+
 func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	var mu sync.Mutex
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
 			return
@@ -64,6 +74,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	})
 
 	mux.HandleFunc("/api/search", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodGet || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -80,6 +91,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	})
 
 	mux.HandleFunc("/api/import", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodPost || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -112,6 +124,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	})
 
 	mux.HandleFunc("/api/excerpt", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodPost || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -135,6 +148,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	})
 
 	mux.HandleFunc("/api/wisdom-capsule", func(w http.ResponseWriter, r *http.Request) {
+		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodPost || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return

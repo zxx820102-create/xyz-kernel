@@ -6,4 +6,5 @@ cmd/xyz-hyper	62.5
 kernel/healing	95.8
 kernel/chain	96.6
 kernel/trispiral	99.0
+kernel/gf256	95.0
 cmd/xyz-memory	91.7

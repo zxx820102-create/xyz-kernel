@@ -74,12 +74,13 @@ func handleMCPRequest(dir string, key [32]byte, req mcpRequest) mcpResponse {
 					},
 					{
 						"name":        "xyz_memory_search",
-						"description": "Search local AES-256-GCM encrypted .xyze memory volumes by keyword and optional source filter.",
+						"description": "Search local AES-256-GCM encrypted .xyze memory volumes by keyword, optional source filter, and optional limit (1-50).",
 						"inputSchema": map[string]any{
 							"type": "object",
 							"properties": map[string]any{
 								"query":  map[string]any{"type": "string"},
 								"source": map[string]any{"type": "string"},
+								"limit":  map[string]any{"type": "integer"},
 							},
 						},
 					},
@@ -102,6 +103,7 @@ func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mc
 		Arguments struct {
 			Query  string `json:"query"`
 			Source string `json:"source"`
+			Limit  int    `json:"limit"`
 		} `json:"arguments"`
 	}
 	if err := json.Unmarshal(raw, &call); err != nil {
@@ -109,14 +111,21 @@ func handleMCPToolCall(dir string, key [32]byte, id any, raw json.RawMessage) mc
 	}
 	switch call.Name {
 	case "xyz_memory_stats":
-		res, err := searchVaultDir(dir, key, "", "", 1)
+		res, err := vaultStatsDir(dir, key)
 		if err != nil {
 			return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
 		}
 		summary, _ := json.Marshal(map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource})
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
 	case "xyz_memory_search":
-		res, err := searchVaultDir(dir, key, call.Arguments.Query, call.Arguments.Source, 10)
+		limit := call.Arguments.Limit
+		if limit <= 0 {
+			limit = 10
+		}
+		if limit > 50 {
+			limit = 50
+		}
+		res, err := searchVaultDir(dir, key, call.Arguments.Query, call.Arguments.Source, limit)
 		if err != nil {
 			return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32000, "message": err.Error()}}
 		}

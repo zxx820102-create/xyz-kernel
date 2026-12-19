@@ -1,4 +1,4 @@
-.PHONY: help next finish ci-local land onboard gate install-hooks worktree test fuzz build doctor nervous verify-all clean
+.PHONY: help next finish ci-local land onboard gate install-hooks worktree test fuzz bench build doctor nervous verify-all clean
 
 BINARY := bin/xyz-hyper
 BASE ?= main
@@ -94,6 +94,12 @@ fuzz:
 	go test -fuzz=FuzzSanitizeCapsulePath -fuzztime=3s ./kernel
 	go test -fuzz=FuzzVerifyAndGunzipCapsule -fuzztime=3s ./kernel
 	go test -fuzz=FuzzExecuteXYZLang -fuzztime=3s ./kernel
+	go test -run='^$$' -fuzz=FuzzParseDirectInput -fuzztime=3s ./cmd/xyz-memory
+	go test -run='^$$' -fuzz=FuzzRecoverKey2Of3 -fuzztime=3s ./cmd/xyz-memory
+	go test -run='^$$' -fuzz=FuzzHandleMCPRequest -fuzztime=3s ./cmd/xyz-memory
+
+bench:
+	go test -run='^$$' -bench=. -benchmem ./kernel ./cmd/xyz-memory
 
 build:
 	@mkdir -p bin

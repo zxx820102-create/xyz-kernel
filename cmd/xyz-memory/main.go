@@ -29,7 +29,7 @@ var (
   start                          zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
-  mcp --dir DIR                  run read-only MCP stdio server for Claude/Cursor/Antigravity/Codex`)
+  mcp [--key FILE --dir DIR]     run read-only MCP stdio server (0 flags uses start's default vault)`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )
@@ -67,6 +67,8 @@ func parse(args []string) (options, error) {
 	maxLen := 1 + 2*len(required)
 	if (args[0] == "studio" || args[0] == "start") && len(args) == maxLen+2 {
 		required = append(append([]string(nil), required...), "--listen")
+	} else if args[0] == "mcp" && len(args) == 1 {
+		required = nil
 	} else if len(args) != maxLen {
 		return options{}, errUsage
 	}
@@ -177,7 +179,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		}
 		return writeRecoveredKey(o.key, recKey)
 	}
-	if o.command == "start" {
+	if o.command == "start" || (o.command == "mcp" && o.key == "" && o.dir == "") {
 		kp, vd, err := prepareStartPaths("")
 		if err != nil {
 			return err
@@ -185,6 +187,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		k, err := loadKey(kp)
 		if err != nil {
 			return err
+		}
+		if o.command == "mcp" {
+			return serveMCP(vd, k, stdin, out)
 		}
 		return serveStudio(vd, k, o.listen, out)
 	}
