@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -212,6 +213,17 @@ func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
 	}
 }
 
+// Match the literal HTTP authority without resolving it or accepting all of 127/8.
+func validStudioHost(host string) bool {
+	if _, port, err := net.SplitHostPort(host); err == nil {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return false
+		}
+		host = strings.TrimSuffix(host, ":"+port) // preserve IPv6 brackets
+	}
+	return host == "127.0.0.1" || host == "localhost" || host == "[::1]"
+}
+
 func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	var mu sync.Mutex
 	mux := http.NewServeMux()
@@ -231,7 +243,14 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
 	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token))
 	mux.HandleFunc("/api/efficiency", handleStudioEfficiency(dir, key, token))
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !validStudioHost(r.Host) {
+			writeStudioSecurityHeaders(w)
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func studioAuthed(r *http.Request, token string) bool {

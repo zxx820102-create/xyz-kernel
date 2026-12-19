@@ -145,7 +145,7 @@ func TestZeroFlagMCPParseLimitAndStudioSecurityHeaders(t *testing.T) {
 
 	// Verify Studio HTTP security headers.
 	h := newStudioHandler(vaultDir, key, "secret-token")
-	req := httptest.NewRequest(http.MethodGet, "/?token=secret-token", nil)
+	req := studioTestRequest(http.MethodGet, "/?token=secret-token", nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	for _, hdr := range []string{"X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Cache-Control", "Content-Security-Policy"} {

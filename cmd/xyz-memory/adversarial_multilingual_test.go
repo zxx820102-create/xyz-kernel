@@ -58,7 +58,7 @@ func TestAdversarialMultilingualAndConcurrency(t *testing.T) {
 			body, _ := json.Marshal(map[string]string{
 				"source": "text", "filename": sc.tag + ".md", "content": sc.text,
 			})
-			req := httptest.NewRequest(http.MethodPost, "/api/import", bytes.NewReader(body))
+			req := studioTestRequest(http.MethodPost, "/api/import", bytes.NewReader(body))
 			req.Header.Set("X-XYZ-Memory-Token", tok)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
@@ -74,7 +74,7 @@ func TestAdversarialMultilingualAndConcurrency(t *testing.T) {
 	}
 
 	for _, sc := range scripts {
-		req := httptest.NewRequest(http.MethodGet, "/api/search?q="+sc.query, nil)
+		req := studioTestRequest(http.MethodGet, "/api/search?q="+sc.query, nil)
 		req.Header.Set("X-XYZ-Memory-Token", tok)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -96,7 +96,7 @@ func TestAdversarialMultilingualAndConcurrency(t *testing.T) {
 
 	// 4. Adversarial path traversal & tampered cartridge rejection (fail-closed).
 	for _, badName := range []string{"../../etc/passwd.xyz", "../escape", "nul\x00byte.xyz"} {
-		req := httptest.NewRequest(http.MethodPost, "/api/cosmos/install", bytes.NewReader([]byte("XYZ\x02BAD")))
+		req := studioTestRequest(http.MethodPost, "/api/cosmos/install", bytes.NewReader([]byte("XYZ\x02BAD")))
 		req.Header.Set("X-XYZ-Memory-Token", tok)
 		req.Header.Set("X-XYZ-Cartridge-Name", badName)
 		rec := httptest.NewRecorder()

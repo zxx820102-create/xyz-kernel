@@ -294,19 +294,19 @@ func TestStudioCosmosCausalRulerEndpoints(t *testing.T) {
 
 	// 1. Unauthenticated must fail 401.
 	rUnauth := httptest.NewRecorder()
-	h.ServeHTTP(rUnauth, httptest.NewRequest(http.MethodGet, "/api/cosmos/status", nil))
+	h.ServeHTTP(rUnauth, studioTestRequest(http.MethodGet, "/api/cosmos/status", nil))
 	if rUnauth.Code != http.StatusUnauthorized {
 		t.Fatalf("status unauth = %d", rUnauth.Code)
 	}
 	rPathUnauth := httptest.NewRecorder()
-	h.ServeHTTP(rPathUnauth, httptest.NewRequest(http.MethodGet, "/api/cosmos/path?target=丁", nil))
+	h.ServeHTTP(rPathUnauth, studioTestRequest(http.MethodGet, "/api/cosmos/path?target=丁", nil))
 	if rPathUnauth.Code != http.StatusUnauthorized {
 		t.Fatalf("path unauth = %d", rPathUnauth.Code)
 	}
 
 	req := func(u string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
-		r := httptest.NewRequest(http.MethodGet, u, nil)
+		r := studioTestRequest(http.MethodGet, u, nil)
 		r.Header.Set("X-XYZ-Memory-Token", tok)
 		h.ServeHTTP(rr, r)
 		return rr
@@ -371,7 +371,7 @@ func TestMultiCapsuleCausalCartridgeDiscoveryAndCrossLookup(t *testing.T) {
 	h := newStudioHandler(vaultDir, key, tok)
 	req := func(u string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
-		r := httptest.NewRequest(http.MethodGet, u, nil)
+		r := studioTestRequest(http.MethodGet, u, nil)
 		r.Header.Set("X-XYZ-Memory-Token", tok)
 		h.ServeHTTP(rr, r)
 		return rr
@@ -424,13 +424,13 @@ func TestFailedLessonDistillerAndMCPMultiCartridge(t *testing.T) {
 	h := newStudioHandler(vaultDir, key, tok)
 	// Unauthorized must be 401.
 	rUnauth := httptest.NewRecorder()
-	h.ServeHTTP(rUnauth, httptest.NewRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":["`+recID+`"]}`)))
+	h.ServeHTTP(rUnauth, studioTestRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":["`+recID+`"]}`)))
 	if rUnauth.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", rUnauth.Code)
 	}
 	// Bad body must be 400.
 	rBad := httptest.NewRecorder()
-	reqBad := httptest.NewRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":[]}`))
+	reqBad := studioTestRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":[]}`))
 	reqBad.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rBad, reqBad)
 	if rBad.Code != http.StatusBadRequest {
@@ -438,7 +438,7 @@ func TestFailedLessonDistillerAndMCPMultiCartridge(t *testing.T) {
 	}
 	// Unknown ID must be 404.
 	rMiss := httptest.NewRecorder()
-	reqMiss := httptest.NewRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":["deadbeef"]}`))
+	reqMiss := studioTestRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":["deadbeef"]}`))
 	reqMiss.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rMiss, reqMiss)
 	if rMiss.Code != http.StatusNotFound {
@@ -446,7 +446,7 @@ func TestFailedLessonDistillerAndMCPMultiCartridge(t *testing.T) {
 	}
 	// Valid ID returns privacy-redacted FailedLesson capsule.
 	rOK := httptest.NewRecorder()
-	reqOK := httptest.NewRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":["`+recID+`"]}`))
+	reqOK := studioTestRequest(http.MethodPost, "/api/failed-lesson", strings.NewReader(`{"ids":["`+recID+`"]}`))
 	reqOK.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rOK, reqOK)
 	body := rOK.Body.String()
@@ -527,7 +527,7 @@ func TestStudioCartridgeHotPlugAndGlobalRedaction(t *testing.T) {
 
 	// 1. Unauthorized upload -> 401.
 	rUnauth := httptest.NewRecorder()
-	h.ServeHTTP(rUnauth, httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name=sys.xyz", bytes.NewReader(capBytes)))
+	h.ServeHTTP(rUnauth, studioTestRequest(http.MethodPost, "/api/cosmos/install?name=sys.xyz", bytes.NewReader(capBytes)))
 	if rUnauth.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", rUnauth.Code)
 	}
@@ -536,7 +536,7 @@ func TestStudioCartridgeHotPlugAndGlobalRedaction(t *testing.T) {
 	badBytes := append([]byte(nil), capBytes...)
 	badBytes[len(badBytes)/2] ^= 0x01
 	rTamper := httptest.NewRecorder()
-	reqTamper := httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name=../../evil.xyz", bytes.NewReader(badBytes))
+	reqTamper := studioTestRequest(http.MethodPost, "/api/cosmos/install?name=../../evil.xyz", bytes.NewReader(badBytes))
 	reqTamper.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rTamper, reqTamper)
 	if rTamper.Code != http.StatusBadRequest {
@@ -548,14 +548,14 @@ func TestStudioCartridgeHotPlugAndGlobalRedaction(t *testing.T) {
 
 	// 3. Valid cartridge hot-plug install -> 200 and immediately queryable via Studio & MCP.
 	rOK := httptest.NewRecorder()
-	reqOK := httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name=../../Systems_Engineering.xyz", bytes.NewReader(capBytes))
+	reqOK := studioTestRequest(http.MethodPost, "/api/cosmos/install?name=../../Systems_Engineering.xyz", bytes.NewReader(capBytes))
 	reqOK.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rOK, reqOK)
 	if rOK.Code != http.StatusOK || !strings.Contains(rOK.Body.String(), `"name":"systems_engineering"`) {
 		t.Fatalf("valid cartridge install failed: %d %s", rOK.Code, rOK.Body.String())
 	}
 	rTrace := httptest.NewRecorder()
-	reqTrace := httptest.NewRequest(http.MethodGet, "/api/cosmos/path?mode=B&target=双舟因果主权协议", nil)
+	reqTrace := studioTestRequest(http.MethodGet, "/api/cosmos/path?mode=B&target=双舟因果主权协议", nil)
 	reqTrace.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rTrace, reqTrace)
 	if rTrace.Code != http.StatusOK || !strings.Contains(rTrace.Body.String(), "双舟因果主权协议") {
@@ -594,7 +594,7 @@ func TestStudioKeyWizardAndCartridgeForge(t *testing.T) {
 
 	post := func(url, body string) *httptest.ResponseRecorder {
 		rr := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, url, strings.NewReader(body))
+		req := studioTestRequest(http.MethodPost, url, strings.NewReader(body))
 		req.Header.Set("X-XYZ-Memory-Token", tok)
 		h.ServeHTTP(rr, req)
 		return rr
@@ -630,7 +630,7 @@ func TestStudioKeyWizardAndCartridgeForge(t *testing.T) {
 	}
 	// Immediately queryable via Studio causal ruler.
 	rTrace := httptest.NewRecorder()
-	reqTrace := httptest.NewRequest(http.MethodGet, "/api/cosmos/path?mode=B&capsule=clinic-protocol&target=心脑血管风险", nil)
+	reqTrace := studioTestRequest(http.MethodGet, "/api/cosmos/path?mode=B&capsule=clinic-protocol&target=心脑血管风险", nil)
 	reqTrace.Header.Set("X-XYZ-Memory-Token", tok)
 	h.ServeHTTP(rTrace, reqTrace)
 	if rTrace.Code != http.StatusOK || !strings.Contains(rTrace.Body.String(), "血压持续升高") {
@@ -645,7 +645,7 @@ func TestStudioKeyWizardAndCartridgeForge(t *testing.T) {
 	// 3. Edge cases & auth guards for key wizard, forge, and cartridge install (fail closed).
 	for _, ep := range []string{"/api/key/split", "/api/key/verify-recovery", "/api/cosmos/pack"} {
 		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, ep, strings.NewReader("{}")))
+		h.ServeHTTP(rr, studioTestRequest(http.MethodPost, ep, strings.NewReader("{}")))
 		if rr.Code != http.StatusUnauthorized {
 			t.Fatalf("%s unauth expected 401, got %d", ep, rr.Code)
 		}
