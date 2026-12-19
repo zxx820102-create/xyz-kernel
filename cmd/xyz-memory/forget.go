@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+
+	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
 var (
@@ -79,7 +81,7 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 	if err := recoverForget(dir, stage, key); err != nil {
 		return 0, err
 	}
-	if err := os.Mkdir(stage, 0o700); err != nil {
+	if err := core.MkdirPrivateExclusive(stage); err != nil {
 		return 0, errPublish
 	}
 	prepared := false
@@ -88,6 +90,9 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 			os.RemoveAll(stage)
 		}
 	}()
+	if !restricted(stage) {
+		return 0, errPrivate
+	}
 	changed, err := stageForget(dir, stage, key, id)
 	if err != nil || len(changed) == 0 {
 		return 0, err
