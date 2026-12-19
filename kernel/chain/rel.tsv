@@ -1,0 +1,39 @@
+seg	key	关系	依据
+Z0	Z0-1	未知	原句仅定义普朗克时期，经典引力与已知物理定律在此失效
+Z0	Z0-2	未知	原句仅讲先后（following the Planck epoch and preceding inflation）
+Z0	F2a	物理因果	conjectured to have driven cosmic inflation
+Z0	F2b	物理因果	caused by a non-zero vacuum expectation value of the inflaton field
+Z0	FG1126-T4	物理因果	potential energy of the inflaton field ... was released
+HK1126	HK1126-40	物理因果	formed from the quark-gluon plasma ... as the universe cooled
+HK1126	HK1126-41	物理因果	fuse to form deuterium ... fuses to form helium-4
+HK1126	GR1126-87	物理因果	transforms into stars during the formation of structures
+Z7	GR1126-207	物理因果	formed within the outflow of cooling gases from stars
+Z7	GR1126-208	物理因果	condensed from cooling ejected gases ... and incorporated
+BM-9	GR1126-14	物理因果	contracting nebula spun faster, it began to flatten into a protoplanetary disc
+Z7b	PB1215-K4	物理因果	originated within a protoplanetary disk that has undergone internal melting
+Z7b	L6br2x1-3	物理因果	Further collisions and accumulation lead to terrestrial planets or the core of giant planets
+Z8	B1-7-1	物理因果	form via the core-accretion mechanism
+Z8	B1-7-2	物理因果	interacts with a disk of gas or planetesimals, resulting in the alteration of its orbital parameters
+Z8	Z8cmr2x6r3x6-2	物理因果	underwent orbital migration, scattering objects from the asteroid belt, Kuiper belt
+Z3	BW2-35-1	物理因果	moved into the inner Solar System through orbital resonances with Jupiter
+Z3	BW2-35-2	物理因果	was caused by a large asteroid impact
+Z3	L17b-3	物理因果	Chicxulub asteroid impact that resulted in the extinction of non-avian dinosaurs
+Z3	GR1126-125	物理因果	K-Pg extinction event ... is seen as having triggered a global adaptive radiation event
+Z3	GR1126-126	历史继承	Mammals in particular diversified ... evolving new forms such as ... primates
+	GR1126-127	历史继承	Primates produced successive clades leading to the ape superfamily
+DH1210	DH-C100-4-11	未知	原句仅做同物指称（superfamily Hominoidea），非命题支持命题
+Z4	BW1-54-1	历史继承	lineage of gibbons ... diverged from that of the great apes
+PRIM1219	PRIM1219-1	历史继承	most recent common ancestor of all Hominidae ... speciated from the ancestral line
+PRIM1219	PRIM1219-2	历史继承	ancestors of the orangutans speciated from the ancestral line of the other three genera
+SAME	PRIM1219-SAME-5	未知	原句仅做同物指称（Homininae），非命题支持命题
+PRIM1219	PRIM1219-4	历史继承	parted from the Gorillini tribe ... separated from
+SAME	PRIM1219-SAME-2	未知	原句仅做同物指称（CHLCA 定义），非命题支持命题
+Z4	Z4cmr2x3-1	未知	原句仅给分子钟分叉年代与恒速假定，未给出命题间证据支持关系
+Z4	B1-47-1	未知	原句仅给 A. kadabba 化石年代 5.6 Ma，未写与前一步的直接因果或支持关系
+Z4	B1-47-2	未知	原页仅给化石年代 4.4 Ma，未把 kadabba 与 ramidus 写成直接前后谱系
+SAME	PB1215-K7-1	历史继承	Australopithecus ... indeed emerged within the Ardipithecus lineage
+Z4	GR1126-75	历史继承	A. africanus evolved into H. habilis
+Z4	GR1126-76	历史继承	H. habilis which evolved into H. erectus
+Z4	GR1126-66	历史继承	remained in Africa and evolved into H. sapiens
+DH1210	DH-SPINE-R3-6	未知	原句仅做同物指称（Homo sapiens），非命题支持命题
+DH1210	DH-C100-3-15	未知	原句仅做同物指称（Homo sapiens），非命题支持命题

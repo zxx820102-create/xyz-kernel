@@ -68,7 +68,7 @@ func (t *Table) graph(regularOnly bool) *graph {
 	n := len(t.labels)
 	g := &graph{Table: t, out: make([][]int, n), in: make([][]int, n), parent: make([]int, n), component: make([]int, n), reached: make([]bool, n)}
 	for i, r := range t.rows {
-		if !r.included || (regularOnly && r.pending) {
+		if !r.included || (regularOnly && (r.pending || r.analogy)) {
 			continue
 		}
 		g.out[r.u] = append(g.out[r.u], i)
@@ -190,7 +190,7 @@ func (g *graph) cuts(before int, regular bool) []Cut {
 		if !r.included {
 			continue
 		}
-		if regular && r.pending {
+		if regular && (r.pending || r.analogy) {
 			if r.id == control {
 				reason = "A 排除待核"
 			}
@@ -295,6 +295,10 @@ func (t *Table) Reach() Report {
 		s.B.add(r, b.reached[r.u], b.reached[r.v], m)
 		if r.pending {
 			s.B.Pending.add(b.reached[r.u])
+			continue
+		}
+		if r.analogy {
+			s.B.Regular.add(b.reached[r.u])
 			continue
 		}
 		s.A.add(r, a.reached[r.u], a.reached[r.v], m)
