@@ -52,6 +52,9 @@ func main() {
 	leaf := kernel.ComputeBranchMerkleLeaf(verified.Branches[0])
 	fmt.Printf("[1/2] .xyz v2.0 Capsule verified bit-for-bit | blobs=%d | root=%s | main leaf=%x | demo co-signatures=%d\n",
 		verified.BlobCount, capObj.RootMerkleHex[:16], leaf[:8], len(verified.CoSignatures))
+	if err := demoOptionalSignature(verified); err != nil {
+		panic(err)
+	}
 
 	// 2. Boot the unified 16-organ CivilizationNervousSystem & process one sovereign request
 	ns, err := kernel.BootCivilizationNervousSystem(filepath.Join(tmpDir, "ns"), kernel.EnvBalancedMac, nil)
