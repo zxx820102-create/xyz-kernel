@@ -108,6 +108,16 @@ func MkdirPrivate(dir string) error {
 	return nil
 }
 
+// MkdirPrivateExclusive creates one private directory and rejects any existing
+// path. Use it when reusing a directory could overwrite another writer's work.
+func MkdirPrivateExclusive(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return err
+	}
+	securePrivate(dir, true)
+	return nil
+}
+
 // PrivateFileProblems 返回 path 在 Windows 上“别的主体也能访问”的原因；空表示干净或平台无 ACL 层。
 func PrivateFileProblems(path string) ([]string, error) {
 	b := currentACLBackend()

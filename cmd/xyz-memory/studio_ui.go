@@ -33,6 +33,7 @@ const studioMarkup = `<!doctype html>
   .item { display:flex; gap:10px; align-items:flex-start; background:#fcfaf6; border:1px solid var(--line); border-radius:12px; padding:12px; overflow-wrap:anywhere; word-break:break-word; }
   .item-body { flex:1; min-width:0; }
   .meta { font-size:12px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+  .meta .forget { margin-left:auto; padding:4px 10px; font-size:12px; }
   .badge { background:var(--soft); padding:1px 8px; border-radius:999px; color:var(--ink); }
   .text { white-space:pre-wrap; word-break:break-word; font-size:14px; }
   .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:999px; display:none; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; max-width:94vw; }
