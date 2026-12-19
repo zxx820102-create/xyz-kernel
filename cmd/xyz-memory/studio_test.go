@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMultiVolumeAutoShardDedupSearchAndExcerpt(t *testing.T) {
@@ -64,6 +65,75 @@ func TestMultiVolumeAutoShardDedupSearchAndExcerpt(t *testing.T) {
 	}
 }
 
+// httptest otherwise uses example.com for relative request paths.
+func studioTestRequest(method, path string, body io.Reader) *http.Request {
+	req := httptest.NewRequest(method, path, body)
+	req.Host = "localhost"
+	return req
+}
+
+func TestStudioHostGuard(t *testing.T) {
+	t.Run("server-wide OPTIONS", checkStudioOptionsHost)
+	const token = "test-token"
+	h := newStudioHandler(t.TempDir(), [32]byte{}, token)
+	get := func(host, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = host
+		req.Header.Set("X-XYZ-Memory-Token", token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, host := range []string{"localhost", "localhost:34567", "127.0.0.1", "127.0.0.1:80", "[::1]", "[::1]:65535"} {
+		if rec := get(host, "/"); rec.Code != http.StatusOK {
+			t.Errorf("local Host %q: got %d, want 200", host, rec.Code)
+		}
+	}
+	// Check before token exchange, API dispatch and even ServeMux redirects.
+	for _, path := range []string{"/?token=" + token, "/api/mcp-config", "/api/capabilities", "/unknown", "//api/search"} {
+		rec := get("evil.example", path)
+		if rec.Code != http.StatusForbidden || rec.Header().Get("Set-Cookie") != "" || rec.Header().Get("Location") != "" {
+			t.Errorf("foreign Host at %s: got %d, want 403 without a cookie or redirect", path, rec.Code)
+		}
+	}
+	for _, host := range []string{"", "evil.example:8798", "localhost.example", "127.0.0.2", "::1", "[::ffff:127.0.0.1]", "localhost:", "localhost:bad", "localhost:65536"} {
+		if rec := get(host, "/"); rec.Code != http.StatusForbidden {
+			t.Errorf("invalid Host %q: got %d, want 403", host, rec.Code)
+		}
+	}
+}
+
+// net/http may answer OPTIONS * before the handler sees the request.
+func checkStudioOptionsHost(t *testing.T) {
+	srv, ln, err := listenStudio(t.TempDir(), [32]byte{}, "127.0.0.1:0", io.Discard, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve(ln)
+	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{}, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	for _, tc := range []struct {
+		host string
+		want int
+	}{{ln.Addr().String(), http.StatusOK}, {"evil.example", http.StatusForbidden}} {
+		req, err := http.NewRequest(http.MethodOptions, "http://"+ln.Addr().String(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.URL.Path = "*"
+		req.Host = tc.host
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Errorf("OPTIONS * Host %q: got %d, want %d", tc.host, resp.StatusCode, tc.want)
+		}
+	}
+}
+
 func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if isLoopbackAddr("0.0.0.0:8798") || !isLoopbackAddr("127.0.0.1:8798") || !isLoopbackAddr("localhost:8798") || !isLoopbackAddr("[::1]:8798") {
 		t.Fatalf("loopback guard mismatch")
@@ -88,21 +158,21 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 
 	// Unauthenticated API request must be rejected.
 	r0 := httptest.NewRecorder()
-	h.ServeHTTP(r0, httptest.NewRequest(http.MethodGet, "/api/search", nil))
+	h.ServeHTTP(r0, studioTestRequest(http.MethodGet, "/api/search", nil))
 	if r0.Code != http.StatusUnauthorized {
 		t.Fatalf("unauth /api/search = %d, want 401", r0.Code)
 	}
 
 	// Token exchange sets HttpOnly cookie and 303 redirects to /.
 	r1 := httptest.NewRecorder()
-	h.ServeHTTP(r1, httptest.NewRequest(http.MethodGet, "/?token="+tok, nil))
+	h.ServeHTTP(r1, studioTestRequest(http.MethodGet, "/?token="+tok, nil))
 	if r1.Code != http.StatusSeeOther || len(r1.Result().Cookies()) == 0 {
 		t.Fatalf("token exchange = %d, cookies=%v", r1.Code, r1.Result().Cookies())
 	}
 	ck := r1.Result().Cookies()[0]
 
 	// Authenticated GET / serves Studio HTML.
-	reqHome := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqHome := studioTestRequest(http.MethodGet, "/", nil)
 	reqHome.AddCookie(ck)
 	rHome := httptest.NewRecorder()
 	h.ServeHTTP(rHome, reqHome)
@@ -112,7 +182,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 
 	// Import JSONL via /api/import.
 	body := `{"source":"codex","filename":"chat.jsonl","content":"{\"role\":\"user\",\"text\":\"build sovereign memory\"}\n{\"role\":\"assistant\",\"text\":\"ready\"}"}`
-	reqImp := httptest.NewRequest(http.MethodPost, "/api/import", strings.NewReader(body))
+	reqImp := studioTestRequest(http.MethodPost, "/api/import", strings.NewReader(body))
 	reqImp.AddCookie(ck)
 	rImp := httptest.NewRecorder()
 	h.ServeHTTP(rImp, reqImp)
@@ -121,7 +191,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	}
 
 	// Search via /api/search.
-	reqSrch := httptest.NewRequest(http.MethodGet, "/api/search?q=sovereign&source=codex", nil)
+	reqSrch := studioTestRequest(http.MethodGet, "/api/search?q=sovereign&source=codex", nil)
 	reqSrch.AddCookie(ck)
 	rSrch := httptest.NewRecorder()
 	h.ServeHTTP(rSrch, reqSrch)
@@ -132,7 +202,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 
 	// Excerpt via /api/excerpt.
 	exBody, _ := json.Marshal(map[string][]string{"ids": {sr.Matches[0].ID}})
-	reqEx := httptest.NewRequest(http.MethodPost, "/api/excerpt", bytes.NewReader(exBody))
+	reqEx := studioTestRequest(http.MethodPost, "/api/excerpt", bytes.NewReader(exBody))
 	reqEx.AddCookie(ck)
 	rEx := httptest.NewRecorder()
 	h.ServeHTTP(rEx, reqEx)
@@ -184,7 +254,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 		{http.MethodPost, "/api/excerpt", `{"ids":[]}`, true, http.StatusBadRequest},
 		{http.MethodPost, "/api/excerpt", `{"ids":["` + strings.Repeat("f", 64) + `"]}`, true, http.StatusNotFound},
 	} {
-		req := httptest.NewRequest(tc.method, tc.target, strings.NewReader(tc.body))
+		req := studioTestRequest(tc.method, tc.target, strings.NewReader(tc.body))
 		if tc.auth {
 			req.Header.Set("X-XYZ-Memory-Token", tok)
 		}
@@ -271,14 +341,14 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 		t.Fatalf("search imported folder note: %+v %v", sr2, err)
 	}
 	wBody, _ := json.Marshal(map[string][]string{"ids": {sr2.Matches[0].ID}})
-	reqW := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", bytes.NewReader(wBody))
+	reqW := studioTestRequest(http.MethodPost, "/api/wisdom-capsule", bytes.NewReader(wBody))
 	reqW.Header.Set("X-XYZ-Memory-Token", tok)
 	rW := httptest.NewRecorder()
 	h.ServeHTTP(rW, reqW)
 	if rW.Code != http.StatusOK || strings.Contains(rW.Body.String(), "user@example.com") || strings.Contains(rW.Body.String(), "13812345678") || !strings.Contains(rW.Body.String(), "[redacted-email]") {
 		t.Fatalf("wisdom capsule sanitization failed: %d %s", rW.Code, rW.Body.String())
 	}
-	reqWBad := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":[]}`))
+	reqWBad := studioTestRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":[]}`))
 	reqWBad.Header.Set("X-XYZ-Memory-Token", tok)
 	rWBad := httptest.NewRecorder()
 	h.ServeHTTP(rWBad, reqWBad)
@@ -294,13 +364,13 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if err := importFolderToDir(vaultDir, emptyDir, "text", key, &out); err != errFormat {
 		t.Fatalf("expected errFormat on empty src folder, got %v", err)
 	}
-	reqWUnauth := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["x"]}`))
+	reqWUnauth := studioTestRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["x"]}`))
 	rWUnauth := httptest.NewRecorder()
 	h.ServeHTTP(rWUnauth, reqWUnauth)
 	if rWUnauth.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401 on unauth wisdom-capsule, got %d", rWUnauth.Code)
 	}
-	reqWMiss := httptest.NewRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["`+strings.Repeat("e", 64)+`"]}`))
+	reqWMiss := studioTestRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["`+strings.Repeat("e", 64)+`"]}`))
 	reqWMiss.Header.Set("X-XYZ-Memory-Token", tok)
 	rWMiss := httptest.NewRecorder()
 	h.ServeHTTP(rWMiss, reqWMiss)

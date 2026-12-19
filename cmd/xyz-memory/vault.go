@@ -30,6 +30,10 @@ func restricted(path string) bool {
 	return err == nil && len(problems) == 0
 }
 
+func writePrivateBytes(path string, data []byte) error {
+	return core.AtomicWriteFile(path, data, 0o600)
+}
+
 func privateFile(path string, limit int64) bool {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > limit {

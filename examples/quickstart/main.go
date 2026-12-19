@@ -19,14 +19,19 @@ func main() {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	// 1. Create a universal self-verifying .xyz v2.0 capsule in 4 lines
+	// 1. Export a signed .xyz capsule, then co-sign the verified copy in memory.
+	// Both keys are temporary demo keys. No human review is implied.
 	store := kernel.NewContentBlobStore()
 	base := kernel.NewBaseCoWLayer("main", store)
 	base.Author = "quickstart"
 	base.Write("hello/world.txt", []byte("Hello from XYZ Sovereign Living Kernel!"))
 
 	capsulePath := filepath.Join(tmpDir, "hello.xyz")
-	capObj, err := kernel.ExportCoWToCapsule(capsulePath, []*kernel.CoWLayer{base}, store)
+	_, author, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	capObj, err := kernel.ExportSignedCoWToCapsule(capsulePath, []*kernel.CoWLayer{base}, store, author)
 	if err != nil {
 		panic(err)
 	}
@@ -34,8 +39,22 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	fmt.Printf("[1/2] .xyz v2.0 Capsule verified bit-for-bit | blobs=%d | root=%s\n",
-		verified.BlobCount, capObj.RootMerkleHex[:16])
+	_, peer, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	if err := kernel.CoSignCapsule(&verified, peer, "demo-peer"); err != nil {
+		panic(err)
+	}
+	if err := kernel.VerifyCapsuleSignature(verified); err != nil {
+		panic(err)
+	}
+	leaf := kernel.ComputeBranchMerkleLeaf(verified.Branches[0])
+	fmt.Printf("[1/2] .xyz v2.0 Capsule verified bit-for-bit | blobs=%d | root=%s | main leaf=%x | demo co-signatures=%d\n",
+		verified.BlobCount, capObj.RootMerkleHex[:16], leaf[:8], len(verified.CoSignatures))
+	if err := demoOptionalSignature(verified); err != nil {
+		panic(err)
+	}
 
 	// 2. Boot the unified 16-organ CivilizationNervousSystem & process one sovereign request
 	ns, err := kernel.BootCivilizationNervousSystem(filepath.Join(tmpDir, "ns"), kernel.EnvBalancedMac, nil)

@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -212,10 +214,22 @@ func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
 	}
 }
 
+// Match the literal HTTP authority without resolving it or accepting all of 127/8.
+func validStudioHost(host string) bool {
+	if _, port, err := net.SplitHostPort(host); err == nil {
+		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+			return false
+		}
+		host = strings.TrimSuffix(host, ":"+port) // preserve IPv6 brackets
+	}
+	return host == "127.0.0.1" || host == "localhost" || host == "[::1]"
+}
+
 func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	var mu sync.Mutex
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleStudioRoot(token))
+	mux.HandleFunc("/api/capabilities", handleStudioCapabilities(dir, token))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
@@ -225,9 +239,24 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/cosmos/path", handleStudioCosmosPath(dir, token))
 	mux.HandleFunc("/api/cosmos/install", handleStudioCosmosInstall(dir, token))
 	mux.HandleFunc("/api/cosmos/pack", handleStudioCosmosPack(dir, token))
+	mux.HandleFunc("/api/cosmos/starter", handleStudioStarterCartridge(dir, token))
 	mux.HandleFunc("/api/key/split", handleStudioKeySplit(key, token))
 	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
-	return mux
+	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token, os.Executable))
+	mux.HandleFunc("/api/efficiency", handleStudioEfficiency(dir, key, token))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !validStudioHost(r.Host) {
+			writeStudioSecurityHeaders(w)
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		// Preserve the default server-wide response after checking Host.
+		if r.Method == http.MethodOptions && r.RequestURI == "*" {
+			w.Header().Set("Content-Length", "0")
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func studioAuthed(r *http.Request, token string) bool {
@@ -238,7 +267,8 @@ func studioAuthed(r *http.Request, token string) bool {
 }
 
 func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
-	if listen == "" {
+	defaultPort := listen == ""
+	if defaultPort {
 		listen = "127.0.0.1:8798"
 	}
 	if !isLoopbackAddr(listen) {
@@ -250,15 +280,25 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	}
 	tok := hex.EncodeToString(raw[:])
 	ln, err := net.Listen("tcp", listen)
+	if err != nil && defaultPort {
+		ln, err = net.Listen("tcp", "127.0.0.1:0")
+	}
 	if err != nil {
 		return nil, nil, err
 	}
 	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), tok)
+	if defaultPort {
+		writeStudioSession(dir, url, tok)
+	}
 	fmt.Fprintf(out, "XYZ 主权记忆室已就绪（仅本机）：%s\n", url)
 	if autoOpen {
 		_ = openBrowserFn(url)
 	}
-	srv := &http.Server{Handler: newStudioHandler(dir, key, tok), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{
+		Handler:                      newStudioHandler(dir, key, tok),
+		ReadHeaderTimeout:            10 * time.Second,
+		DisableGeneralOptionsHandler: true, // route OPTIONS * through the Host check
+	}
 	return srv, ln, nil
 }
 

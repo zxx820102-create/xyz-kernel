@@ -79,7 +79,7 @@ func TestTrustedSignerAllowlistEnforcesEd25519(t *testing.T) {
 	upload := func(name, srcPath string) *httptest.ResponseRecorder {
 		b, _ := os.ReadFile(srcPath)
 		rr := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name="+name, bytes.NewReader(b))
+		req := studioTestRequest(http.MethodPost, "/api/cosmos/install?name="+name, bytes.NewReader(b))
 		req.Header.Set("X-XYZ-Memory-Token", tok)
 		h.ServeHTTP(rr, req)
 		return rr

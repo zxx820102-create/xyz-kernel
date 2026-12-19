@@ -1,0 +1,341 @@
+package main
+
+const studioScript = `<script>
+const I18N = {
+  zh: {
+    title: 'XYZ 主权记忆室',
+    sub: '仅本机 127.0.0.1 运行 · 本地 AES-256-GCM 自动多卷加密 · 原件永不上传',
+    connectAI: '连接我的 AI',
+    connectAITitle: '一键接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex · 本机零上传 + 本地哈希链审计）',
+    copyAICfg: '复制 MCP 配置 JSON',
+    tip: '防丢提醒：可点击右侧免终端生成 2-of-3 离线恢复份额并现场演练验证（丢钥匙将无法解密）。分卷已采用无冲突命名，可直接放进网盘/Syncthing 跨设备同步。',
+    keyWiz: '2-of-3 备份向导',
+    keyWizTitle: '2-of-3 离线防丢份额与恢复演练（仅本机内存，永不入网）',
+    genShares: '生成 3 份恢复份额',
+    verifyShares: '验证能否恢复钥匙',
+    dismiss: '知道了',
+    drop: '拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）',
+    notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
+    save: '加密收入本地记忆库',
+    cosmosTitle: '因果卡带尺（公开只读 · .xyz 已验真）',
+    cosmosNone: '尚未挂载因果卡带（点右侧即可一键装载示范卡带或安装 .xyz）',
+    starterCart: '装载示范卡带',
+    forgeToggle: '铸造 .xyz 卡带',
+    forgeMount: '铸造并挂载',
+    forgeDl: '铸造并导出 .xyz',
+    forgeNamePh: '卡带名（如 physics / clinic / family）',
+    forgeTextPh: '每行一条因果：起点 -> 终点 | 机制说明 | 来源（或直接粘贴 16 列标准 TSV）',
+    installCart: '安装 .xyz 卡带',
+    cosmosPh: '输入任意节点名或 ID，离线追溯完整因果链…',
+    trace: '追溯因果链',
+    searchPh: '跨所有加密卷即时搜索关键词…',
+    search: '搜索',
+    all: '全部',
+    empty: '暂无匹配记录。',
+    emptyFirst: '还没有加密记忆：在上方粘贴想法（Cmd/Ctrl+Enter 保存），或拖入 ChatGPT / Claude 导出文件。',
+    copy: '复制安全交接摘录',
+    wisdom: '提炼脱敏经验胶囊',
+    failed: '提炼避坑反例胶囊',
+    clear: '清空',
+    allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
+    stats: (v, t) => v + ' 卷 · ' + t + ' 条 · 0 B 上传',
+    sel: n => '已勾选 ' + n + ' 条',
+    cartOk: d => '验签通过并已热插拔卡带：' + d.name + '.xyz（' + d.nodes + ' 节点 / ' + d.edges + ' 边，Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + '）'
+  },
+  en: {
+    title: 'XYZ Sovereign Memory Studio',
+    sub: 'Loopback 127.0.0.1 only · Local AES-256-GCM encrypted volumes · Originals never leave your device',
+    connectAI: 'Connect My AI',
+    connectAITitle: 'Connect Your AI (Claude Desktop / Cursor / Windsurf / Codex · Zero-Upload + Local Hash-Chain Audit)',
+    copyAICfg: 'Copy MCP Config JSON',
+    tip: 'Backup reminder: click the zero-terminal 2-of-3 Backup Wizard on the right to generate and drill offline recovery shares. Immutable volume names sync conflict-free via iCloud / Dropbox / Syncthing.',
+    keyWiz: '2-of-3 Backup Wizard',
+    keyWizTitle: '2-of-3 Offline Recovery Shares & Drill (In-Memory Only, Never Uploaded)',
+    genShares: 'Generate 3 Shares',
+    verifyShares: 'Verify Recovery',
+    dismiss: 'Got it',
+    drop: 'Drop ChatGPT / Claude conversations.json, .jsonl, .md, or .txt here, or click to pick (deduplicated & encrypted)',
+    notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
+    save: 'Encrypt into Local Vault',
+    cosmosTitle: 'Causal Cartridge Ruler (Public Read-Only · .xyz Verified)',
+    cosmosNone: 'No cartridge mounted yet (load Starter Cartridge or install .xyz)',
+    starterCart: 'Load Starter Cartridge',
+    forgeToggle: 'Forge .xyz Cartridge',
+    forgeMount: 'Forge & Mount',
+    forgeDl: 'Forge & Download .xyz',
+    forgeNamePh: 'Cartridge name (e.g. physics / clinic / family)',
+    forgeTextPh: 'One causal edge per line: From -> To | Mechanism | Source (or paste 16-col TSV)',
+    installCart: 'Install .xyz Cartridge',
+    cosmosPh: 'Enter any node name or ID to trace its verified causal chain offline…',
+    trace: 'Trace Chain',
+    searchPh: 'Search across all encrypted volumes…',
+    search: 'Search',
+    all: 'All',
+    empty: 'No matching records.',
+    emptyFirst: 'No encrypted memories yet: paste a note above (Cmd/Ctrl+Enter to save) or drop a ChatGPT / Claude export.',
+    copy: 'Copy Safe Handoff',
+    wisdom: 'Distill Wisdom Capsule',
+    failed: 'Distill FailedLesson',
+    clear: 'Clear',
+    allCarts: n => 'All Cartridges (' + n + ' · Auto)',
+    stats: (v, t) => v + ' vols · ' + t + ' items · 0 B uploaded',
+    sel: n => n + ' selected',
+    cartOk: d => 'Verified & hot-plugged ' + d.name + '.xyz (' + d.nodes + ' nodes / ' + d.edges + ' edges, Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + ')'
+  }
+};
+let lang = (function() {
+  try { const s = localStorage.getItem('xyz_lang'); if (s === 'zh' || s === 'en') return s; } catch {}
+  return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+})();
+let activeSrc = '', selected = new Set();
+const $ = id => document.getElementById(id);
+const T = () => I18N[lang];
+
+function applyLang() {
+  const t = T();
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('tTitle').textContent = t.title;
+  $('tSub').textContent = t.sub;
+  $('connectAIBtn').textContent = t.connectAI;
+  $('tConnectAI').textContent = t.connectAITitle;
+  $('copyAICfgBtn').textContent = t.copyAICfg;
+  $('tKeyTip').innerHTML = t.tip;
+  $('keyWizBtn').textContent = t.keyWiz;
+  $('tKeyWiz').textContent = t.keyWizTitle;
+  $('genSharesBtn').textContent = t.genShares;
+  $('verifySharesBtn').textContent = t.verifyShares;
+  $('dismissTip').textContent = t.dismiss;
+  $('drop').textContent = t.drop;
+  $('note').placeholder = t.notePh;
+  $('saveBtn').textContent = t.save;
+  $('tCosmosTitle').textContent = t.cosmosTitle;
+  $('starterCartBtn').textContent = t.starterCart;
+  $('forgeToggleBtn').textContent = t.forgeToggle;
+  $('forgeMountBtn').textContent = t.forgeMount;
+  $('forgeDlBtn').textContent = t.forgeDl;
+  $('forgeName').placeholder = t.forgeNamePh;
+  $('forgeText').placeholder = t.forgeTextPh;
+  $('installCartBtn').textContent = t.installCart;
+  $('cosmosTarget').placeholder = t.cosmosPh;
+  $('cosmosBtn').textContent = t.trace;
+  $('q').placeholder = t.searchPh;
+  $('searchBtn').textContent = t.search;
+  $('copyBtn').textContent = t.copy;
+  $('wisdomBtn').textContent = t.wisdom;
+  $('failedBtn').textContent = t.failed;
+  $('clearBtn').textContent = t.clear;
+  updateBar();
+}
+
+async function doSearch() {
+  const r = await fetch('/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc));
+  if (!r.ok) return;
+  const d = await r.json();
+  $('stats').textContent = T().stats(d.volumes, d.total);
+  const f = $('filters'); f.replaceChildren();
+  const sources = [['', T().all + ' (' + d.total + ')']];
+  for (const [k, v] of Object.entries(d.by_source || {})) sources.push([k, k + ' (' + v + ')']);
+  sources.forEach(([k, label]) => {
+    const b = document.createElement('button');
+    b.className = 'soft' + (activeSrc === k ? ' active' : '');
+    b.textContent = label;
+    b.onclick = () => { activeSrc = k; doSearch(); };
+    f.appendChild(b);
+  });
+  const l = $('list'); l.replaceChildren();
+  if (!d.matches || d.matches.length === 0) {
+    const empty = document.createElement('div'); empty.className = 'sub'; empty.textContent = d.total === 0 ? T().emptyFirst : T().empty; l.appendChild(empty); return;
+  }
+  d.matches.forEach(m => {
+    const el = document.createElement('div'); el.className = 'item';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(m.id);
+    cb.onchange = () => { if (cb.checked) selected.add(m.id); else selected.delete(m.id); updateBar(); };
+    const body = document.createElement('div'); body.className = 'item-body';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const s = document.createElement('span'); s.className = 'badge'; s.textContent = m.source;
+    const role = document.createElement('span'); role.textContent = m.role + ' · ' + m.volume;
+    meta.append(s, role);
+    const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
+    body.append(meta, txt); el.append(cb, body); l.appendChild(el);
+  });
+}
+
+function updateBar() {
+  $('selCount').textContent = T().sel(selected.size);
+  $('bar').classList.toggle('show', selected.size > 0);
+}
+
+async function importPayload(filename, content) {
+  const r = await fetch('/api/import', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({source: $('src').value, filename, content})
+  });
+  if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
+  const j = await r.json();
+  $('msg').textContent = lang === 'zh'
+    ? '已加密收入 ' + j.added + ' 条（跳过重复 ' + j.skipped_dup + ' 条，新写 ' + j.volumes_written + ' 卷）'
+    : 'Encrypted ' + j.added + ' records (' + j.skipped_dup + ' dup skipped, ' + j.volumes_written + ' vol written)';
+  $('note').value = '';
+  doSearch();
+}
+
+async function copyEndpoint(url, okZh, okEn) {
+  const r = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [...selected]}) });
+  if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '操作失败：' : 'Failed: ') + await r.text(); return; }
+  const text = await r.text();
+  try { await navigator.clipboard.writeText(text); $('msg').textContent = lang === 'zh' ? okZh : okEn; }
+  catch { $('msg').textContent = text; }
+}
+
+$('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
+$('saveBtn').onclick = () => { if ($('note').value.trim()) importPayload('note.md', $('note').value); };
+$('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
+$('searchBtn').onclick = doSearch;
+$('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+$('drop').onclick = () => $('file').click();
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = async e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importPayload(f.name, await f.text()); };
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) importPayload(f.name, await f.text()); };
+$('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
+$('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制安全交接摘录到剪贴板', 'Copied safe handoff excerpt to clipboard');
+$('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制脱敏经验胶囊（邮箱/路径/电话/密钥已自动遮蔽）', 'Copied privacy-redacted Wisdom Capsule');
+$('failedBtn').onclick = () => copyEndpoint('/api/failed-lesson', '已复制脱敏避坑反例胶囊（带证伪模板）', 'Copied privacy-redacted FailedLesson Capsule');
+$('dismissTip').onclick = () => { $('keyTip').style.display = 'none'; try { localStorage.setItem('xyz_key_tip_seen', '1'); } catch {} };
+try { if (localStorage.getItem('xyz_key_tip_seen') === '1') $('keyTip').style.display = 'none'; } catch {}
+
+$('installCartBtn').onclick = () => $('cartFile').click();
+$('cartFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('cosmosMsg').textContent = lang === 'zh' ? '正在执行四重密码学验签…' : 'Verifying .xyz cryptographic capsule…';
+  const r = await fetch('/api/cosmos/install?name=' + encodeURIComponent(f.name), { method: 'POST', headers: {'X-XYZ-Cartridge-Name': f.name}, body: await f.arrayBuffer() });
+  e.target.value = '';
+  if (!r.ok) { $('cosmosMsg').textContent = (lang === 'zh' ? '验签拒收（已熔断）：' : 'Rejected (fail-closed): ') + await r.text(); return; }
+  const d = await r.json();
+  $('cosmosMsg').textContent = T().cartOk(d);
+  initCosmos();
+};
+
+async function initCosmos() {
+  const r = await fetch('/api/cosmos/status');
+  if (!r.ok) return;
+  const d = await r.json();
+  if (!d.attached) {
+    $('cosmosMeta').textContent = T().cosmosNone;
+    $('cosmosQueryRow').style.display = 'none';
+    return;
+  }
+  $('cosmosQueryRow').style.display = 'flex';
+  const carts = d.cartridges || [];
+  const sel = $('cosmosCart');
+  if (carts.length > 1) {
+    sel.replaceChildren();
+    const allOpt = document.createElement('option'); allOpt.value = ''; allOpt.textContent = T().allCarts(carts.length); sel.appendChild(allOpt);
+    carts.forEach(c => { const o = document.createElement('option'); o.value = c.name; o.textContent = c.name + ' (' + c.nodes + ')'; sel.appendChild(o); });
+    sel.style.display = 'inline-block';
+  } else {
+    sel.style.display = 'none';
+  }
+  $('cosmosMeta').textContent = (carts.length > 1 ? carts.length + '× · ' : '') + 'B ' + (d.b_reach && d.b_reach.Pct || '') + ' · ' + d.nodes + 'N/' + d.edges + 'E · Merkle ' + String(d.root_merkle_hex || '').slice(0, 12);
+  const chips = $('cosmosChips'); chips.replaceChildren();
+  if (carts.some(c => c.name === 'starter-science')) {
+    ['本机主权AI协同', '可验真因果卡带', '负知识避坑胶囊'].forEach(label => {
+      const b = document.createElement('button'); b.className = 'soft'; b.textContent = '→ ' + label;
+      b.onclick = () => { $('cosmosTarget').value = label; traceCosmos(); };
+      chips.appendChild(b);
+    });
+    chips.style.display = 'flex';
+  } else {
+    chips.style.display = 'none';
+  }
+}
+
+async function traceCosmos() {
+  const q = $('cosmosTarget').value.trim(); if (!q) return;
+  const out = $('cosmosOut'); out.replaceChildren();
+  const cart = $('cosmosCart').value || '';
+  const r = await fetch('/api/cosmos/path?mode=B&target=' + encodeURIComponent(q) + (cart ? '&capsule=' + encodeURIComponent(cart) : ''));
+  if (!r.ok) { const e = document.createElement('div'); e.className = 'sub'; e.textContent = (lang === 'zh' ? '未找到或校验失败：' : 'Not found or verify failed: ') + await r.text(); out.appendChild(e); return; }
+  const p = await r.json();
+  const hitCart = r.headers.get('X-XYZ-Cartridge') || '';
+  const hdr = document.createElement('div'); hdr.className = 'sub';
+  hdr.textContent = (hitCart ? '[' + hitCart + '.xyz] ' : '') + p.Status + ' · ' + (p.Steps ? p.Steps.length : 0) + (lang === 'zh' ? ' 步' : ' steps') + (p.ViaPending ? ' (pending)' : '');
+  out.appendChild(hdr);
+  (p.Steps || []).forEach((s, i) => {
+    const el = document.createElement('div'); el.className = 'item';
+    const body = document.createElement('div'); body.className = 'item-body';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = '#' + (i + 1) + ' · ' + (s.Layer || '') + ' · ' + (s.Grade || '') + ' · ' + (s.Relation || '');
+    const txt = document.createElement('div'); txt.className = 'text';
+    txt.textContent = s.From + ' → ' + s.To + (s.How ? ' (' + s.How + ')' : '');
+    body.append(meta, txt); el.append(body); out.appendChild(el);
+  });
+}
+$('keyWizBtn').onclick = () => { const c = $('keyWizCard'); c.style.display = c.style.display === 'none' ? 'block' : 'none'; };
+$('genSharesBtn').onclick = async () => {
+  const r = await fetch('/api/key/split', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+  if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
+  const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
+  (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
+  $('keyWizMsg').textContent = lang === 'zh' ? '请将 3 份分别抄录/存放在不同位置（任意 2 份即可恢复，单份零泄露）' : 'Store these 3 shares in separate places (any 2 recover your key; 1 reveals nothing).';
+};
+$('verifySharesBtn').onclick = async () => {
+  const r = await fetch('/api/key/verify-recovery', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({share_a: $('shA').value, share_b: $('shB').value}) });
+  if (!r.ok) { $('keyWizMsg').textContent = (lang === 'zh' ? '校验失败：' : 'Verify failed: ') + await r.text(); return; }
+  const d = await r.json();
+  $('keyWizMsg').textContent = d.matched ? (lang === 'zh' ? '验证通过：这两份份额可 100% 精确恢复当前主密钥' : 'Verified: these 2 shares recover your exact active vault key.') : (lang === 'zh' ? '不匹配：恢复出的密钥与当前库不一致' : 'Mismatch: recovered key does not match current vault.');
+};
+$('starterCartBtn').onclick = async () => {
+  const r = await fetch('/api/cosmos/starter', { method: 'POST' });
+  if (!r.ok) { $('cosmosMsg').textContent = await r.text(); return; }
+  const d = await r.json(); $('cosmosMsg').textContent = T().cartOk(d); initCosmos();
+};
+$('forgeToggleBtn').onclick = () => { const b = $('forgeBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+async function runForge(download) {
+  const name = $('forgeName').value.trim(), content = $('forgeText').value;
+  if (!name || !content.trim()) { $('cosmosMsg').textContent = lang === 'zh' ? '请填写卡带名与因果条目' : 'Enter cartridge name and causal lines'; return; }
+  const r = await fetch('/api/cosmos/pack', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, content, download}) });
+  if (!r.ok) { $('cosmosMsg').textContent = (lang === 'zh' ? '铸造失败：' : 'Forge failed: ') + await r.text(); return; }
+  if (download) {
+    const blob = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') + '.xyz'; a.click(); URL.revokeObjectURL(a.href);
+    $('cosmosMsg').textContent = lang === 'zh' ? '已铸造、热插拔并导出 .xyz 因果卡带' : 'Forged, mounted & downloaded .xyz cartridge';
+  } else {
+    const d = await r.json(); $('cosmosMsg').textContent = T().cartOk(d);
+  }
+  initCosmos();
+}
+$('forgeMountBtn').onclick = () => runForge(false);
+$('forgeDlBtn').onclick = () => runForge(true);
+$('connectAIBtn').onclick = async () => {
+  const card = $('connectAICard');
+  const show = card.style.display === 'none';
+  card.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  $('aiCfgOut').value = '';
+  $('aiCfgMsg').textContent = '';
+  $('copyAICfgBtn').disabled = true;
+  $('connectAIBtn').disabled = true;
+  try {
+    const r = await fetch('/api/mcp-config');
+    if (!r.ok) throw new Error('MCP config unavailable');
+    $('aiCfgOut').value = await r.text();
+    $('copyAICfgBtn').disabled = false;
+    $('aiCfgMsg').textContent = lang === 'zh' ? '粘贴到 Claude Desktop / Cursor 的 MCP 配置文件即可生效（含本地无锚点哈希链审计）' : 'Paste into Claude Desktop / Cursor MCP config (local unanchored hash-chain audit pre-enabled).';
+  } catch {
+    $('aiCfgMsg').textContent = lang === 'zh' ? '无法获取 MCP 配置，请重新打开记忆室再试。' : 'Could not load the MCP config. Reopen Studio and try again.';
+  } finally {
+    $('connectAIBtn').disabled = false;
+  }
+};
+$('copyAICfgBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText($('aiCfgOut').value); $('aiCfgMsg').textContent = lang === 'zh' ? '已复制 MCP 配置 JSON 到剪贴板' : 'Copied MCP config JSON to clipboard'; }
+  catch { $('aiCfgMsg').textContent = lang === 'zh' ? '请手动全选复制上方 JSON' : 'Select and copy the JSON above'; }
+};
+$('cosmosBtn').onclick = traceCosmos;
+$('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
+applyLang();
+doSearch();
+initCosmos();
+</script>
+</body>
+</html>`

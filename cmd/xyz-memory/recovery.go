@@ -130,6 +130,9 @@ func prepareStartPaths(baseDir string) (keyPath, vaultDir string, err error) {
 	}
 	keyPath = filepath.Join(baseDir, "owner.key")
 	vaultDir = filepath.Join(baseDir, "vault")
+	if err := core.MkdirPrivate(vaultDir); err != nil {
+		return "", "", errPublish
+	}
 	if _, statErr := os.Lstat(keyPath); os.IsNotExist(statErr) {
 		if err := initialize(keyPath); err != nil {
 			return "", "", err

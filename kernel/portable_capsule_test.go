@@ -9,7 +9,12 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/zxx820102-create/xyz-kernel/kernel/capsule"
 )
+
+// Only the envelope tests need the uncompressed, partially checked payload.
+func verifyAndGunzipCapsule(raw []byte) ([]byte, error) { return capsule.VerifyAndGunzip(raw) }
 
 func TestUniversalXYZv2CollisionFixEd25519DAGAndZipSlipGuards(t *testing.T) {
 	dir := t.TempDir()
