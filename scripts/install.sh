@@ -35,11 +35,33 @@ target_digest() {
   fi
 }
 
+# Allow about five seconds without depending on timeout(1). Capture to a
+# file so a child inheriting stdout cannot hold the installer's pipe open.
+probe_version() {
+  "$TARGET" --version </dev/null >"$TMP/version" 2>/dev/null &
+  pid=$!
+  ticks=50
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$ticks" -eq 0 ]; then
+      kill -KILL "$pid" 2>/dev/null || :
+      wait "$pid" 2>/dev/null || :
+      return 1
+    fi
+    sleep 0.1
+    ticks=$((ticks - 1))
+  done
+  wait "$pid" 2>/dev/null || return 1
+  cat "$TMP/version"
+}
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
 # Check before downloading. A filename or usage message alone is ambiguous.
 before=$(target_digest "$@")
 if [[ -n $before ]]; then
   pattern='^xyz-memory [^[:space:]]+ \(github\.com/zxx820102-create/xyz-kernel\)$'
-  if ! current=$("$TARGET" --version </dev/null 2>/dev/null) || ! [[ $current =~ $pattern ]]; then
+  if ! current=$(probe_version) || ! [[ $current =~ $pattern ]]; then
     echo "Refusing to overwrite $TARGET: --version did not identify an xyz-kernel build." >&2
     echo "Set XYZ_INSTALL_DIR to a different directory or run bash scripts/install.sh --force to replace it." >&2
     exit 1
@@ -60,8 +82,6 @@ esac
 
 ASSET="xyz-memory-${OS}-${ARCH}"
 BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
 
 echo "Downloading ${ASSET} (${VERSION})..."
 curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"

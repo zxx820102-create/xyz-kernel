@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestInstallGuard(t *testing.T) {
@@ -46,10 +48,18 @@ cp "$HOME/${2##*/}" "$2"
 	write(filepath.Join(home, asset), release)
 	write(filepath.Join(home, "SHA256SUMS.txt"), fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(release)), asset))
 	install := func(flags ...string) (string, error) {
+		t.Helper()
+		// Bound the test itself, but never count its deadline as a refusal.
+		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
+		defer cancel()
 		args := append([]string{filepath.Join("..", "..", "scripts", "install.sh")}, flags...)
-		cmd := exec.Command("bash", args...)
+		cmd := exec.CommandContext(ctx, "bash", args...)
+		cmd.WaitDelay = time.Second
 		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + home + ":" + os.Getenv("PATH")}
 		out, err := cmd.CombinedOutput()
+		if ctx.Err() != nil {
+			t.Fatalf("installer failed to exit on its own: %v, %s", ctx.Err(), out)
+		}
 		return string(out), err
 	}
 
@@ -78,6 +88,24 @@ cp "$HOME/${2##*/}" "$2"
 		t.Fatalf("upgrade of %q: %v, %s", version.String(), err, out)
 	}
 	check(target, release)
+
+	// Even a matching version line is insufficient if the probe never exits.
+	// The temporary home disappears at test cleanup if the guard regresses.
+	hung := known + `echo "$*" >> "$HOME/calls"
+trap '' TERM
+while [ -d "$HOME" ]; do sleep 1; done
+`
+	write(filepath.Join(home, "calls"), "")
+	write(target, hung)
+	started := time.Now()
+	out, err = install()
+	exit, ok := err.(*exec.ExitError)
+	if !ok || exit.ExitCode() <= 0 || !strings.Contains(out, "XYZ_INSTALL_DIR") || !strings.Contains(out, "--force") {
+		t.Fatalf("expected a timed-out probe to be refused: %v, %s", err, out)
+	}
+	check(target, hung)
+	check(filepath.Join(home, "calls"), "--version\n")
+	t.Logf("hung --version refused in %v (exit %d)", time.Since(started), exit.ExitCode())
 
 	// A different program can appear while the release is downloading.
 	write(target, known)
