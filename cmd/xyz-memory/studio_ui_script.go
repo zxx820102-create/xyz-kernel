@@ -311,8 +311,21 @@ $('connectAIBtn').onclick = async () => {
   const show = card.style.display === 'none';
   card.style.display = show ? 'block' : 'none';
   if (!show) return;
-  const r = await fetch('/api/mcp-config');
-  if (r.ok) { $('aiCfgOut').value = await r.text(); $('aiCfgMsg').textContent = lang === 'zh' ? '粘贴到 Claude Desktop / Cursor 的 MCP 配置文件即可生效（含本地无锚点哈希链审计）' : 'Paste into Claude Desktop / Cursor MCP config (local unanchored hash-chain audit pre-enabled).'; }
+  $('aiCfgOut').value = '';
+  $('aiCfgMsg').textContent = '';
+  $('copyAICfgBtn').disabled = true;
+  $('connectAIBtn').disabled = true;
+  try {
+    const r = await fetch('/api/mcp-config');
+    if (!r.ok) throw new Error('MCP config unavailable');
+    $('aiCfgOut').value = await r.text();
+    $('copyAICfgBtn').disabled = false;
+    $('aiCfgMsg').textContent = lang === 'zh' ? '粘贴到 Claude Desktop / Cursor 的 MCP 配置文件即可生效（含本地无锚点哈希链审计）' : 'Paste into Claude Desktop / Cursor MCP config (local unanchored hash-chain audit pre-enabled).';
+  } catch {
+    $('aiCfgMsg').textContent = lang === 'zh' ? '无法获取 MCP 配置，请重新打开记忆室再试。' : 'Could not load the MCP config. Reopen Studio and try again.';
+  } finally {
+    $('connectAIBtn').disabled = false;
+  }
 };
 $('copyAICfgBtn').onclick = async () => {
   try { await navigator.clipboard.writeText($('aiCfgOut').value); $('aiCfgMsg').textContent = lang === 'zh' ? '已复制 MCP 配置 JSON 到剪贴板' : 'Copied MCP config JSON to clipboard'; }
