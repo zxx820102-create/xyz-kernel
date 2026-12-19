@@ -181,6 +181,34 @@ def verify_xyz_file(path: str) -> None:
         if not ed25519_verify(pub, ("xyz-sig-v2|" + obj["root_merkle_hex"]).encode(), sig):
             raise ValueError("ERR_XYZ_INVALID_ED25519_SIG")
 
+    author_pub_bytes = pub if signed else b""
+    cosigs = obj.get("co_signatures") or []
+    seen_cosigners = set()
+    for cs in cosigs:
+        role = cs.get("role", "")
+        if not role:
+            raise ValueError("ERR_XYZ_COSIG_EMPTY_ROLE")
+        cpub_hex = cs.get("signer_pub_hex", "")
+        try:
+            cpub = bytes.fromhex(cpub_hex)
+        except ValueError:
+            cpub = b""
+        if len(cpub) != 32:
+            raise ValueError("ERR_XYZ_BAD_COSIG_PUBKEY")
+        if author_pub_bytes and hmac.compare_digest(author_pub_bytes, cpub):
+            raise ValueError("ERR_XYZ_COSIG_MUST_BE_NON_AUTHOR")
+        if cpub in seen_cosigners:
+            raise ValueError("ERR_XYZ_COSIG_DUPLICATE_SIGNER")
+        seen_cosigners.add(cpub)
+        try:
+            csig = bytes.fromhex(cs.get("sig_hex", ""))
+        except ValueError:
+            csig = b""
+        if len(csig) != 64:
+            raise ValueError("ERR_XYZ_BAD_COSIG")
+        if not ed25519_verify(cpub, ("xyz-cosig-v2|" + obj["root_merkle_hex"] + "|" + role).encode(), csig):
+            raise ValueError("ERR_XYZ_INVALID_COSIG")
+
     for hhex, b64 in (obj.get("blobs") or {}).items():
         data = base64.b64decode(b64)
         if hashlib.sha256(data).hexdigest() != hhex:

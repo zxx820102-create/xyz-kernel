@@ -199,7 +199,11 @@ func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) err
 		}
 		return serveMCP(vd, k, cosmosPath, stdin, out)
 	}
-	return serveStudio(vd, k, o.listen, out, outTTY && !o.noOpen)
+	autoOpen := shouldAutoOpen(outTTY, o.noOpen)
+	if o.listen == "" && tryReuseRunningStudio(vd, out, autoOpen) {
+		return nil
+	}
+	return serveStudio(vd, k, o.listen, out, autoOpen)
 }
 
 func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {

@@ -42,7 +42,7 @@ def collect(spec):
         package, name, area = case["package"], case["test"], case["area"]
         key = (package, name)
         if (not re.fullmatch(r"Test[A-Za-z0-9_]+", name) or key in required
-                or package not in ("kernel", "cmd/xyz-hyper", "cmd/xyz-memory") or not area):
+                or package not in ("kernel", "kernel/capsule", "cmd/xyz-hyper", "cmd/xyz-memory") or not area):
             raise ValueError("Invalid or duplicate regression")
         required[key] = area
     if not required:
@@ -113,7 +113,7 @@ def run():
     initial = snapshot()
     pattern = "^(" + "|".join(sorted({n for _, n in wanted})) + ")$"
     argv = ["go", "test", "-count=1", "-race", "-json", "-run", pattern,
-            "./cmd/xyz-hyper", "./kernel", "./cmd/xyz-memory"]
+            "./cmd/xyz-hyper", "./kernel", "./kernel/capsule", "./cmd/xyz-memory"]
     proc = subprocess.run(argv, stdout=subprocess.PIPE,
                           env=dict(os.environ, XYZ_FAMILY_REQUIRED="1", GOWORK="off",
                                    GOFLAGS="", GOPROXY="off", GOTOOLCHAIN="local"))

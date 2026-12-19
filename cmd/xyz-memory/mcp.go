@@ -140,9 +140,16 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 		} `json:"arguments"`
 	}
 	if err := json.Unmarshal(raw, &call); err != nil {
+		recordMCPAuditEvent("invalid_params", false)
 		return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "invalid params"}}
 	}
-	switch call.Name {
+	resp := dispatchMCPToolCall(dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
+	recordMCPAuditEvent(call.Name, resp.Error == nil)
+	return resp
+}
+
+func dispatchMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, name, query, source string, limit int, target, mode, capName string) mcpResponse {
+	switch name {
 	case "xyz_memory_stats":
 		res, err := vaultStatsDir(dir, key)
 		if err != nil {
@@ -151,14 +158,13 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 		summary, _ := json.Marshal(map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource})
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
 	case "xyz_memory_search":
-		limit := call.Arguments.Limit
 		if limit <= 0 {
 			limit = 10
 		}
 		if limit > 50 {
 			limit = 50
 		}
-		res, err := searchVaultDir(dir, key, call.Arguments.Query, call.Arguments.Source, limit)
+		res, err := searchVaultDir(dir, key, query, source, limit)
 		if err != nil {
 			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
@@ -177,7 +183,7 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 		if cosmosPath == "" {
 			return mcpErrorResp(id, mcpErrInvalidParams, "no cosmos.xyz capsule attached")
 		}
-		return handleMCPCosmosPath(dir, cosmosPath, id, call.Arguments.Capsule, call.Arguments.Target, call.Arguments.Mode)
+		return handleMCPCosmosPath(dir, cosmosPath, id, capName, target, mode)
 	default:
 		return mcpErrorResp(id, mcpErrInvalidParams, "unknown tool")
 	}

@@ -75,5 +75,15 @@
   {"area": "memory-global-hotplug", "package": "cmd/xyz-memory", "test": "TestStudioCartridgeHotPlugAndGlobalRedaction"},
   {"area": "memory-forge-and-key-wizard", "package": "cmd/xyz-memory", "test": "TestStudioKeyWizardAndCartridgeForge"},
   {"area": "architecture-hourglass-ring-guard", "package": "cmd/xyz-hyper", "test": "TestHourglassRingGuardEnforcesDAG"},
-  {"area": "enterprise-trusted-signer-allowlist", "package": "cmd/xyz-memory", "test": "TestTrustedSignerAllowlistEnforcesEd25519"}
+  {"area": "enterprise-trusted-signer-allowlist", "package": "cmd/xyz-memory", "test": "TestTrustedSignerAllowlistEnforcesEd25519"},
+  {"area": "ring0-capsule-cosign", "package": "kernel/capsule", "test": "TestCapsuleRing0AndMultiReviewerCoSign"},
+  {"area": "mcp-local-hash-chain-audit", "package": "cmd/xyz-memory", "test": "TestMCPAuditHashChainTamperDetect"},
+  {"area": "local-capability-card-discovery", "package": "cmd/xyz-memory", "test": "TestLocalCapabilityCardWellKnownEndpoint"},
+  {"area": "ring0-pqc-crypto-agility", "package": "kernel/capsule", "test": "TestCapsulePQCCryptoAgilitySlot"},
+  {"area": "studio-oneclick-mcp-connect", "package": "cmd/xyz-memory", "test": "TestStudioOneClickMCPConfigEndpoint"},
+  {"area": "studio-starter-cartridge", "package": "cmd/xyz-memory", "test": "TestStudioStarterCartridgeOneClickMount"},
+  {"area": "studio-barrow-efficiency", "package": "cmd/xyz-memory", "test": "TestStudioBarrowEfficiencyEndpoint"},
+  {"area": "studio-sphere-ux-hardening", "package": "cmd/xyz-memory", "test": "TestStudioDefaultPortFallbackOnDoubleLaunch"},
+  {"area": "studio-adversarial-multilingual-concurrency", "package": "cmd/xyz-memory", "test": "TestAdversarialMultilingualAndConcurrency"},
+  {"area": "studio-single-instance-reuse", "package": "cmd/xyz-memory", "test": "TestStudioSingleInstanceReuseAndStaleCleanup"}
 ]

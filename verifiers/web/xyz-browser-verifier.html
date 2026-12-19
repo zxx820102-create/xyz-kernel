@@ -53,6 +53,24 @@ async function verifySignature(obj,root) {
   if(!ok) throw new Error('ERR_XYZ_INVALID_ED25519_SIG');
   return true;
 }
+async function verifyCoSignatures(obj,root) {
+  const list = Array.isArray(obj.co_signatures) ? obj.co_signatures : [];
+  const seen = new Set();
+  const authorHex = obj.signer_pub_hex ? toHex(decodeHex(obj.signer_pub_hex,32,'ERR_XYZ_BAD_PUBKEY')) : '';
+  for (const cs of list) {
+    if (!cs || !cs.role) throw new Error('ERR_XYZ_COSIG_EMPTY_ROLE');
+    const pub=decodeHex(cs.signer_pub_hex,32,'ERR_XYZ_BAD_COSIG_PUBKEY');
+    const canonPub=toHex(pub);
+    if (authorHex && authorHex === canonPub) throw new Error('ERR_XYZ_COSIG_MUST_BE_NON_AUTHOR');
+    if (seen.has(canonPub)) throw new Error('ERR_XYZ_COSIG_DUPLICATE_SIGNER');
+    seen.add(canonPub);
+    const sig=decodeHex(cs.sig_hex,64,'ERR_XYZ_BAD_COSIG');
+    const key=await crypto.subtle.importKey('raw',pub,'Ed25519',false,['verify']);
+    const ok=await crypto.subtle.verify('Ed25519',key,sig,enc.encode('xyz-cosig-v2|'+root+'|'+cs.role));
+    if(!ok) throw new Error('ERR_XYZ_INVALID_COSIG');
+  }
+  return list.length;
+}
 function toHex(buf) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
 }
@@ -127,6 +145,7 @@ async function verifyXYZ(file) {
     const wantRoot = await computeRootV2(obj.branches);
     if (wantRoot !== obj.root_merkle_hex) throw new Error('ERR_XYZ_ROOT_TAMPERED');
     const signed=await verifySignature(obj,wantRoot);
+    const cosigCount=await verifyCoSignatures(obj,wantRoot);
     let blobOK = 0;
     for (const [h, b64] of Object.entries(obj.blobs || {})) {
       const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -136,7 +155,7 @@ async function verifyXYZ(file) {
     const ms = (performance.now() - t0).toFixed(2);
     if(check!==currentCheck) return;
     out.className = 'ok';
-    out.textContent = `XYZ v2.0 · 本地校验结果\n文件: ${file.name} (${raw.length} B)\n耗时: ${ms} ms\n分支数: ${obj.branches.length} | 内容块校验: ${blobOK} 个\n分支根: ${wantRoot}\n摘要一致。签名: ${signed?'Ed25519 根签名有效，公钥归属未核实。\n公钥: '+obj.signer_pub_hex:'未签名，无法确认作者。'}`;
+    out.textContent = `XYZ v2.0 · 本地校验结果\n文件: ${file.name} (${raw.length} B)\n耗时: ${ms} ms\n分支数: ${obj.branches.length} | 内容块校验: ${blobOK} 个\n分支根: ${wantRoot}\n摘要一致。签名: ${signed?'Ed25519 根签名有效，公钥归属未核实。\n公钥: '+obj.signer_pub_hex:'未签名，无法确认作者。'} | 非作者联署: ${cosigCount} 份`;
   } catch (e) {
     if(check!==currentCheck) return;
     out.className = 'err';

@@ -216,6 +216,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	var mu sync.Mutex
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleStudioRoot(token))
+	mux.HandleFunc("/.well-known/agent-card.json", handleWellKnownAgentCard(dir))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
@@ -225,8 +226,11 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/cosmos/path", handleStudioCosmosPath(dir, token))
 	mux.HandleFunc("/api/cosmos/install", handleStudioCosmosInstall(dir, token))
 	mux.HandleFunc("/api/cosmos/pack", handleStudioCosmosPack(dir, token))
+	mux.HandleFunc("/api/cosmos/starter", handleStudioStarterCartridge(dir, token))
 	mux.HandleFunc("/api/key/split", handleStudioKeySplit(key, token))
 	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
+	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token))
+	mux.HandleFunc("/api/efficiency", handleStudioEfficiency(dir, key, token))
 	return mux
 }
 
@@ -238,7 +242,8 @@ func studioAuthed(r *http.Request, token string) bool {
 }
 
 func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
-	if listen == "" {
+	defaultPort := listen == ""
+	if defaultPort {
 		listen = "127.0.0.1:8798"
 	}
 	if !isLoopbackAddr(listen) {
@@ -250,10 +255,16 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	}
 	tok := hex.EncodeToString(raw[:])
 	ln, err := net.Listen("tcp", listen)
+	if err != nil && defaultPort {
+		ln, err = net.Listen("tcp", "127.0.0.1:0")
+	}
 	if err != nil {
 		return nil, nil, err
 	}
 	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), tok)
+	if defaultPort {
+		writeStudioSession(dir, url, tok)
+	}
 	fmt.Fprintf(out, "XYZ 主权记忆室已就绪（仅本机）：%s\n", url)
 	if autoOpen {
 		_ = openBrowserFn(url)

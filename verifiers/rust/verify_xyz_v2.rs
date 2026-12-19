@@ -3,7 +3,7 @@
 //   1. 8-byte magic "XYZ2\x00\x00\x00\x02" & constant-time 32-byte Outer SHA-256
 //   2. Pure Rust RFC 1952/1951 multi-member Gunzip with hard 64 MiB bomb cap (ERR_XYZ_GZIP_BOMB_LIMIT_EXCEEDED)
 //   3. Strict JSON parse + format_version == "xyz-v2-universal"
-//   4. RFC 9162 length-prefixed 2-level Merkle root (ERR_XYZ_ROOT_TAMPERED)
+//   4. n-ary single-layer root borrowing RFC 9162 0x00/0x01 prefixes (ERR_XYZ_ROOT_TAMPERED)
 //   5. Pure Rust RFC 8032 Ed25519 signature verification when signed (ERR_XYZ_INVALID_ED25519_SIG)
 //   6. Base64 decode + per-blob SHA-256 content-address verification (ERR_XYZ_BLOB_TAMPERED)
 use std::collections::BTreeMap;
@@ -871,6 +871,7 @@ fn verify_file(path: &str) -> Result<String, String> {
     let pub_hex = j_str(&obj, "signer_pub_hex");
     let sig_hex = j_str(&obj, "sig_hex");
     let signed = !pub_hex.is_empty() || !sig_hex.is_empty();
+    let mut author_pub_arr: Option<[u8; 32]> = None;
     if signed {
         let pub_v = hex_decode(pub_hex).ok_or("ERR_XYZ_BAD_PUBKEY")?;
         if pub_v.len() != 32 { return Err("ERR_XYZ_BAD_PUBKEY".into()); }
@@ -881,6 +882,32 @@ fn verify_file(path: &str) -> Result<String, String> {
         let sig_arr: [u8; 64] = sig_v.try_into().unwrap();
         if !ed25519_verify(&pub_arr, msg.as_bytes(), &sig_arr) {
             return Err("ERR_XYZ_INVALID_ED25519_SIG".into());
+        }
+        author_pub_arr = Some(pub_arr);
+    }
+
+    let mut cosig_count = 0usize;
+    if let Some(JVal::Arr(cosigs)) = obj.get("co_signatures") {
+        let mut seen: std::collections::BTreeSet<[u8; 32]> = std::collections::BTreeSet::new();
+        for item in cosigs {
+            let cm = match item { JVal::Obj(m) => m, _ => return Err("ERR_XYZ_BAD_COSIG".into()) };
+            let role = j_str(cm, "role");
+            if role.is_empty() { return Err("ERR_XYZ_COSIG_EMPTY_ROLE".into()); }
+            let cpub_v = hex_decode(j_str(cm, "signer_pub_hex")).ok_or("ERR_XYZ_BAD_COSIG_PUBKEY")?;
+            if cpub_v.len() != 32 { return Err("ERR_XYZ_BAD_COSIG_PUBKEY".into()); }
+            let cpub_arr: [u8; 32] = cpub_v.try_into().unwrap();
+            if let Some(ap) = author_pub_arr {
+                if ct_eq(&ap, &cpub_arr) { return Err("ERR_XYZ_COSIG_MUST_BE_NON_AUTHOR".into()); }
+            }
+            if !seen.insert(cpub_arr) { return Err("ERR_XYZ_COSIG_DUPLICATE_SIGNER".into()); }
+            let csig_v = hex_decode(j_str(cm, "sig_hex")).ok_or("ERR_XYZ_BAD_COSIG")?;
+            if csig_v.len() != 64 { return Err("ERR_XYZ_BAD_COSIG".into()); }
+            let cmsg = format!("xyz-cosig-v2|{}|{}", got_root, role);
+            let csig_arr: [u8; 64] = csig_v.try_into().unwrap();
+            if !ed25519_verify(&cpub_arr, cmsg.as_bytes(), &csig_arr) {
+                return Err("ERR_XYZ_INVALID_COSIG".into());
+            }
+            cosig_count += 1;
         }
     }
 
@@ -897,9 +924,9 @@ fn verify_file(path: &str) -> Result<String, String> {
     }
 
     Ok(format!(
-        "RUST ZERO-CRATE FULL VERIFIER PASS: {} ({}B) | branches={} | blobs={} | root={} | sig={} | verified in {:?}",
+        "RUST ZERO-CRATE FULL VERIFIER PASS: {} ({}B) | branches={} | blobs={} | root={} | sig={} | cosigs={} | verified in {:?}",
         path, raw.len(), branches.len(), blob_count, &want_root[..16],
-        if signed { "ed25519-verified" } else { "none" }, t0.elapsed()
+        if signed { "ed25519-verified" } else { "none" }, cosig_count, t0.elapsed()
     ))
 }
 
