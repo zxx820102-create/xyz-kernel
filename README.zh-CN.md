@@ -33,7 +33,7 @@
 ## 面向人类命运共同体的三圈螺旋演进
 
 XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着三圈正向螺旋持续生长：
-- **第一圈 · 个人主权记忆（此刻可用）**：每个人用 `xyz-memory studio` 与 `mcp` 把跨平台 AI 记忆加密带回自己电脑，说一次就不用再重复。
+- **第一圈 · 个人主权记忆（此刻可用）**：每个人用 `xyz-memory start` 与 `mcp` 把跨平台 AI 记忆加密带回自己电脑，说一次就不用再重复。
 - **第二圈 · 领域战队与互助网络（正在生长）**：家庭、医院、学校、科研组与开源社区通过 GitHub Discussions 和 PR 交换脱敏**经验胶囊**（问题 + 方法 + 证伪反例），共同打造各平台适配器与温柔好用的工具。
 - **第三圈 · 全人类共同进化底座（长期愿景）**：每发现一个真实问题就焊进自动化回归电路，每验证一项真实突破就跨越系统与模型和平向下共享——个体进化带动整体进化，整体进化反哺每一个普通人。
 
@@ -59,7 +59,7 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 | :--- | :--- | :--- |
 | **普通人 / 不会写代码** | 只想验真：单独保存 [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) 这一个文件（在仓库的 `verifiers/web/` 文件夹里，不在根目录），双击即可离线打开。想留住记忆：到 [v1.0.0-alpha.3 发布页](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3)（或更新的版本）下载对应系统的 `xyz-memory` 文件，直接运行 `xyz-memory start`。alpha.2 及更早的包没有 `start` 和 `key-split`，请不要用 | 不用装 Go，本机打开网页就能拖入笔记、加密保存与验真 |
 | **会写代码的人** | 装好 [Go ≥ 1.22](https://go.dev/dl/)，运行 `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start`（程序会装到 `$(go env GOPATH)/bin`） | 用最新源码，同一个记忆室 |
-| **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory studio` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
+| **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory start` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
 | **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
 | **查传导链的人** | 先 `make build`，再运行 `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv`（[合成示例](kernel/chain/README.md#human-reach)） | 看正典 B 图从根能到哪些人步终点，对照旧表沿上条回到 Z0 的结果 |
 | **想 Fork 造行业版 / 团队中 XYZ** | Fork 本仓，按自己行业定制界面或适配器，底层继续沿用 `.xyz` v2.0 与 `.xyze` 协议 | 自主演化不卡壳，好方法提炼成脱敏经验胶囊通过 PR 反哺大 XYZ |
@@ -95,7 +95,7 @@ flowchart LR
 
 | 螺旋层级 | 谁在参与 | 在 GitHub 怎么协作 | 彼此如何互助 |
 | :--- | :--- | :--- | :--- |
-| **小 XYZ（个人）** | 83 亿普通人、独立开发者、任何本地 AI 窗口 | 用 `xyz-memory studio` / `mcp` 在本机自由进化；按需 Fork 自己的定制版 | 改坏只影响自己，绝不拖垮他人；遇到好方法一键提炼脱敏经验胶囊 |
+| **小 XYZ（个人）** | 83 亿普通人、独立开发者、任何本地 AI 窗口 | 用 `xyz-memory start` / `mcp` 在本机自由进化；按需 Fork 自己的定制版 | 改坏只影响自己，绝不拖垮他人；遇到好方法一键提炼脱敏经验胶囊 |
 | **中 XYZ（领域/战队）** | 家庭、科研组、开源社区、各行业适配器团队 | 在 GitHub **Discussions** 讨论，用 `medium-xyz` / `memory-adapter` / `ai-agent-ready` 标签领任务提 PR | 帮个人把零散灵感沉淀成带反例、可复现的模块，并互相复核 |
 | **大 XYZ（公共底座）** | 全球维护者与跨模型独立复核者 | 合并 `main` 必须全绿通过 `make evidence`、0 外部依赖、0 泄露、0 告警与三系统 CI | 永远保持极简稳定，让所有小/中 XYZ 无缝互通、随时继承最新成果 |
 
@@ -150,7 +150,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
   }
 }
 ```
-- **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory studio`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，直接粘贴过去即可。
+- **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory start`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，直接粘贴过去即可。
 - **AI 爬虫与多智能体入口**：详见 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)。
 
 ---

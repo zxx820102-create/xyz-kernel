@@ -58,7 +58,8 @@ jobs:
           fail=0
           out="$(./dist/xyz-memory-linux-amd64 2>&1 || true)"
           for w in start key-split; do
-            if ! printf '%s\n' "$out" | grep -q "$w"; then echo "GATE FAIL: xyz-memory usage lacks '$w'"; fail=1; fi
+            # match the subcommand line itself ("  start ..."), not the word anywhere in the text (old builds mention "start" in studio's help line)
+            if ! printf '%s\n' "$out" | grep -qE "^  ${w}( |\$)"; then echo "GATE FAIL: xyz-memory usage lacks subcommand '$w'"; fail=1; fi
           done
           ./dist/xyz-hyper-linux-amd64 help >/dev/null 2>&1 || { echo "GATE FAIL: xyz-hyper help"; fail=1; }
           ./dist/xyz-hyper-linux-amd64 chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv >/dev/null || { echo "GATE FAIL: chain human-reach"; fail=1; }
@@ -69,3 +70,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          # alpha/beta tags are published as pre-release (same as alpha.1/alpha.2), never as "Latest"
+          prerelease: ${{ contains(github.ref_name, '-') }}
