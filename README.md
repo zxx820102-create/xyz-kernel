@@ -13,6 +13,8 @@
 
 *Own your life's AI memory across every app and model — encrypted locally, verifiable in 4 languages, and built so one person's verified insight helps all of humanity without risking anyone's privacy.*
 
+**What is this?** A free, open-source tool that keeps your AI chat history and notes in one encrypted folder on your own computer, so you can carry it from one AI app to another. Website: [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)
+
 </div>
 
 ---
@@ -31,7 +33,7 @@
 ## Spiral Evolution Toward a Shared Future for Humanity
 
 XYZ is designed as a peaceful, borderless public commons that evolves in three compounding spirals:
-- **Spiral 1 — Sovereign Personal Memory (Today)**: Every individual keeps their cross-AI memory encrypted on their own device (`xyz-memory studio` + `mcp`), free from vendor lock-in.
+- **Spiral 1 — Sovereign Personal Memory (Today)**: Every individual keeps their cross-AI memory encrypted on their own device (`xyz-memory start` + `mcp`), free from vendor lock-in.
 - **Spiral 2 — Mutual-Aid Guilds & Domain Adapters (Growing Now)**: Families, clinics, educators, researchers, and developers exchange privacy-stripped **Wisdom Capsules** (problem + method + falsifier) and build adapters via GitHub Discussions & PRs.
 - **Spiral 3 — Planetary Co-Evolution Commons (Long Horizon)**: Mistakes caught once are encoded into permanent regression circuits so humanity stops repeating them; breakthroughs verified across OSes and models flow peacefully back down to every person on Earth.
 
@@ -41,7 +43,7 @@ XYZ is designed as a peaceful, borderless public commons that evolves in three c
 
 Your most valuable thoughts, decisions, and work are currently fragmented across ChatGPT, Claude, Codex, local coding agents, and scattered files. Switch apps, switch models, or lose an account, and your continuity breaks.
 
-`xyz-kernel` provides an open, zero-dependency foundation for seven concrete guarantees:
+`xyz-kernel` provides an open, zero-dependency foundation for four concrete guarantees:
 - **Remember & Find (`xyz-memory`)**: Migrate exports from ChatGPT, Claude, Claude Code, Codex, and plain Markdown into AES-256-GCM encrypted, automatically multi-volume sharded `.xyze` vaults (`vol-0001.xyze`, ...) with cross-volume search and source-preserving deduplication.
 - **Verify Anywhere (`.xyz` v2.0)**: Bit-for-bit portable signed capsules verified identically by four independent implementations (Go, Python, zero-crate Rust, and Browser Web Crypto).
 - **Stay in Control**: Loopback-only local Studio (`127.0.0.1`), HttpOnly session cookies, per-owner revocation, and selective sanitized Markdown handoff/wisdom capsules (auto-redacting emails, local paths, and phone numbers).
@@ -55,10 +57,11 @@ Your most valuable thoughts, decisions, and work are currently fragmented across
 
 | Who You Are | Start in 30 Seconds | What You Get Immediately |
 | :--- | :--- | :--- |
-| **Everyday User (No Coding)** | Open offline [xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) or grab a prebuilt binary from GitHub **Releases** and run `xyz-memory studio` | Drag-and-drop encrypted local memory vault & offline verification with zero toolchain setup |
-| **Daily AI User (ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok)** | Launch `xyz-memory studio` or paste the 5-line local MCP config below | Search across all platforms locally, never lose continuity when switching AI apps |
+| **Everyday User (No Coding)** | Verify only: save the single file [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) (it lives in the `verifiers/web/` folder, not the repo root) and double-click it; it works offline. To keep memory: download the `xyz-memory` file for your system from the [v1.0.0-alpha.3 Releases page](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3) (or any newer release), then run `xyz-memory start`. Builds up to alpha.2 have no `start` or `key-split`, so do not use them | Drag-and-drop encrypted local memory vault & offline verification, no Go install needed |
+| **Developer (can run Go)** | Install [Go ≥ 1.22](https://go.dev/dl/), then `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start` (the binary lands in `$(go env GOPATH)/bin`) | The newest code, same Studio |
+| **Daily AI User (ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok)** | Launch `xyz-memory start` or paste the 5-line local MCP config below | Search across all platforms locally, never lose continuity when switching AI apps |
 | **AI Coding Agent** | Read [llms.txt](llms.txt) + [AGENTS.md](AGENTS.md), then run `make next` and `./bin/xyz-hyper hotspot` | Claim a conflict-free isolated worktree task and self-certify via `make evidence` |
-| **Chain explorer** | Run `xyz-hyper chain human-reach COSMOS-TIME.tsv --links LINKS.tsv` with [synthetic examples](kernel/chain/README.md#human-reach) | Check which human-related endpoints the root can reach in mode B and compare with the old parent links |
+| **Chain explorer** | After `make build`, run `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv` ([synthetic examples](kernel/chain/README.md#human-reach)) | Check which human-related endpoints the root can reach in mode B and compare with the old parent links |
 | **Domain / Team Builder (Fork)** | Fork this repo, build your domain UI or adapter while keeping `.xyz` v2.0 & `.xyze` compatibility | Full autonomy locally + clean upstream PRs via sanitized Wisdom Capsules |
 | **Security Auditor / Systems Engineer** | Run `make ci-local` and `bash scripts/family_handoff.sh` | Reproducible proof of zero external deps, 4-language tamper checks, fuzzing, and crash recovery |
 | **Non-Technical Contributor** | Join GitHub **Discussions**, translate docs, or test `/sanctuary` usability | Help shape calm, humane, accessible digital sovereignty for everyone |
@@ -96,7 +99,9 @@ Join via GitHub **Discussions** or filter Issues by `good first issue`, `small-x
 
 ## Quickstart: Local Sovereign Memory Studio
 
-Run all commands from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`).
+> **Back up your key right away.** `start` auto-creates a private key, `owner.key`. If it is lost, this memory can never be opened again. Right after the first `start`, run `key-split` (below) in a terminal and keep the 3 recovery shares in 3 different places. Key location: macOS `~/Library/Application Support/xyz-memory/owner.key`; Linux `${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key`; Windows `%AppData%\xyz-memory\owner.key`.
+
+If you downloaded a Release binary, skip step 1 and just run `xyz-memory start` (no Go needed). The steps below are for building from source: run them from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`; needs Go ≥ 1.22).
 
 ```bash
 # 1. Build the zero-dependency personal memory tool (pure Go stdlib)
@@ -106,8 +111,14 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 ./bin/xyz-memory start
 
 # Optional: split your key into 3 offline 2-of-3 recovery shares (give 1 to family, 1 on paper, 1 on USB!)
-./bin/xyz-memory key-split --key ~/.config/xyz-memory/owner.key
+# Run it in a real terminal (it refuses to print shares when piped). Use the key path for your system:
+#   macOS:   ~/Library/Application Support/xyz-memory/owner.key
+#   Linux:   ${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key
+#   Windows: %AppData%\xyz-memory\owner.key
+./bin/xyz-memory key-split --key "$HOME/Library/Application Support/xyz-memory/owner.key"   # macOS example
 ```
+
+`start` needs no flags. The lower-level `studio` command (and `mcp`) needs both `--key FILE` and `--dir DIR`; the vault that `start` uses sits next to the key, in a `vault` folder. If you are unsure, just use `start`.
 
 Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
@@ -132,7 +143,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
   }
 }
 ```
-- **Web & Mobile AI Clients** (ChatGPT, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Claude Web, Perplexity, Muse): open `xyz-memory studio`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** to paste only what you approve.
+- **Web & Mobile AI Clients** (ChatGPT, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Claude Web, Perplexity, Muse): open `xyz-memory start`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** to paste only what you approve.
 - **AI Crawler Index**: see [llms.txt](llms.txt) and [AGENTS.md](AGENTS.md).
 
 ---
