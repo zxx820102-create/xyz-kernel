@@ -1,7 +1,10 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -133,9 +136,40 @@ func TestClaimTermsBaseAndPaths(t *testing.T) {
 	if _, err := RunHardGate(root); err == nil || !strings.Contains(err.Error(), "fetch main") {
 		t.Fatalf("missing main silently passed: %v", err)
 	}
-	root = ttMiniRepo(t)
-	ttWrite(t, root, "new.md", term+"\n")
-	wantGateProblems(t, root, 1, "new.md:1:")
+}
+
+func TestGateSourceArchive(t *testing.T) {
+	const doc = "docs/history.md"
+	const table = "examples/cartridges/history.tsv"
+	root := changeRepo(t, map[string]string{
+		doc:   "post-" + "quantum\n",
+		table: chain.Header + "\n" + cartridgeLine("Z0", "撑"),
+	})
+	wantGateProblems(t, root, 0)
+	raw, err := gateGit(root, "archive", "--format=zip", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := t.TempDir()
+	for _, f := range z.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		b, err := fs.ReadFile(z, f.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ttWrite(t, pkg, f.Name, string(b))
+	}
+	// Without Git there is no evidence that the two historical lines are new.
+	wantGateProblems(t, pkg, 0)
+	// Original full-tree rules must still reject an unregistered number.
+	ttWrite(t, pkg, "cmd/xyz-hyper/a.go", "package main\nconst boast = 12345\n")
+	wantGateProblems(t, pkg, 1, "cmd/xyz-hyper/a.go:2:", "12345")
 }
 
 func TestClaimTermsAppendOnly(t *testing.T) {

@@ -4,6 +4,7 @@
   {"area": "claims", "package": "cmd/xyz-hyper", "test": "TestClaimTermsAppendOnly"},
   {"area": "claims", "package": "cmd/xyz-hyper", "test": "TestGateCartridgeVerdict"},
   {"area": "claims", "package": "cmd/xyz-hyper", "test": "TestGateCartridgeNewFile"},
+  {"area": "claims", "package": "cmd/xyz-hyper", "test": "TestGateSourceArchive"},
   {"area": "runtime-and-merge", "package": "kernel", "test": "TestNestedCowConflict"},
   {"area": "runtime-and-merge", "package": "kernel", "test": "TestNestedCowMaskedParent"},
   {"area": "runtime-and-merge", "package": "kernel", "test": "TestNestedCowImportedBaseline"},

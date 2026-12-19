@@ -242,16 +242,18 @@ func CheckClaims(repoRoot string) ([]string, error) {
 			problems = append(problems, fmt.Sprintf("%s:%d: claim %q has no row in docs/claims.tsv (register it with a source, or remove it)", hs[i].file, hs[i].line, hs[i].token))
 		}
 	}
-	changes, err := changedGateLines(repoRoot)
-	if err != nil {
-		return nil, err
+	if !isSourceArchive(repoRoot) {
+		changes, err := changedGateLines(repoRoot)
+		if err != nil {
+			return nil, err
+		}
+		extra, err := checkAddedTerms(repoRoot, changes, sourced)
+		if err != nil {
+			return nil, err
+		}
+		problems = append(problems, extra...)
+		problems = append(problems, checkCartridgeVerdicts(changes.added)...)
 	}
-	extra, err := checkAddedTerms(repoRoot, changes, sourced)
-	if err != nil {
-		return nil, err
-	}
-	problems = append(problems, extra...)
-	problems = append(problems, checkCartridgeVerdicts(changes.added)...)
 	sort.Strings(problems)
 	return problems, nil
 }

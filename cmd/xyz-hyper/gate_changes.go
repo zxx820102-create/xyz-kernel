@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,13 +63,15 @@ func gateFileAt(root, ref, path string) ([]byte, error) {
 	return gateGit(root, "show", ref+":"+path)
 }
 
+// A source archive has no baseline for added lines. Worktrees have a .git
+// file, and a broken checkout or a missing main ref must still fail.
+func isSourceArchive(root string) bool {
+	_, err := os.Lstat(filepath.Join(root, ".git"))
+	return os.IsNotExist(err)
+}
+
 func changedGateLines(root string) (gateChanges, error) {
 	var changes gateChanges
-	if _, err := os.Lstat(filepath.Join(root, ".git")); os.IsNotExist(err) {
-		// Source trees without Git metadata have no trusted history.
-		err = changes.scanTree(root)
-		return changes, err
-	}
 	base, err := gateBase(root)
 	if err != nil {
 		return changes, err
@@ -97,25 +98,6 @@ func changedGateLines(root string) (gateChanges, error) {
 		}
 	}
 	return changes, nil
-}
-
-func (g *gateChanges) scanTree(root string) error {
-	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == "bin" || d.Name() == "node_modules" || d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		return g.scanNew(root, filepath.ToSlash(rel))
-	})
 }
 
 func (g *gateChanges) scanNew(root, file string) error {

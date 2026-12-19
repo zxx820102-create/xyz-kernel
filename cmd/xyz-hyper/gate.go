@@ -190,5 +190,9 @@ func runGateCLI(repoRoot string) {
 		}
 		os.Exit(1)
 	}
-	fmt.Printf("XYZ HARD GATE PASS: 0 external deps | 0 doctor findings | 0 matched privacy tokens | required files present | scanned claims registered in docs/claims.tsv | new cartridge verdicts blank\n")
+	scope := "new cartridge verdicts blank"
+	if isSourceArchive(repoRoot) {
+		scope = "source archive without Git history, skipped checks for added terms and cartridge verdicts"
+	}
+	fmt.Printf("XYZ HARD GATE PASS: 0 external deps | 0 doctor findings | 0 matched privacy tokens | required files present | scanned claims registered in docs/claims.tsv | %s\n", scope)
 }
