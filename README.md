@@ -140,17 +140,20 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 ```
 
 ### Connect to Any AI App (Claude, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, DeepSeek, Kimi, Qwen, Grok, Muse)
-- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults locally without uploading raw history:
+- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults locally without uploading raw history (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
 ```json
 {
   "mcpServers": {
     "xyz-memory": {
-      "command": "/path/to/xyz-kernel/bin/xyz-memory",
-      "args": ["mcp", "--key", "/private/path/owner.key", "--dir", "/private/path/vault"]
+      "command": "/path/to/xyz-memory",
+      "args": ["mcp"]
     }
   }
 }
 ```
+- **Dual-Ark Cosmic History (`--cosmos cosmos.xyz`)**: Drop a verified public 138Ga ADR 0005 `cosmos.xyz` capsule next to your `vault/` folder (or pass `--cosmos FILE.xyz`) to unlock read-only `xyz_cosmos_reach` / `xyz_cosmos_path` MCP tools and the offline **138Ga Cosmic Causal Ruler** panel in Studio — strictly isolated from your encrypted `.xyze` private memory.
+- **Conflict-Free Cloud/Folder Sync**: Each encrypted volume is written as an immutable `vol-<UTC>-<hash>.xyze` chunk, so syncing your `vault/` folder via iCloud, Dropbox, OneDrive, or Syncthing across devices never collides.
+- **1-Line Verified Install (macOS / Linux)**: `bash scripts/install.sh` (verifies `SHA256SUMS.txt` before installing to `~/.local/bin/xyz-memory`).
 - **Web & Mobile AI Clients** (ChatGPT, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Claude Web, Perplexity, Muse): open `xyz-memory start`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** to paste only what you approve.
 - **AI Crawler Index**: see [llms.txt](llms.txt) and [AGENTS.md](AGENTS.md).
 

@@ -6,11 +6,16 @@
 x=./bin/xyz-hyper
 s=kernel/chain/testdata/small.tsv
 "$x" chain reach "$s"
+"$x" chain pack "$s" --out bin/cosmos.xyz
+"$x" chain verify bin/cosmos.xyz
+"$x" chain reach bin/cosmos.xyz
 "$x" chain gaps "$s" --mode A
 "$x" chain path "$s" 丁 --mode B
 "$x" chain reach "$s" --manifest > bin/prev.json
 "$x" chain check "$s" --prev bin/prev.json
 ```
+
+`pack` 按 [ADR 0005](../../docs/adr/0005-chain-in-kernel.md) 将收录双表（18 列 `edges.tsv`、`nodes.tsv`）与去本机路径的 `manifest.json` 打包进标准 `.xyz` v2.0 自证胶囊（单一分支 `cosmos-chain`，可经 Go / Python / 零 crate Rust / 浏览器 Web Crypto 四语言验真）。`verify` 与所有接受 `<src.tsv|cosmos.xyz>` 的查询子命令对 `.xyz` 胶囊实行 fail-closed 校验：外层 SHA-256、Merkle 根、严格三条目、清单摘要与双表逐字节重建一致后才出读数。
 
 `reach` 并报 A、B 和 Legacy。A 排除候选及非作者判空白行后重走。B 在全图走，分列 Regular 和 Pending。ViaPending 是必须经过待核行才能到达的常规步数，已包含在 Regular 里。Legacy 是对拍用旧合数。WishReach 按终点可达统计，ByVerdict 的空字符串表示空判。Cuts 里的 LostOtherSteps 不含屏蔽的那条边。Z0-2 即使缺失也会标注。详情见 [ADR 0005](../../docs/adr/0005-chain-in-kernel.md)。
 

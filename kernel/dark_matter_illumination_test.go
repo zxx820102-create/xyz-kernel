@@ -3,6 +3,8 @@ package kernel
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/zxx820102-create/xyz-kernel/kernel/gf256"
 )
 
 // TestDarkMatterTop4Elimination illuminates the remaining dark-matter functions
@@ -39,7 +41,7 @@ func TestDarkMatterTop4Elimination(t *testing.T) {
 				t.Fatalf("expected gfInv(0) panic")
 			}
 		}()
-		_ = gfInv(0)
+		_ = gf256.Inv(0)
 	}()
 
 	// DARK-MATTER #4: dialectic_sybil_guard.go stamp bit-floor guard

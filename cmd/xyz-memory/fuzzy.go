@@ -18,6 +18,14 @@ var bilingualConceptGroups = [][]string{
 	{"隐私", "私密", "主权", "privacy", "private", "sovereign"},
 	{"安全", "验真", "签名", "security", "verify", "signature"},
 	{"搜索", "检索", "查找", "search", "find", "query"},
+	{"代码", "源码", "程序", "缺陷", "code", "source", "bug", "fix"},
+	{"计划", "路线", "目标", "规划", "plan", "roadmap", "goal", "milestone"},
+	{"笔记", "日志", "记录", "备忘", "note", "notes", "journal", "memo"},
+	{"会议", "纪要", "总结", "复盘", "meeting", "summary", "review", "recap"},
+	{"钥匙", "密钥", "恢复", "口令", "key", "keys", "recovery", "password"},
+	{"家庭", "家人", "健康", "生活", "family", "home", "health", "life"},
+	{"学习", "研究", "论文", "知识", "study", "learn", "research", "paper"},
+	{"同步", "云盘", "设备", "共享", "sync", "cloud", "device", "share"},
 }
 
 func tokenizeLocal(s string) map[string]bool {

@@ -28,7 +28,7 @@ Go 取自 `healing-src`。原有 45 个测试函数都迁到 [kernel/healing](..
 
 同步时，其他节点不能新增署名本节点的愿，也不能改写已有愿的作者。本节点只在愿处于 `open` 时接收回应。已有回应或已经确认的愿会保留原回应和回执。
 
-**积分和爱指数的来源仍不可信。** 其他节点可以代造积分（`TimebankCredits`）和爱指数（`LoveIndex`），再经同步传入许愿人的节点。即使许愿人还没确认，这两个数也可能上升，不能据此认定互助已完成。来源校验另开卡处理。复现见 HEAL1c 红队报告 `VERIFY-HEAL1c.md` 第③节（`TestZZ3_ConfirmationSideEffectsForgeable`）。
+**积分和爱指数的来源校验已落地（A2CODE）：** 同伴报的 `TimebankCredits` 与 `LoveIndex` 一律不并入；本机仅在首次通过作者 Ed25519 v2 签名核验（覆盖 `id`、`offer_by`、`helper_name`、`note`）的确认记录时自行计一次积分（`+1.0`）与温暖指数（`+0.68`），未过签或篡改帮助者署名的确认自动降级（见 `kernel/p2p_care_verify.go`、`kernel/p2p_care_merge.go` 与 `kernel/p2p_care_a2code_test.go`）。
 
 ## 给明天的自己
 

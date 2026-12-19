@@ -52,6 +52,36 @@ func buildWisdomCapsule(dir string, key [32]byte, ids []string) (string, error) 
 	return b.String(), nil
 }
 
+// buildFailedLessonCapsule distills user-selected encrypted records into a privacy-redacted,
+// falsifier-enforced Negative-Knowledge (FailedLesson) capsule ready for Tri-Spiral FailedLessons.
+func buildFailedLessonCapsule(dir string, key [32]byte, ids []string) (string, error) {
+	byID, _, _, err := loadAllVolumeRecords(dir, key)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("# XYZ 负知识避坑胶囊（xyz.failed_lesson.v1 · 已自动脱敏）\n\n")
+	b.WriteString("- 协议定位：记录已验证的踩坑/死胡同/反例，防止 83 亿人与 AI 重复消耗\n")
+	b.WriteString("- 隐私门禁：已自动遮蔽邮箱、本机路径与手机号；原件仍锁在本地 .xyze\n")
+	b.WriteString("- 必备证伪条件（Falsifier）：请写明「在什么前提下此避坑结论会失效」\n")
+	b.WriteString("- 禁止重踩规则（Do-Not-Repeat）：可直接转化为回归测试或断言\n\n")
+	b.WriteString("## 脱敏踩坑记录\n")
+	count := 0
+	for _, id := range ids {
+		r, ok := byID[id]
+		if !ok {
+			continue
+		}
+		count++
+		clean := sanitizeForWisdom(strings.ReplaceAll(r["text"], "\n", " "))
+		fmt.Fprintf(&b, "- [%s | %s | id:%s] %s\n", r["source"], r["role"], id[:12], clean)
+	}
+	if count == 0 {
+		return "", errUnknown
+	}
+	return b.String(), nil
+}
+
 // importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
 // (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
 func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Writer) error {

@@ -64,5 +64,11 @@
   {"area": "memory", "package": "cmd/xyz-memory", "test": "TestInvalidCLI"},
   {"area": "storage", "package": "kernel", "test": "TestABPrivateWorkDirectory"},
   {"area": "storage", "package": "kernel", "test": "TestPrivateWriteSitesAreAclCovered"},
-  {"area": "search", "package": "kernel", "test": "TestBloomInvertedIndexTenThousandXPhaseTransition"}
+  {"area": "search", "package": "kernel", "test": "TestBloomInvertedIndexTenThousandXPhaseTransition"},
+  {"area": "chain-capsule", "package": "cmd/xyz-hyper", "test": "TestChainPackVerifyAndQueryCapsule"},
+  {"area": "chain-capsule", "package": "cmd/xyz-hyper", "test": "TestChainCapsuleFailClosedTamper"},
+  {"area": "memory-cosmos-mcp", "package": "cmd/xyz-memory", "test": "TestMCPCosmosCapsuleBridgeAndTamperReject"},
+  {"area": "memory-cosmos-studio", "package": "cmd/xyz-memory", "test": "TestStudioCosmosCausalRulerEndpoints"},
+  {"area": "memory-cosmos-cartridges", "package": "cmd/xyz-memory", "test": "TestMultiCapsuleCausalCartridgeDiscoveryAndCrossLookup"},
+  {"area": "memory-failed-lesson", "package": "cmd/xyz-memory", "test": "TestFailedLessonDistillerAndMCPMultiCartridge"}
 ]

@@ -79,7 +79,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := serveStudio(vaultDir, key, "0.0.0.0:8798", io.Discard); err != errLoopback {
+	if err := serveStudio(vaultDir, key, "0.0.0.0:8798", io.Discard, false); err != errLoopback {
 		t.Fatalf("expected errLoopback for 0.0.0.0, got %v", err)
 	}
 
@@ -211,7 +211,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 		t.Fatalf("expected bad addr false")
 	}
 	out.Reset()
-	srv, ln, err := listenStudio(vaultDir, key, "127.0.0.1:0", &out)
+	srv, ln, err := listenStudio(vaultDir, key, "127.0.0.1:0", &out, false)
 	if err != nil || srv == nil || !strings.Contains(out.String(), "/?token=") {
 		t.Fatalf("listenStudio: %v %q", err, out.String())
 	}

@@ -35,6 +35,8 @@ const studioHTML = `<!doctype html>
   .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:999px; display:none; align-items:center; gap:12px; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; }
   .bar.show { display:flex; }
   .msg { font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; }
+  .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#fdf4e7; border:1px solid #ead4b7; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#5e3f24; }
+  .tip code { background:rgba(184,93,59,.1); padding:1px 6px; border-radius:6px; font-size:12px; }
 </style>
 </head>
 <body>
@@ -46,6 +48,11 @@ const studioHTML = `<!doctype html>
     </div>
     <div class="pill" id="stats">加载中…</div>
   </header>
+
+  <div class="tip" id="keyTip">
+    <span>防丢提醒：首次使用请尽快在终端运行 <code>xyz-memory key-split</code> 备份 2-of-3 恢复份额（丢钥匙将无法解密）。分卷已采用无冲突命名，可直接放进网盘/Syncthing 跨设备同步。</span>
+    <button class="soft" id="dismissTip">知道了</button>
+  </div>
 
   <section class="card">
     <div class="drop" id="drop">拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）</div>
@@ -72,6 +79,19 @@ const studioHTML = `<!doctype html>
     <div class="msg" id="msg"></div>
   </section>
 
+  <section class="card" id="cosmosCard" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <strong>因果卡带尺（公开只读 · .xyz 已验真）</strong>
+      <span class="pill" id="cosmosMeta"></span>
+    </div>
+    <div class="row" style="margin-top:0">
+      <select id="cosmosCart" style="display:none"></select>
+      <input type="text" id="cosmosTarget" placeholder="输入任意节点名或 ID（如 人类神经元 / 核合成），离线追溯完整因果链…" />
+      <button class="primary" id="cosmosBtn">追溯因果链</button>
+    </div>
+    <div class="list" id="cosmosOut"></div>
+  </section>
+
   <section class="card">
     <div class="row" style="margin-top:0">
       <input type="text" id="q" placeholder="跨所有加密卷即时搜索关键词…" />
@@ -86,6 +106,7 @@ const studioHTML = `<!doctype html>
   <span id="selCount">已选 0 条</span>
   <button class="primary" id="copyBtn">复制安全交接摘录</button>
   <button class="soft" id="wisdomBtn">提炼脱敏经验胶囊</button>
+  <button class="soft" id="failedBtn">提炼避坑反例胶囊</button>
   <button class="soft" id="clearBtn">清空</button>
 </div>
 
@@ -169,7 +190,55 @@ $('wisdomBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(text); $('msg').textContent = '已复制脱敏经验胶囊（已自动遮蔽邮箱/路径/手机号），可安全反哺中/大 XYZ'; }
   catch { $('msg').textContent = text; }
 };
+$('failedBtn').onclick = async () => {
+  const r = await fetch('/api/failed-lesson', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [...selected]}) });
+  if (!r.ok) { $('msg').textContent = '提炼避坑胶囊失败'; return; }
+  const text = await r.text();
+  try { await navigator.clipboard.writeText(text); $('msg').textContent = '已复制脱敏负知识避坑胶囊（带证伪模板），可汇入中/大 XYZ 防止重复踩坑'; }
+  catch { $('msg').textContent = text; }
+};
+$('dismissTip').onclick = () => { $('keyTip').style.display = 'none'; try { localStorage.setItem('xyz_key_tip_seen', '1'); } catch {} };
+try { if (localStorage.getItem('xyz_key_tip_seen') === '1') $('keyTip').style.display = 'none'; } catch {}
+async function initCosmos() {
+  const r = await fetch('/api/cosmos/status');
+  if (!r.ok) return;
+  const d = await r.json();
+  if (!d.attached) return;
+  $('cosmosCard').style.display = 'block';
+  const carts = d.cartridges || [];
+  if (carts.length > 1) {
+    const sel = $('cosmosCart'); sel.replaceChildren();
+    const allOpt = document.createElement('option'); allOpt.value = ''; allOpt.textContent = '全部卡带 (' + carts.length + ' · 自动匹配)'; sel.appendChild(allOpt);
+    carts.forEach(c => { const o = document.createElement('option'); o.value = c.name; o.textContent = c.name + ' (' + c.nodes + ' 节点)'; sel.appendChild(o); });
+    sel.style.display = 'inline-block';
+  }
+  $('cosmosMeta').textContent = (carts.length > 1 ? carts.length + ' 张卡带 · ' : '') + 'B 图可达 ' + (d.b_reach && d.b_reach.Pct || '') + ' · ' + d.nodes + ' 节点 / ' + d.edges + ' 边 · Merkle ' + String(d.root_merkle_hex || '').slice(0, 12);
+}
+async function traceCosmos() {
+  const q = $('cosmosTarget').value.trim(); if (!q) return;
+  const out = $('cosmosOut'); out.replaceChildren();
+  const cart = $('cosmosCart').value || '';
+  const r = await fetch('/api/cosmos/path?mode=B&target=' + encodeURIComponent(q) + (cart ? '&capsule=' + encodeURIComponent(cart) : ''));
+  if (!r.ok) { const e = document.createElement('div'); e.className = 'sub'; e.textContent = '未找到或校验失败：' + await r.text(); out.appendChild(e); return; }
+  const p = await r.json();
+  const hitCart = r.headers.get('X-XYZ-Cartridge') || '';
+  const hdr = document.createElement('div'); hdr.className = 'sub';
+  hdr.textContent = (hitCart ? '[' + hitCart + '.xyz] ' : '') + '状态：' + p.Status + ' · 共 ' + (p.Steps ? p.Steps.length : 0) + ' 步' + (p.ViaPending ? '（含待核边）' : '');
+  out.appendChild(hdr);
+  (p.Steps || []).forEach((s, i) => {
+    const el = document.createElement('div'); el.className = 'item';
+    const body = document.createElement('div'); body.className = 'item-body';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = '#' + (i + 1) + ' · ' + (s.Layer || '') + ' · ' + (s.Grade || '') + ' · ' + (s.Relation || '');
+    const txt = document.createElement('div'); txt.className = 'text';
+    txt.textContent = s.From + ' → ' + s.To + (s.How ? '（' + s.How + '）' : '');
+    body.append(meta, txt); el.appendChild(body); out.appendChild(el);
+  });
+}
+$('cosmosBtn').onclick = traceCosmos;
+$('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
 doSearch();
+initCosmos();
 </script>
 </body>
 </html>`
