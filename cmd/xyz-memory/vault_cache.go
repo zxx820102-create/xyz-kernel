@@ -15,9 +15,13 @@ type volCacheKey struct {
 }
 
 type cachedVol struct {
-	size    int64
-	modNano int64
-	rows    []record
+	info os.FileInfo
+	rows []record
+}
+
+// Replaced volumes can have the same size and timestamp as the old file.
+func (v cachedVol) matches(info os.FileInfo) bool {
+	return os.SameFile(v.info, info) && v.info.Size() == info.Size() && v.info.ModTime().Equal(info.ModTime())
 }
 
 type vaultSnapshot struct {
@@ -42,6 +46,12 @@ type cachedVaultEntry struct {
 
 var defaultVaultCache = &vaultCache{entries: map[volCacheKey]*cachedVaultEntry{}}
 
+func (c *vaultCache) invalidate(dir string, key [32]byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.entries, volCacheKey{dir: filepath.Clean(dir), keyHash: sha256.Sum256(key[:])})
+}
+
 func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) {
 	vols, err := listVaultVolumes(dir)
 	if err != nil {
@@ -61,7 +71,7 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 			return nil, errPrivate
 		}
 		if ent != nil {
-			if prev, ok := ent.vols[vp]; ok && prev.size == fi.Size() && prev.modNano == fi.ModTime().UnixNano() {
+			if prev, ok := ent.vols[vp]; ok && prev.matches(fi) {
 				nextVols[vp] = prev
 				continue
 			}
@@ -74,7 +84,7 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 		if err != nil {
 			return nil, err
 		}
-		nextVols[vp] = cachedVol{size: fi.Size(), modNano: fi.ModTime().UnixNano(), rows: rows}
+		nextVols[vp] = cachedVol{info: fi, rows: rows}
 	}
 	snap, err := buildVaultSnapshot(vols, nextVols)
 	if err != nil {
@@ -94,7 +104,7 @@ func (e *cachedVaultEntry) matchesDisk(vols []string) bool {
 			return false
 		}
 		fi, err := os.Lstat(vp)
-		if err != nil || fi.Size() != prev.size || fi.ModTime().UnixNano() != prev.modNano {
+		if err != nil || !prev.matches(fi) {
 			return false
 		}
 	}

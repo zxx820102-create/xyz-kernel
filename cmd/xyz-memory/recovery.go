@@ -117,13 +117,20 @@ func writeRecoveredKey(path string, key [32]byte) error {
 	})
 }
 
+func defaultMemoryDir() (string, error) {
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(cfg, "xyz-memory"), nil
+}
+
 func prepareStartPaths(baseDir string) (keyPath, vaultDir string, err error) {
 	if baseDir == "" {
-		cfg, cErr := os.UserConfigDir()
-		if cErr != nil {
-			return "", "", cErr
+		baseDir, err = defaultMemoryDir()
+		if err != nil {
+			return "", "", err
 		}
-		baseDir = filepath.Join(cfg, "xyz-memory")
 	}
 	if err := core.MkdirPrivate(baseDir); err != nil {
 		return "", "", errPublish

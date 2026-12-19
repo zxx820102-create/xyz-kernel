@@ -146,6 +146,20 @@ func TestAtomicWritePrivateGetsRestricted(t *testing.T) {
 	}
 }
 
+func TestMkdirPrivateExclusive(t *testing.T) {
+	f := newFakeACL(t, sddlClean)
+	dir := filepath.Join(t.TempDir(), ".xyz-forget")
+	if err := MkdirPrivateExclusive(dir); err != nil {
+		t.Fatal(err)
+	}
+	if !f.restrictedBase(".xyz-forget", true) {
+		t.Fatal("new staging directory did not receive its private ACL")
+	}
+	if err := MkdirPrivateExclusive(dir); !os.IsExist(err) || len(f.restricted) != 1 {
+		t.Fatalf("must reject an existing directory without changing its ACL: %v, %v", err, f.restricted)
+	}
+}
+
 func TestMkdirPrivateOnlyTightensWhatItCreated(t *testing.T) {
 	f := newFakeACL(t, sddlClean)
 	existing := t.TempDir()

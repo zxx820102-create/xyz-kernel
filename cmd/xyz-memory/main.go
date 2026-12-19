@@ -24,6 +24,7 @@ var (
   find --in FILE.xyze            read a search term at the terminal, list matches
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
+  forget ID [--yes [--no-receipt] | --verify-receipt] [--key FILE --dir DIR]
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
@@ -31,14 +32,15 @@ var (
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run read-only MCP stdio server (0 flags uses start's default vault)`)
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only by default, XYZ_MCP_ALLOW_FORGET=1)`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )
 
 type options struct {
+	forgetOptions
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos string
-	noOpen                                                                     bool
+	noOpen, yes, verifyReceipt                                                 bool
 }
 
 func stripStartNoOpen(args []string) ([]string, bool) {
@@ -58,6 +60,9 @@ func stripStartNoOpen(args []string) ([]string, bool) {
 }
 
 func parse(args []string) (options, error) {
+	if len(args) > 0 && args[0] == "forget" {
+		return parseForget(args[1:])
+	}
 	args, noOpen := stripStartNoOpen(args)
 	if len(args) == 0 || len(args)%2 != 1 {
 		return options{}, errUsage
@@ -105,7 +110,7 @@ func parse(args []string) (options, error) {
 		}
 		flags[name] = value
 	}
-	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"], flags["--s1"], flags["--s2"], flags["--cosmos"], noOpen}
+	o := options{command: args[0], key: flags["--key"], in: flags["--in"], out: flags["--out"], id: flags["--id"], with: flags["--with"], dir: flags["--dir"], listen: flags["--listen"], from: flags["--from"], source: flags["--source"], s1: flags["--s1"], s2: flags["--s2"], cosmos: flags["--cosmos"], noOpen: noOpen}
 	if o.id != "" && !digest.MatchString(o.id) {
 		return options{}, errUsage
 	}
@@ -208,6 +213,8 @@ func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) err
 
 func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	switch o.command {
+	case "forget":
+		return runForget(o, key, out)
 	case "key-split":
 		return runKeySplit(key, out)
 	case "import-dir":
