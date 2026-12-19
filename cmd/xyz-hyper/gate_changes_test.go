@@ -80,6 +80,67 @@ func TestClaimTermsPQC(t *testing.T) {
 	wantGateProblems(t, root, 0)
 }
 
+func claimSourceRepo(t *testing.T, source string) string {
+	t.Helper()
+	root := changeRepo(t, nil)
+	const word = "WO" + "RM"
+	ttWrite(t, root, "README.md", "# demo\n"+word+"\n")
+	ttWrite(t, root, "docs/claims.tsv", word+"\tREADME.md:2\t"+source+"\t有出处\n")
+	return root
+}
+
+func TestClaimSourceIgnoredDirs(t *testing.T) {
+	const proof = "package demo\nimport \"testing\"\nfunc TestGhostSource(t *testing.T) {}\n"
+	for _, file := range []string{"testdata/g_test.go", "sub/vendor/pkg/g_test.go"} {
+		t.Run(file, func(t *testing.T) {
+			root := claimSourceRepo(t, "TestGhostSource")
+			ttWrite(t, root, file, proof)
+			wantGateProblems(t, root, 2, "is not an existing Test function", "README.md:2:")
+			ttWrite(t, root, "sub/g_test.go", proof)
+			wantGateProblems(t, root, 0)
+		})
+	}
+}
+
+func TestClaimSourceRawString(t *testing.T) {
+	root := claimSourceRepo(t, "TestRawGhost")
+	const file = "cmd/xyz-hyper/g_test.go"
+	const decl = "func TestRawGhost(t *testing.T) {}\n"
+	const code = "package main\nimport \"testing\"\nvar _ *testing.T\n" +
+		"const text = `\n" + decl + "`\n/*\n" + decl + "*/\n"
+	ttWrite(t, root, file, code)
+	wantGateProblems(t, root, 2, "is not an existing Test function", "README.md:2:")
+	ttWrite(t, root, file, code+decl)
+	wantGateProblems(t, root, 0)
+}
+
+func TestClaimSourceSignature(t *testing.T) {
+	root := t.TempDir()
+	ttWrite(t, root, "proof_test.go", `package demo
+import "testing"
+type helper struct{}
+func (helper) TestMethod(t *testing.T) {}
+func TestNoArgs() {}
+func TestTwo(a, b *testing.T) {}
+func TestValue(t testing.T) {}
+func TestWrong(t *testing.M) {}
+func TestReturn(t *testing.T) int { return 0 }
+func TestGeneric[P any](t *testing.T) {}
+func Testlower(t *testing.T) {}
+func TestNoBody(t *testing.T)
+func TestProof(t *testing.T) {}
+`)
+	ttWrite(t, root, "alias_test.go", "package demo\nimport tt \"testing\"\nfunc TestAlias(*tt.T) {}\n")
+	ttWrite(t, root, "dot_test.go", "package demo\nimport . \"testing\"\nfunc TestDot(t *T) {}\n")
+	ttWrite(t, root, "other_test.go", "package demo\nimport testing \"demo/mock\"\nfunc TestMock(t *testing.T) {}\n")
+	ttWrite(t, root, "_hidden_test.go", "package demo\nimport \"testing\"\nfunc TestHidden(t *testing.T) {}\n")
+	ttWrite(t, root, "broken_test.go", "package demo\nimport \"testing\"\nfunc TestBroken(t *testing.T) {}\nfunc (\n")
+	names := repoTestNames(root)
+	if len(names) != 3 || !names["TestProof"] || !names["TestAlias"] || !names["TestDot"] {
+		t.Fatalf("unexpected test declarations: %v", names)
+	}
+}
+
 func TestClaimTermsChangeScope(t *testing.T) {
 	const file = "docs/示例 file.txt"
 	const phrase = "企业" + "级"

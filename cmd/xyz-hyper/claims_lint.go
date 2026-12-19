@@ -22,12 +22,18 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // claimsUnsourcedCap is the number of registry rows allowed to carry the unsourced status. Only lower it.
@@ -53,7 +59,6 @@ var (
 		regexp.MustCompile(`(?i)\bpar` + `ity\b`),
 	}
 	claimTestNameRe = regexp.MustCompile(`\bTest[A-Za-z0-9_]+\b`)
-	claimTestDeclRe = regexp.MustCompile(`(?m)^func (Test[A-Za-z0-9_]+)\(`)
 )
 
 type claimHit struct {
@@ -173,23 +178,75 @@ func parseClaimRows(raw []byte) ([]claimRow, []string) {
 	return rows, problems
 }
 
+// Resolve the standard testing import in this file, including local aliases.
+func testingImportName(file *ast.File) string {
+	for _, imp := range file.Imports {
+		if path, err := strconv.Unquote(imp.Path.Value); err != nil || path != "testing" {
+			continue
+		}
+		if imp.Name == nil {
+			return "testing"
+		}
+		if imp.Name.Name != "_" {
+			return imp.Name.Name
+		}
+	}
+	return ""
+}
+
+func isClaimTest(fn *ast.FuncDecl, pkg string) bool {
+	suffix, ok := strings.CutPrefix(fn.Name.Name, "Test")
+	first, _ := utf8.DecodeRuneInString(suffix)
+	if !ok || suffix == "" || unicode.IsLower(first) {
+		return false
+	}
+	if fn.Recv != nil || fn.Body == nil || fn.Type.TypeParams != nil ||
+		fn.Type.Params.NumFields() != 1 || fn.Type.Results.NumFields() != 0 {
+		return false
+	}
+	ptr, ok := ast.Unparen(fn.Type.Params.List[0].Type).(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	switch typ := ast.Unparen(ptr.X).(type) {
+	case *ast.SelectorExpr:
+		id, ok := ast.Unparen(typ.X).(*ast.Ident)
+		return ok && id.Name == pkg && typ.Sel.Name == "T"
+	case *ast.Ident:
+		return pkg == "." && typ.Name == "T"
+	}
+	return false
+}
+
 func repoTestNames(repoRoot string) map[string]bool {
 	names := map[string]bool{}
+	fset := token.NewFileSet()
 	_ = filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
+		name := d.Name()
+		hidden := strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
 		if d.IsDir() {
-			if b := d.Name(); b == ".git" || b == "bin" || b == "node_modules" {
+			if p != repoRoot && (hidden || name == "testdata" || name == "vendor" || name == "bin" || name == "node_modules") {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if strings.HasSuffix(p, "_test.go") {
-			if raw, rerr := os.ReadFile(p); rerr == nil {
-				for _, m := range claimTestDeclRe.FindAllStringSubmatch(string(raw), -1) {
-					names[m[1]] = true
-				}
+		if hidden || !d.Type().IsRegular() || !strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil
+		}
+		pkg := testingImportName(file)
+		if pkg == "" {
+			return nil
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && isClaimTest(fn, pkg) {
+				names[fn.Name.Name] = true
 			}
 		}
 		return nil
