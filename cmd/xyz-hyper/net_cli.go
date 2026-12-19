@@ -23,13 +23,11 @@ import (
 func runUDPServer(listenAddr, secret, outFile string) {
 	addr, err := net.ResolveUDPAddr("udp", listenAddr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "resolve %s: %v\n", listenAddr, err)
-		os.Exit(1)
+		dieErr("resolve "+listenAddr, err)
 	}
 	conn, err := net.ListenUDP("udp", addr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "listen udp %s: %v\n", listenAddr, err)
-		os.Exit(1)
+		dieErr("listen udp "+listenAddr, err)
 	}
 	defer conn.Close()
 	_ = conn.SetReadBuffer(4 << 20)
@@ -108,8 +106,7 @@ func tryFinalizeUDPStream(sessionKey [32]byte, recv []core.XYZPacket, expectedGr
 		return false
 	}
 	if wErr := os.WriteFile(outFile, data, 0o644); wErr != nil {
-		fmt.Fprintf(os.Stderr, "write %s: %v\n", outFile, wErr)
-		os.Exit(1)
+		dieErr("write "+outFile, wErr)
 	}
 	fmt.Printf("RECEIVED 100%% PFS+RS VERIFIED STREAM: %dB (%d groups) -> %s (0-RTT recovered=%d shards)\n",
 		len(data), expectedGroups, outFile, recCnt)
@@ -121,26 +118,22 @@ func tryFinalizeUDPStream(sessionKey [32]byte, recv []core.XYZPacket, expectedGr
 func runUDPClient(targetAddr, secret, inFile string) {
 	data, err := os.ReadFile(inFile)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "read %s: %v\n", inFile, err)
-		os.Exit(1)
+		dieErr("read "+inFile, err)
 	}
 	addr, err := net.ResolveUDPAddr("udp", targetAddr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "resolve %s: %v\n", targetAddr, err)
-		os.Exit(1)
+		dieErr("resolve "+targetAddr, err)
 	}
 	conn, err := net.DialUDP("udp", nil, addr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "dial udp %s: %v\n", targetAddr, err)
-		os.Exit(1)
+		dieErr("dial udp "+targetAddr, err)
 	}
 	defer conn.Close()
 
 	sessionKey := performUDPClientHandshake(conn, secret)
 	pkts, nGroups, err := core.EncodeFECStream(sessionKey, data, core.StreamFECChunkSize, 8, 0.20)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "encode fec stream: %v\n", err)
-		os.Exit(1)
+		dieErr("encode fec stream", err)
 	}
 	for i, pkt := range pkts {
 		hdr := make([]byte, 27)
@@ -153,8 +146,7 @@ func runUDPClient(targetAddr, secret, inFile string) {
 		binary.LittleEndian.PutUint16(hdr[21:23], pkt.ParityCnt)
 		binary.LittleEndian.PutUint32(hdr[23:27], pkt.OrigLen)
 		if _, err := conn.Write(append(hdr, pkt.Ciphertext...)); err != nil {
-			fmt.Fprintf(os.Stderr, "udp write: %v\n", err)
-			os.Exit(1)
+			dieErr("udp write", err)
 		}
 		time.Sleep(150 * time.Microsecond)
 	}
@@ -164,12 +156,10 @@ func runUDPClient(targetAddr, secret, inFile string) {
 func performUDPClientHandshake(conn *net.UDPConn, secret string) [32]byte {
 	cliHS, err := core.NewEphemeralHandshake()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "x25519 init: %v\n", err)
-		os.Exit(1)
+		dieErr("x25519 init", err)
 	}
 	if _, err := conn.Write(append([]byte{0x01}, cliHS.Pub...)); err != nil {
-		fmt.Fprintf(os.Stderr, "send hello: %v\n", err)
-		os.Exit(1)
+		dieErr("send hello", err)
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	rep := make([]byte, 64)
@@ -180,8 +170,7 @@ func performUDPClientHandshake(conn *net.UDPConn, secret string) [32]byte {
 	}
 	sessionKey, err := cliHS.DeriveForwardSecretKey(rep[1:33], []byte(secret))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "pfs derive: %v\n", err)
-		os.Exit(1)
+		dieErr("pfs derive", err)
 	}
 	return sessionKey
 }
@@ -194,8 +183,7 @@ func runEvolutionCompass() {
 
 	tmp, err := os.MkdirTemp("", "xyz-evolve-*")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "tempdir: %v\n", err)
-		os.Exit(1)
+		dieErr("tempdir", err)
 	}
 	defer os.RemoveAll(tmp)
 
@@ -244,8 +232,7 @@ func runEvolutionCompass() {
 func runLocalSOCKS5(listenAddr string) {
 	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "socks5 listen %s: %v\n", listenAddr, err)
-		os.Exit(1)
+		dieErr("socks5 listen "+listenAddr, err)
 	}
 	defer ln.Close()
 	fmt.Printf("XYZ-HYPER ZERO-SIDE-EFFECT SOCKS5 LISTENER on %s (Ctrl+C for instant 0-residue stop)\n", listenAddr)
@@ -266,8 +253,7 @@ func runLocalSOCKS5(listenAddr string) {
 func runLiveNervousOrganism() {
 	tmpDir, err := os.MkdirTemp("", "xyz-nervous-*")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "nervous tmpdir failed: %v\n", err)
-		os.Exit(1)
+		dieErr("nervous tmpdir failed", err)
 	}
 	defer os.RemoveAll(tmpDir)
 
@@ -275,8 +261,7 @@ func runLiveNervousOrganism() {
 	_, _ = rand.Read(masterKey[:])
 	ns, err := core.BootCivilizationNervousSystem(tmpDir, core.EnvBalancedMac, &masterKey)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "nervous boot failed: %v\n", err)
-		os.Exit(1)
+		dieErr("nervous boot failed", err)
 	}
 	defer ns.Close()
 
@@ -291,13 +276,11 @@ func runLiveNervousOrganism() {
 
 	rcpt, err := ns.ProcessLiveRequest([]core.ConsentCapability{rootCap, childCap}, rootPub, "wish/heal", peerHS.Pub, "live-wish-1", []byte("interstellar-healing"), now)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "nervous request failed: %v\n", err)
-		os.Exit(1)
+		dieErr("nervous request failed", err)
 	}
 	gen0, gen5, err := ns.EvolveElitistSpiral(5, 8, 20261215)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "nervous evolution failed: %v\n", err)
-		os.Exit(1)
+		dieErr("nervous evolution failed", err)
 	}
 	audit, err := ns.SelfAuditOrganism(now)
 	if err != nil || !audit.Healthy {
@@ -306,8 +289,7 @@ func runLiveNervousOrganism() {
 	}
 	ab, err := core.RunControlledABEvolution(tmpDir, 4, 16)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "nervous A/B failed: %v\n", err)
-		os.Exit(1)
+		dieErr("nervous A/B failed", err)
 	}
 	fmt.Printf("========================================================================\n")
 	fmt.Printf("  XYZ CIVILIZATION NERVOUS SYSTEM LIVE PULSE (%s/%s)\n", runtime.GOOS, runtime.GOARCH)

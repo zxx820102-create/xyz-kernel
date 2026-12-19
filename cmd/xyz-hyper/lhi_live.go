@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
@@ -65,8 +64,7 @@ func registerLHIRoutes(mux *http.ServeMux, hub *sseHub) {
 		mu.Lock()
 		snap := snapshot()
 		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(snap)
+		writeWarmJSON(w, snap)
 	})
 
 	mux.HandleFunc("/api/lhi/event", func(w http.ResponseWriter, r *http.Request) {
@@ -105,8 +103,7 @@ func registerLHIRoutes(mux *http.ServeMux, hub *sseHub) {
 			Summary:   fmt.Sprintf("LHI 爱与疗愈指数 %.2f (%s, id=%s)", ledger.CurrentIndex, kind, ev.EventID[:8]),
 			Edges:     []string{"love_index_ledger.go->nervous_mesh_sync.go"},
 		})
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(snap)
+		writeWarmJSON(w, snap)
 	})
 }
 

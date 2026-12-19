@@ -187,7 +187,7 @@ func registerWarmWishRoutes(mux *http.ServeMux, node *core.P2PCareNode, self war
 		if err != nil {
 			body = cw
 		}
-		_ = json.NewEncoder(w).Encode(body)
+		writeWarmJSON(w, body)
 	})
 
 	mux.HandleFunc("/api/offer", func(w http.ResponseWriter, r *http.Request) {
@@ -226,7 +226,7 @@ func registerWarmWishRoutes(mux *http.ServeMux, node *core.P2PCareNode, self war
 			warmWriteError(w, err)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(cw)
+		writeWarmJSON(w, cw)
 	})
 
 	mux.HandleFunc("/api/confirm", func(w http.ResponseWriter, r *http.Request) {
@@ -259,7 +259,7 @@ func registerWarmWishRoutes(mux *http.ServeMux, node *core.P2PCareNode, self war
 			warmWriteError(w, err)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(cw)
+		writeWarmJSON(w, cw)
 	})
 }
 
@@ -290,8 +290,7 @@ func registerWarmCommunityRoutes(mux *http.ServeMux, node *core.P2PCareNode, dat
 		return bounties, guild
 	}
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(buildWarmStatePayload(node, &mu, currentBooks, dm, commons))
+		writeWarmJSON(w, buildWarmStatePayload(node, &mu, currentBooks, dm, commons))
 	})
 
 	mux.HandleFunc("/api/bounty/post", func(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +318,7 @@ func registerWarmCommunityRoutes(mux *http.ServeMux, node *core.P2PCareNode, dat
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(bt)
+		writeWarmJSON(w, bt)
 	})
 
 	mux.HandleFunc("/api/guild/verify", func(w http.ResponseWriter, r *http.Request) {
@@ -346,7 +345,7 @@ func registerWarmCommunityRoutes(mux *http.ServeMux, node *core.P2PCareNode, dat
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+		writeWarmJSON(w, map[string]bool{"ok": true})
 	})
 
 	registerWarmGuildChatRoutes(mux, &mu, func() *core.GroupCircle { return guild.Circle })

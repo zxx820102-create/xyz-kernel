@@ -234,8 +234,7 @@ func runLiveAtlasServer(listenAddr string, lan bool) {
 			},
 		}
 		hub.broadcast(ev)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(ev)
+		writeWarmJSON(w, ev)
 	})
 
 	mux.HandleFunc("/api/evolve", func(w http.ResponseWriter, r *http.Request) {
@@ -256,8 +255,7 @@ func runLiveAtlasServer(listenAddr string, lan bool) {
 			},
 		}
 		hub.broadcast(ev)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(ev)
+		writeWarmJSON(w, ev)
 	})
 
 	mux.HandleFunc("/api/sync", func(w http.ResponseWriter, r *http.Request) {
@@ -278,8 +276,7 @@ func runLiveAtlasServer(listenAddr string, lan bool) {
 			},
 		}
 		hub.broadcast(ev)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(ev)
+		writeWarmJSON(w, ev)
 	})
 
 	mux.HandleFunc("/api/doctor", func(w http.ResponseWriter, r *http.Request) {
@@ -295,8 +292,7 @@ func runLiveAtlasServer(listenAddr string, lan bool) {
 			},
 		}
 		hub.broadcast(ev)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"event": ev, "findings": findings})
+		writeWarmJSON(w, map[string]any{"event": ev, "findings": findings})
 	})
 
 	fmt.Printf("XYZ REAL-TIME LIVING ATLAS (ZERO-FAKE SSE) listening on http://%s\n", listenAddr)
