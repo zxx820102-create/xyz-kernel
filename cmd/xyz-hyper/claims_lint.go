@@ -17,6 +17,7 @@ package main
 // The count of "无出处·待维护者定措辞" rows may only fall: claimsUnsourcedCap. Raising it
 // is changing the ruler and belongs to the owner. A new number or phrase therefore needs
 // either a real test as its source, or an honest "常量·非主张" row a reviewer can see.
+// Added lines matching docs/claim-terms.tsv always need the real test.
 
 import (
 	"bufio"
@@ -130,6 +131,8 @@ func scanClaims(repoRoot string) ([]claimHit, error) {
 	return hits, nil
 }
 
+type claimKey struct{ file, token string }
+
 type claimRow struct {
 	token, file, source, status string
 	line                        int
@@ -140,6 +143,10 @@ func readClaimRows(repoRoot string) ([]claimRow, []string) {
 	if err != nil {
 		return nil, nil // no registry: every hit will be reported as unregistered
 	}
+	return parseClaimRows(raw)
+}
+
+func parseClaimRows(raw []byte) ([]claimRow, []string) {
 	var rows []claimRow
 	var problems []string
 	for i, ln := range strings.Split(string(raw), "\n") {
@@ -197,12 +204,13 @@ func CheckClaims(repoRoot string) ([]string, error) {
 		return nil, err
 	}
 	rows, problems := readClaimRows(repoRoot)
-	type key struct{ file, token string }
-	have := map[key]int{}
+	have := map[claimKey]int{}
+	sourced := map[claimKey]int{}
 	unsourced := 0
 	var tests map[string]bool
 	for _, r := range rows {
-		have[key{r.file, r.token}]++
+		k := claimKey{r.file, r.token}
+		have[k]++
 		switch r.status {
 		case claimSourced:
 			if tests == nil {
@@ -211,6 +219,8 @@ func CheckClaims(repoRoot string) ([]string, error) {
 			name := claimTestNameRe.FindString(r.source)
 			if name == "" || !tests[name] {
 				problems = append(problems, fmt.Sprintf("docs/claims.tsv: %s %q is marked sourced but %q is not an existing Test function", r.file, r.token, r.source))
+			} else {
+				sourced[k]++
 			}
 		case claimConstant:
 		case claimUnsourced:
@@ -222,9 +232,9 @@ func CheckClaims(repoRoot string) ([]string, error) {
 	if unsourced > claimsUnsourcedCap {
 		problems = append(problems, fmt.Sprintf("docs/claims.tsv: %d rows are unsourced, cap is %d (the count may only fall)", unsourced, claimsUnsourcedCap))
 	}
-	need := map[key][]claimHit{}
+	need := map[claimKey][]claimHit{}
 	for _, h := range hits {
-		k := key{h.file, h.token}
+		k := claimKey{h.file, h.token}
 		need[k] = append(need[k], h)
 	}
 	for k, hs := range need {
@@ -232,6 +242,15 @@ func CheckClaims(repoRoot string) ([]string, error) {
 			problems = append(problems, fmt.Sprintf("%s:%d: claim %q has no row in docs/claims.tsv (register it with a source, or remove it)", hs[i].file, hs[i].line, hs[i].token))
 		}
 	}
+	changes, err := changedGateLines(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	extra, err := checkAddedTerms(repoRoot, changes, sourced)
+	if err != nil {
+		return nil, err
+	}
+	problems = append(problems, extra...)
 	sort.Strings(problems)
 	return problems, nil
 }

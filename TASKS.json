@@ -1089,6 +1089,7 @@
         "cmd/xyz-hyper/gate.go",
         "cmd/xyz-hyper/gate_changes.go",
         "cmd/xyz-hyper/gate_changes_test.go",
+        "cmd/xyz-hyper/ratchet_gates_test.go",
         "docs/claim-terms.tsv",
         "docs/claims.tsv",
         "scripts/regressions.json"

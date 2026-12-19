@@ -1,0 +1,165 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A real commit under origin/main lets the tests distinguish changes on the
+// branch from unrelated text that already passed review.
+func changeRepo(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := ttMiniRepo(t)
+	t.Setenv("XYZ_REGRESSION_BASE", "")
+	gitIn(t, root, "init", "-q")
+	gitIn(t, root, "symbolic-ref", "HEAD", "refs/heads/main")
+	gitIn(t, root, "config", "core.autocrlf", "false")
+	gitIn(t, root, "config", "commit.gpgsign", "false")
+	for name, body := range files {
+		ttWrite(t, root, name, body)
+	}
+	gitIn(t, root, "add", ".")
+	gitIn(t, root, "commit", "-qm", "base")
+	gitIn(t, root, "update-ref", "refs/remotes/origin/main", "HEAD")
+	gitIn(t, root, "checkout", "-qb", "feat/test")
+	return root
+}
+
+func wantGateProblems(t *testing.T, root string, n int, parts ...string) {
+	t.Helper()
+	res, err := RunHardGate(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Passed() != (n == 0) || len(res.ClaimProblems) != n {
+		t.Fatalf("wanted %d problems, got %+v", n, res)
+	}
+	msg := strings.Join(res.ClaimProblems, "\n")
+	for _, part := range parts {
+		if !strings.Contains(msg, part) {
+			t.Errorf("missing %q in %q", part, msg)
+		}
+	}
+}
+
+func TestClaimTermsPQC(t *testing.T) {
+	const file = "kernel/capsule/pqc.go"
+	// The three former comments at lines 9, 19 and 40, assembled to keep
+	// the test itself out of the set of new claims.
+	const term = "post-" + "quantum"
+	lines := make([]string, 40)
+	lines[0] = "package capsule"
+	lines[8] = "// PQCSignature provides algorithm-agile, self-describing " + term + " signature"
+	lines[18] = "// PQCVerifier verifies one " + term + " signature over canonical domain-separated bytes."
+	lines[39] = "// AttachPQCSignature appends a validated " + term + " signature slot to c."
+	root := changeRepo(t, map[string]string{file: "package capsule\n"})
+	ttWrite(t, root, file, strings.Join(lines, "\n"))
+	wantGateProblems(t, root, 3, file+":9:", file+":19:", file+":40:", term, "docs/claims.tsv")
+	row := func(source, status string) string {
+		return fmt.Sprintf("%s\t%s:9\t%s\t%s\n", term, file, source, status)
+	}
+	reg := "docs/claims.tsv"
+	ttWrite(t, root, reg, row("-", "常量·非主张")+row("-", "无出处·待维护者定措辞"))
+	wantGateProblems(t, root, 3, "有出处")
+	ttWrite(t, root, reg, strings.Repeat(row("TestScope", "有出处"), 3))
+	if ttGate(t, root).Passed() {
+		t.Fatal("accepted a source that does not exist")
+	}
+	ttWrite(t, root, "kernel/capsule/pqc_test.go", "package capsule\nimport \"testing\"\nfunc TestScope(t *testing.T) {}\n")
+	ttWrite(t, root, reg, strings.Repeat(row("TestScope", "有出处"), 2))
+	wantGateProblems(t, root, 1, file+":40:")
+	ttWrite(t, root, reg, strings.Repeat(row("TestScope", "有出处"), 3))
+	wantGateProblems(t, root, 0)
+}
+
+func TestClaimTermsChangeScope(t *testing.T) {
+	const file = "docs/示例 file.txt"
+	const phrase = "企业" + "级"
+	const old = "old " + phrase + "\n"
+	root := changeRepo(t, map[string]string{file: old})
+	wantGateProblems(t, root, 0)
+	ttWrite(t, root, file, old+"++"+phrase+" "+phrase+"\n")
+	wantGateProblems(t, root, 2, file+":2:")
+	gitIn(t, root, "add", file)
+	wantGateProblems(t, root, 2, file+":2:")
+	gitIn(t, root, "commit", "-qm", "first change")
+	gitIn(t, root, "commit", "-qm", "follow-up", "--allow-empty")
+	wantGateProblems(t, root, 2, file+":2:")
+	ttWrite(t, root, "README.zh-CN.md", "Quantum-"+"safe\n")
+	ttWrite(t, root, "example_test.go", "// "+phrase+"\n")
+	ttWrite(t, root, "nontext.bin", "\x00"+phrase)
+	wantGateProblems(t, root, 4, "README.zh-CN.md:1:", "example_test.go:1:")
+	ttWrite(t, root, file, "clean\n")
+	wantGateProblems(t, root, 2)
+}
+
+func TestClaimTermsCountSources(t *testing.T) {
+	const word = "军" + "用"
+	const file = "docs/old.md"
+	const row = word + "\tdocs/old.md:1\tTestScope\t有出处\n"
+	root := changeRepo(t, map[string]string{
+		file:                      word + "\n",
+		"docs/claims.tsv":         row,
+		"cmd/xyz-hyper/a_test.go": "package main\nimport \"testing\"\nfunc TestScope(t *testing.T) {}\n",
+	})
+	terms := filepath.Join(root, "docs", "claim-terms.tsv")
+	data, err := os.ReadFile(terms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ttWrite(t, root, "docs/claim-terms.tsv", string(data)+word+"\tA use case needs evidence.\n")
+	ttWrite(t, root, file, word+"\nnew "+word+"\n")
+	wantGateProblems(t, root, 1, file+":2:")
+	ttWrite(t, root, "docs/claims.tsv", row+row)
+	wantGateProblems(t, root, 0)
+	ttWrite(t, root, file, "updated "+word+"\n")
+	ttWrite(t, root, "docs/claims.tsv", row)
+	wantGateProblems(t, root, 0)
+}
+
+func TestClaimTermsBaseAndPaths(t *testing.T) {
+	const term = "mathematically " + "enforced"
+	const file = "notes/带 空格.txt"
+	root := changeRepo(t, map[string]string{file: "old\n"})
+	gitIn(t, root, "update-ref", "-d", "refs/remotes/origin/main")
+	ttWrite(t, root, file, "old\n++ "+term+"\n")
+	wantGateProblems(t, root, 1, file+":2:")
+	gitIn(t, root, "branch", "-m", "main", "renamed")
+	if _, err := RunHardGate(root); err == nil || !strings.Contains(err.Error(), "fetch main") {
+		t.Fatalf("missing main silently passed: %v", err)
+	}
+	root = ttMiniRepo(t)
+	ttWrite(t, root, "new.md", term+"\n")
+	wantGateProblems(t, root, 1, "new.md:1:")
+}
+
+func TestClaimTermsAppendOnly(t *testing.T) {
+	const name = "docs/claim-terms.tsv"
+	root := changeRepo(t, nil)
+	body, err := os.ReadFile(filepath.Join(root, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(body)
+	ttWrite(t, root, name, s+"newPhrase\tAn example that needs supporting evidence.\n")
+	wantGateProblems(t, root, 0)
+	ttWrite(t, root, "new.txt", "newPhrase\n")
+	wantGateProblems(t, root, 1, "newPhrase", "supporting evidence")
+	ttWrite(t, root, "new.txt", "ok\n")
+	for _, bad := range []string{"", strings.Replace(s, "[Pp]ost", "only", 1), s + "[\tinvalid\n", s + "x\t \n", s + "a*\tzero length\n"} {
+		ttWrite(t, root, name, bad)
+		res, err := RunHardGate(root)
+		if err == nil && res.Passed() {
+			t.Fatal("accepted removal or malformed addition to the term list")
+		}
+	}
+	if err := os.Rename(filepath.Join(root, name), filepath.Join(root, "saved")); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := RunHardGate(root); err == nil && res.Passed() {
+		t.Fatal("missing policy passed")
+	}
+}
