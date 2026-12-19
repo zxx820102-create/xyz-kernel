@@ -107,15 +107,6 @@ func appendMCPAuditEntry(path, tool string, ok bool) error {
 	return writePrivateBytes(path, out)
 }
 
-func verifyMCPAuditChain(path string) (int, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return 0, err
-	}
-	n, _, err := verifyMCPAuditBytes(raw)
-	return n, err
-}
-
 func verifyMCPAuditBytes(raw []byte) (int, string, error) {
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
 	if len(lines) == 1 && strings.TrimSpace(lines[0]) == "" {

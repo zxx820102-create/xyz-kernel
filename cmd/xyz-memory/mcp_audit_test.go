@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+func verifyMCPAuditChain(path string) (int, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
+	}
+	n, _, err := verifyMCPAuditBytes(raw)
+	return n, err
+}
+
 func TestMCPAuditHashChainTamperDetect(t *testing.T) {
 	dir := t.TempDir()
 	keyPath := filepath.Join(dir, "vault.key")
