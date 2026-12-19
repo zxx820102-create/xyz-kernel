@@ -111,16 +111,24 @@ func printFriendlyHelp() {
 	fmt.Println("  (run from inside the repo folder; first `cd` to it. Build once with: make build -> bin/xyz-hyper)")
 }
 
-func cmdPack(args []string) {
-	if len(args) < 4 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper pack <src-dir> <out.xyz>\n")
+func requireArgs(args []string, n int, usage string) {
+	if len(args) < n {
+		fmt.Fprintf(os.Stderr, "usage: %s\n", usage)
 		os.Exit(2)
 	}
-	capObj, skipped, err := core.PackDirectoryToCapsuleReport(args[2], args[3], "main", "xyz-host")
+}
+
+func dieErr(prefix string, err error) {
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "pack failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s: %v\n", prefix, err)
 		os.Exit(1)
 	}
+}
+
+func cmdPack(args []string) {
+	requireArgs(args, 4, "xyz-hyper pack <src-dir> <out.xyz>")
+	capObj, skipped, err := core.PackDirectoryToCapsuleReport(args[2], args[3], "main", "xyz-host")
+	dieErr("pack failed", err)
 	sz := int64(0)
 	if st, _ := os.Stat(args[3]); st != nil {
 		sz = st.Size()
@@ -133,15 +141,9 @@ func cmdPack(args []string) {
 }
 
 func cmdVerify(args []string) {
-	if len(args) < 3 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper verify <file.xyz>\n")
-		os.Exit(2)
-	}
+	requireArgs(args, 3, "xyz-hyper verify <file.xyz>")
 	capObj, _, _, err := core.ImportAndVerifyCapsule(args[2])
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "VERIFY FAILED: %v\n", err)
-		os.Exit(1)
-	}
+	dieErr("VERIFY FAILED", err)
 	fmt.Printf("VERIFIED UNIVERSAL .XYZ: %s | branches=%d | blobs=%d | root=%s (OK)\n",
 		args[2], capObj.BranchCount, capObj.BlobCount, capObj.RootMerkleHex[:16])
 }
@@ -157,10 +159,7 @@ func cmdUnpack(args []string) {
 		rest = append(rest, a)
 	}
 	args = rest
-	if len(args) < 5 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper unpack <file.xyz> <branch> <dest-dir> [--overwrite]\n")
-		os.Exit(2)
-	}
+	requireArgs(args, 5, "xyz-hyper unpack <file.xyz> <branch> <dest-dir> [--overwrite]")
 	var n int
 	var err error
 	if overwrite {
@@ -168,10 +167,7 @@ func cmdUnpack(args []string) {
 	} else {
 		n, err = core.UnpackCapsuleBranch(args[2], args[3], args[4])
 	}
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "UNPACK FAILED: %v\n", err)
-		os.Exit(1)
-	}
+	dieErr("UNPACK FAILED", err)
 	// Printed only after every path level was Lstat-checked and every file written with O_EXCL (0600).
 	fmt.Printf("UNPACKED .XYZ BRANCH %q -> %s (%d files, zip-slip verified)\n", args[3], args[4], n)
 }
@@ -188,24 +184,15 @@ func cmdBranch(args []string) {
 		rest = append(rest, args[i])
 	}
 	args = rest
-	if len(args) < 6 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper branch <file.xyz> <parent> <new-branch> <author> [--forget <path>]...\n")
-		os.Exit(2)
-	}
+	requireArgs(args, 6, "xyz-hyper branch <file.xyz> <parent> <new-branch> <author> [--forget <path>]...")
 	capObj, err := core.BranchCapsuleFile(args[2], args[3], args[4], args[5], forget...)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "BRANCH FAILED: %v\n", err)
-		os.Exit(1)
-	}
+	dieErr("BRANCH FAILED", err)
 	fmt.Printf("BRANCHED .XYZ: %s -> %s (by %s) | branches=%d | root=%s\n",
 		args[3], args[4], args[5], capObj.BranchCount, capObj.RootMerkleHex[:16])
 }
 
 func cmdMerge(args []string) {
-	if len(args) < 7 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper merge <file.xyz> <base> <branchA> <branchB> <non-author-verifier>\n")
-		os.Exit(2)
-	}
+	requireArgs(args, 7, "xyz-hyper merge <file.xyz> <base> <branchA> <branchB> <non-author-verifier>")
 	res, capObj, err := core.MergeCapsuleFile(args[2], args[3], args[4], args[5], args[6])
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "MERGE BLOCKED: %v (conflicts=%v)\n", err, res.ConflictPaths)
@@ -216,18 +203,12 @@ func cmdMerge(args []string) {
 }
 
 func cmdNetServe(args []string) {
-	if len(args) < 5 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper net-serve <listen-udp-addr> <secret> <out-file>\n")
-		os.Exit(2)
-	}
+	requireArgs(args, 5, "xyz-hyper net-serve <listen-udp-addr> <secret> <out-file>")
 	runUDPServer(args[2], args[3], args[4])
 }
 
 func cmdNetSend(args []string) {
-	if len(args) < 5 {
-		fmt.Fprintf(os.Stderr, "usage: xyz-hyper net-send <vps-udp-addr> <secret> <in-file>\n")
-		os.Exit(2)
-	}
+	requireArgs(args, 5, "xyz-hyper net-send <vps-udp-addr> <secret> <in-file>")
 	runUDPClient(args[2], args[3], args[4])
 }
 

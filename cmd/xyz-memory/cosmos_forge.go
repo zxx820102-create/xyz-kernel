@@ -113,9 +113,7 @@ func forgeCausalCartridge(rawInput string) ([]byte, error) {
 
 func handleStudioCosmosPack(dir, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodPost, token) {
 			return
 		}
 		var req struct {
@@ -148,7 +146,6 @@ func handleStudioCosmosPack(dir, token string) http.HandlerFunc {
 			_, _ = w.Write(capBytes)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(summary)
+		writeStudioJSON(w, summary)
 	}
 }

@@ -177,7 +177,7 @@ func registerWarmDMRoutes(mux *http.ServeMux, mu *sync.Mutex, dm *core.DirectCha
 			warmWriteError(w, err)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": msg.ID, "burn": msg.BurnAfterRead})
+		writeWarmJSON(w, map[string]any{"id": msg.ID, "burn": msg.BurnAfterRead})
 	})
 
 	mux.HandleFunc("/api/dm/read", func(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +190,7 @@ func registerWarmDMRoutes(mux *http.ServeMux, mu *sync.Mutex, dm *core.DirectCha
 			http.Error(w, "此消息已阅后即焚或已彻底销毁", http.StatusGone)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]string{"plaintext": string(plain)})
+		writeWarmJSON(w, map[string]string{"plaintext": string(plain)})
 	})
 
 	// 撤回：只有发件人能撤，撤了密文当场抹零（忘得掉），之后读它回 410。
@@ -207,7 +207,7 @@ func registerWarmDMRoutes(mux *http.ServeMux, mu *sync.Mutex, dm *core.DirectCha
 		mu.Unlock()
 		switch {
 		case err == nil:
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": req.ID, "retracted": true})
+			writeWarmJSON(w, map[string]any{"id": req.ID, "retracted": true})
 		case strings.HasPrefix(err.Error(), "ERR_ONLY_SENDER_MAY_RETRACT"):
 			http.Error(w, "只有发件人能撤回", http.StatusForbidden)
 		default:
@@ -265,7 +265,7 @@ func registerWarmPeerRoutes(mux *http.ServeMux, node *core.P2PCareNode, dataDir 
 			http.Error(w, "节点同步失败，请检查地址和对端口令", http.StatusBadGateway)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"synced_changes": changed})
+		writeWarmJSON(w, map[string]any{"synced_changes": changed})
 	})
 
 	mux.HandleFunc("/api/export.xyz", func(w http.ResponseWriter, r *http.Request) {
