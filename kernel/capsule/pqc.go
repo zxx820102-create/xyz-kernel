@@ -6,9 +6,8 @@ import (
 	"strings"
 )
 
-// PQCSignature provides algorithm-agile, self-describing post-quantum signature
-// slots (e.g. ml-dsa-65 / FIPS 204, slh-dsa-sha2-128s / FIPS 205, or future
-// 2035-2100 schemes) on a .xyz v2.0 container without breaking wire compatibility.
+// PQCSignature stores an optional signature and its metadata in a .xyz capsule.
+// The quickstart example uses ML-DSA-65 with an application-supplied verifier.
 type PQCSignature struct {
 	Algorithm    string `json:"algorithm"`
 	SignerPubHex string `json:"signer_pub_hex"`
@@ -16,10 +15,10 @@ type PQCSignature struct {
 	SigHex       string `json:"sig_hex"`
 }
 
-// PQCVerifier verifies one post-quantum signature over canonical domain-separated bytes.
+// PQCVerifier is the application's callback for verifying an optional signature.
 type PQCVerifier func(algorithm string, pub, msg, sig []byte) bool
 
-// PQCSigningMessage returns the canonical domain-separated bytes signed by a PQC key.
+// PQCSigningMessage returns the domain-separated bytes for an optional signature.
 func PQCSigningMessage(rootMerkleHex, algorithm, role string) []byte {
 	return []byte("xyz-pqc-v2|" + rootMerkleHex + "|" + algorithm + "|" + role)
 }
@@ -37,7 +36,8 @@ func validPQCAlgorithm(alg string) bool {
 	return true
 }
 
-// AttachPQCSignature appends a validated post-quantum signature slot to c.
+// AttachPQCSignature checks the fields and appends an optional signature to c.
+// Signature verification requires a separate call to VerifyPQCSignatures with a verifier.
 func AttachPQCSignature(c *Capsule, alg, role string, pub, sig []byte) error {
 	alg = strings.TrimSpace(alg)
 	role = strings.TrimSpace(role)
