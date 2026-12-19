@@ -115,7 +115,7 @@ func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpReques
 		}
 		return mcpResponse{
 			JSONRPC: "2.0", ID: req.ID,
-			Result:  map[string]any{"tools": tools},
+			Result: map[string]any{"tools": tools},
 		}
 	case "tools/call":
 		return handleMCPToolCall(dir, key, cosmosPath, req.ID, req.Params)
@@ -131,9 +131,9 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 	var call struct {
 		Name      string `json:"name"`
 		Arguments struct {
-			Query  string `json:"query"`
-			Source string `json:"source"`
-			Limit  int    `json:"limit"`
+			Query   string `json:"query"`
+			Source  string `json:"source"`
+			Limit   int    `json:"limit"`
 			Target  string `json:"target"`
 			Mode    string `json:"mode"`
 			Capsule string `json:"capsule"`
