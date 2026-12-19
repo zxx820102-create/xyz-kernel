@@ -7,10 +7,8 @@ import (
 	"strings"
 )
 
-// localCapabilityDescriptor exposes a read-only local capability manifest at
-// /.well-known/agent-card.json for loopback MCP clients. It publishes ONLY local
-// protocol metadata and verified public cartridge root hashes, never private
-// .xyze vault records or secrets.
+// localCapabilityDescriptor reports local protocols and verified cartridge
+// metadata to authenticated Studio clients at /api/capabilities.
 type localCapabilityDescriptor struct {
 	Name         string                    `json:"name"`
 	Version      string                    `json:"version"`
@@ -33,9 +31,13 @@ type localCapabilityCartItem struct {
 	Nodes         int    `json:"nodes"`
 }
 
-func handleWellKnownAgentCard(dir string) http.HandlerFunc {
+func handleStudioCapabilities(dir, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
+		if !studioAuthed(r, token) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return

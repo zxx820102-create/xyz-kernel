@@ -7,13 +7,30 @@ import (
 	"testing"
 )
 
-func TestLocalCapabilityCardWellKnownEndpoint(t *testing.T) {
-	dir := t.TempDir()
-	h := handleWellKnownAgentCard(dir)
-
-	req := httptest.NewRequest(http.MethodGet, "/.well-known/agent-card.json", nil)
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+func TestStudioCapabilitiesRequireAuth(t *testing.T) {
+	const token = "test-token"
+	const path = "/api/capabilities"
+	h := newStudioHandler(t.TempDir(), [32]byte{}, token)
+	request := func(method, path, header string) *httptest.ResponseRecorder {
+		req := studioTestRequest(method, path, nil)
+		if header != "" {
+			req.Header.Set("X-XYZ-Memory-Token", header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, header := range []string{"", "wrong-token"} {
+		if rec := request(http.MethodGet, path, header); rec.Code != http.StatusUnauthorized {
+			t.Errorf("missing or invalid token: got %d, want 401", rec.Code)
+		}
+	}
+	for _, header := range []string{"", token} {
+		if rec := request(http.MethodGet, "/.well-known/agent-card.json", header); rec.Code != http.StatusNotFound {
+			t.Errorf("retired endpoint: got %d, want 404", rec.Code)
+		}
+	}
+	rec := request(http.MethodGet, path, token)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
@@ -28,10 +45,14 @@ func TestLocalCapabilityCardWellKnownEndpoint(t *testing.T) {
 		t.Fatalf("expected only mcp-stdio protocol, got %v", card.Protocols)
 	}
 
-	// POST must be rejected (read-only discovery).
-	badReq := httptest.NewRequest(http.MethodPost, "/.well-known/agent-card.json", nil)
-	badRec := httptest.NewRecorder()
-	h.ServeHTTP(badRec, badReq)
+	req := studioTestRequest(http.MethodGet, path, nil)
+	req.AddCookie(&http.Cookie{Name: studioCookieName, Value: token})
+	viaCookie := httptest.NewRecorder()
+	h.ServeHTTP(viaCookie, req)
+	if viaCookie.Code != http.StatusOK || viaCookie.Body.String() != rec.Body.String() {
+		t.Fatal("Studio cookie should return the same capability card")
+	}
+	badRec := request(http.MethodPost, path, token)
 	if badRec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("expected 405 on POST, got %d", badRec.Code)
 	}

@@ -228,7 +228,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	var mu sync.Mutex
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleStudioRoot(token))
-	mux.HandleFunc("/.well-known/agent-card.json", handleWellKnownAgentCard(dir))
+	mux.HandleFunc("/api/capabilities", handleStudioCapabilities(dir, token))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))

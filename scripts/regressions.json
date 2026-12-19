@@ -79,7 +79,7 @@
   {"area": "ring0-capsule-cosign", "package": "kernel/capsule", "test": "TestCapsuleRing0AndMultiReviewerCoSign"},
   {"area": "mcp-local-hash-chain-audit", "package": "cmd/xyz-memory", "test": "TestMCPAuditHashChainTamperDetect"},
   {"area": "studio-host", "package": "cmd/xyz-memory", "test": "TestStudioHostGuard"},
-  {"area": "local-capability-card-discovery", "package": "cmd/xyz-memory", "test": "TestLocalCapabilityCardWellKnownEndpoint"},
+  {"area": "studio-capabilities-auth", "package": "cmd/xyz-memory", "test": "TestStudioCapabilitiesRequireAuth"},
   {"area": "ring0-pqc-crypto-agility", "package": "kernel/capsule", "test": "TestCapsulePQCCryptoAgilitySlot"},
   {"area": "studio-oneclick-mcp-connect", "package": "cmd/xyz-memory", "test": "TestStudioOneClickMCPConfigEndpoint"},
   {"area": "studio-starter-cartridge", "package": "cmd/xyz-memory", "test": "TestStudioStarterCartridgeOneClickMount"},
