@@ -1,6 +1,6 @@
 # 冻结链的离线查询
 
-从仓库根运行 `make build`。各命令只读显式指定的 UTF-8 TSV，输出 JSON。frontier 另在当前工作目录新建起点池文件。链表要求标准 16 列、LF 结行。支持整行引号原文，双引号没有分列作用。
+从仓库根运行 `make build`。除下文的 `status` 外，各命令只读显式指定的 UTF-8 TSV，输出 JSON。frontier 另在当前工作目录新建起点池文件。链表要求标准 16 列、LF 结行。支持整行引号原文，双引号没有分列作用。
 
 ```sh
 x=./bin/xyz-hyper
@@ -17,6 +17,20 @@ s=kernel/chain/testdata/small.tsv
 `dag` 把每条收录的 from→to 当作 138 亿年因果链的一个节点（`CosmicCommonsDAG.AddNode`），父不存在报断；入链且判词非空的行再走 `VerifyNode`（验者身份由行号拼出，所以 `verdict_filled` 只表示「非作者判列非空」，不是独立复核）。输出断点数（breaks）、卡在上游环或断之后未入链的行数（blocked，不是断点）、非作者判为空的收录行数（unverified，不论入链与否，与 `chain check` 口径一致）。入链用「与」语义（所有父先入链），与 `reach` 的「或」口径不同，`placed` 不要拿去和 reach 比。
 
 `gaps` 和 `path` 必须选 A 或 B。路径目标先按节点的规范名、完整 ID 或十六进制前缀匹配。无匹配时再按原始 key 或 seg/key 找终点，歧义报错。目标已知但不可达时返回「不可达」。关系标注跟随算法版本，第一版只认 how 原文「先后」，其余报「未知」。
+
+## cosmos-status
+
+在仓库根目录跑 `make cosmos-status`。命令只取 [frozen.golden](testdata/frozen.golden) 按文件顺序的第一条，刷新 [JSON](../../docs/cosmos-status.json)、[读数页](../../docs/cosmos-status.md) 和两份 README 的标记区。更新基准要把最新一条放在最前面。全链用 `reach` 的 Legacy 合数，含待核步。时点是生成时间，取自 `date`，显示为 UTC+8。
+
+若已有同源的本地报告和网页副本，一条命令即可同步。两个参数都可省略。
+
+```sh
+make cosmos-status HUMAN_REACH="$report" PORTAL="$portal"
+```
+
+- `HUMAN_REACH` 指向 `chain human-reach` 的 JSON。先核对完整源摘要，再从 Canonical 取同一分母，B 为 Reached，A 为 Reached 减 ViaPending。省略时 `human` 为 `null`，不会沿用上一次的数字。
+- `PORTAL` 指向已有 `cosmos.html` 的本地目录，命令将同一份 JSON 写到那里，并生成内容相同的 `ai.txt` 和 `site-cand/llms.txt`。省略时只改本仓。命令不联网，不发布。
+- 复现某次输出可用 `./bin/xyz-hyper chain status --at "$stamp" --human-reach "$report" --portal "$portal"`，其中 `stamp` 取自先前的 `as_of`。命令逐文件替换，跨目录写入若中断，排除错误后用同一组输入重跑。
 
 ## human-reach
 
