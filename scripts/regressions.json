@@ -67,6 +67,7 @@
   {"area": "search", "package": "kernel", "test": "TestBloomInvertedIndexTenThousandXPhaseTransition"},
   {"area": "chain-capsule", "package": "cmd/xyz-hyper", "test": "TestChainPackVerifyAndQueryCapsule"},
   {"area": "chain-capsule", "package": "cmd/xyz-hyper", "test": "TestChainCapsuleFailClosedTamper"},
+  {"area": "memory-install", "package": "cmd/xyz-memory", "test": "TestInstallGuard"},
   {"area": "memory-cosmos-mcp", "package": "cmd/xyz-memory", "test": "TestMCPCosmosCapsuleBridgeAndTamperReject"},
   {"area": "memory-cosmos-studio", "package": "cmd/xyz-memory", "test": "TestStudioCosmosCausalRulerEndpoints"},
   {"area": "memory-cosmos-cartridges", "package": "cmd/xyz-memory", "test": "TestMultiCapsuleCausalCartridgeDiscoveryAndCrossLookup"},

@@ -7,6 +7,44 @@ set -euo pipefail
 REPO="${XYZ_REPO:-zxx820102-create/xyz-kernel}"
 VERSION="${XYZ_VERSION:-v1.0.0-alpha.3}"
 INSTALL_DIR="${XYZ_INSTALL_DIR:-$HOME/.local/bin}"
+TARGET="$INSTALL_DIR/xyz-memory"
+
+if [[ $# -gt 1 || ( $# -eq 1 && $1 != --force ) ]]; then
+  echo "Usage: bash scripts/install.sh [--force]" >&2
+  exit 2
+fi
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum < "$1"
+  else
+    shasum -a 256 < "$1"
+  fi | awk '{print $1}'
+}
+
+target_digest() {
+  if [[ -L "$TARGET" || ( -e "$TARGET" && ! -f "$TARGET" ) ]]; then
+    echo "Refusing to replace a link or special file at $TARGET. Choose another XYZ_INSTALL_DIR." >&2
+    return 1
+  fi
+  if [[ -f "$TARGET" && ${1:-} != --force ]]; then
+    sha256 "$TARGET" || {
+      echo "Cannot read $TARGET. Choose another XYZ_INSTALL_DIR or pass --force to replace it." >&2
+      return 1
+    }
+  fi
+}
+
+# Check before downloading. A filename or usage message alone is ambiguous.
+before=$(target_digest "$@")
+if [[ -n $before ]]; then
+  pattern='^xyz-memory [^[:space:]]+ \(github\.com/zxx820102-create/xyz-kernel\)$'
+  if ! current=$("$TARGET" --version </dev/null 2>/dev/null) || ! [[ $current =~ $pattern ]]; then
+    echo "Refusing to overwrite $TARGET: --version did not identify an xyz-kernel build." >&2
+    echo "Set XYZ_INSTALL_DIR to a different directory or run bash scripts/install.sh --force to replace it." >&2
+    exit 1
+  fi
+fi
 
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
@@ -35,11 +73,7 @@ if [ -z "$EXPECTED" ]; then
   exit 1
 fi
 
-if command -v sha256sum >/dev/null 2>&1; then
-  ACTUAL="$(sha256sum "${TMP}/${ASSET}" | awk '{print $1}')"
-else
-  ACTUAL="$(shasum -a 256 "${TMP}/${ASSET}" | awk '{print $1}')"
-fi
+ACTUAL="$(sha256 "${TMP}/${ASSET}")"
 
 if [ "$ACTUAL" != "$EXPECTED" ]; then
   echo "ERROR: SHA-256 mismatch! expected=${EXPECTED} actual=${ACTUAL}" >&2
@@ -47,6 +81,12 @@ if [ "$ACTUAL" != "$EXPECTED" ]; then
 fi
 
 mkdir -p "$INSTALL_DIR"
-install -m 0755 "${TMP}/${ASSET}" "${INSTALL_DIR}/xyz-memory"
-echo "Verified & installed: ${INSTALL_DIR}/xyz-memory"
-echo "Next: run 'xyz-memory start' (and add ${INSTALL_DIR} to PATH if needed)."
+# Don't apply an earlier version check to a file that changed during download.
+after=$(target_digest "$@")
+if [[ "$before" != "$after" ]]; then
+  echo "Refusing to overwrite $TARGET: it changed during download. Check it and retry." >&2
+  exit 1
+fi
+install -m 0755 "${TMP}/${ASSET}" "$TARGET"
+echo "Verified & installed: $TARGET"
+printf 'Next: run %q start\n' "$TARGET"
