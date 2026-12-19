@@ -67,7 +67,7 @@ jobs:
           echo "README commands gate: PASS"
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           # alpha/beta tags are published as pre-release (same as alpha.1/alpha.2), never as "Latest"
