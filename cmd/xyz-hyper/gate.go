@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/zxx820102-create/xyz-kernel/kernel/chain"
 )
 
 // GateResult summarizes the fail-closed mechanical guardrails that prevent any human
@@ -17,7 +19,7 @@ type GateResult struct {
 	PrivacyLeaks     []string
 	MissingFiles     []string
 	// ClaimProblems lists numbers and promotional phrases that have no row (or no source)
-	// in docs/claims.tsv; see claims_lint.go.
+	// in docs/claims.tsv, and new cartridge rows claiming a review verdict.
 	ClaimProblems []string
 }
 
@@ -84,7 +86,26 @@ func CheckRepoPrivacyLeaks(repoRoot string) ([]string, error) {
 	return leaks, err
 }
 
-// RunHardGate executes all fast (<50ms) mechanical anti-regression checks on repoRoot.
+// A verdict is a claim of independent review. Preserve historical decisions
+// and reserve column 13 of each new cartridge row for the reviewer.
+func checkCartridgeVerdicts(added []gateLine) []string {
+	var problems []string
+	for _, l := range added {
+		if !strings.HasPrefix(l.file, "examples/cartridges/") || !strings.HasSuffix(l.file, ".tsv") {
+			continue
+		}
+		if l.line == 1 && l.text == chain.Header {
+			continue
+		}
+		cols := strings.SplitN(l.text, "\t", 14)
+		if len(cols) >= 13 && cols[12] != "" {
+			problems = append(problems, fmt.Sprintf("%s:%d: 第 13 列「非作者判」须留空，判词由非作者在复核时填写", l.file, l.line))
+		}
+	}
+	return problems
+}
+
+// RunHardGate executes the mechanical anti-regression checks on repoRoot.
 func RunHardGate(repoRoot string) (GateResult, error) {
 	zeroDeps, err := CheckZeroExternalDeps(filepath.Join(repoRoot, "go.mod"))
 	if err != nil {
@@ -169,5 +190,9 @@ func runGateCLI(repoRoot string) {
 		}
 		os.Exit(1)
 	}
-	fmt.Printf("XYZ HARD GATE PASS: 0 external deps | 0 doctor findings | 0 matched privacy tokens | required files present | scanned claims registered in docs/claims.tsv\n")
+	scope := "new cartridge verdicts blank"
+	if isSourceArchive(repoRoot) {
+		scope = "source archive without Git history, skipped checks for added terms and cartridge verdicts"
+	}
+	fmt.Printf("XYZ HARD GATE PASS: 0 external deps | 0 doctor findings | 0 matched privacy tokens | required files present | scanned claims registered in docs/claims.tsv | %s\n", scope)
 }

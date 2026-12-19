@@ -1076,6 +1076,25 @@
         "AGENTS.md"
       ],
       "verify_cmd": "go test -count=1 ./..."
+    },
+    {
+      "id": "F2",
+      "track": "sec",
+      "level": "worker",
+      "status": "open",
+      "title": "新增宣传用语须登记出处，新增卡带行的非作者判留给复核者",
+      "files": [
+        "cmd/xyz-hyper/claims_lint.go",
+        "cmd/xyz-hyper/claims_terms.go",
+        "cmd/xyz-hyper/gate.go",
+        "cmd/xyz-hyper/gate_changes.go",
+        "cmd/xyz-hyper/gate_changes_test.go",
+        "cmd/xyz-hyper/ratchet_gates_test.go",
+        "docs/claim-terms.tsv",
+        "docs/claims.tsv",
+        "scripts/regressions.json"
+      ],
+      "verify_cmd": "make finish"
     }
   ]
 }
