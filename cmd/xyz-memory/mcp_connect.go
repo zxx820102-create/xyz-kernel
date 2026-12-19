@@ -14,17 +14,14 @@ func buildMCPClientConfig(exePath, vaultDir string) map[string]any {
 	if exePath == "" {
 		exePath = "xyz-memory"
 	}
-	args := []string{"mcp"}
-	if vaultDir != "" {
-		keyPath := filepath.Join(filepath.Dir(filepath.Clean(vaultDir)), "vault.key")
-		if _, err := os.Stat(keyPath); err == nil {
-			args = append(args, "--key", keyPath, "--dir", vaultDir)
-		}
-	}
+	// Match prepareStartPaths. Omitting both flags would silently open the
+	// default vault if the key for this Studio directory were missing.
+	parent := filepath.Dir(filepath.Clean(vaultDir))
+	args := []string{"mcp", "--key", filepath.Join(parent, "owner.key"), "--dir", vaultDir}
 	if cosmos := discoverDefaultCosmos(vaultDir); cosmos != "" {
 		args = append(args, "--cosmos", cosmos)
 	}
-	auditPath := filepath.Join(filepath.Dir(filepath.Clean(vaultDir)), "mcp_audit.jsonl")
+	auditPath := filepath.Join(parent, "mcp_audit.jsonl")
 	return map[string]any{
 		"mcpServers": map[string]any{
 			"xyz-memory": map[string]any{
