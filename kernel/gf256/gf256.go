@@ -145,19 +145,32 @@ func Encode(data []byte, k, r int) ([][]byte, int, error) {
 
 // Decode reconstructs the exact original bytes from any k surviving shards (indices 0..k+r-1).
 func Decode(surviving map[int][]byte, k, r, origLen int) ([]byte, error) {
+	if k < 1 || r < 1 || k+r > 255 {
+		return nil, fmt.Errorf("ERR_BAD_RS_PARAMS")
+	}
+	if origLen < 0 {
+		return nil, fmt.Errorf("ERR_RS_ORIG_LEN")
+	}
 	if len(surviving) < k {
 		return nil, fmt.Errorf("ERR_RS_INSUFFICIENT_SHARDS: have %d need %d", len(surviving), k)
 	}
 	gen := buildCauchyMatrix(k, r)
 	subMat := make([][]byte, 0, k)
 	chosen := make([][]byte, 0, k)
-	shardLen := 0
+	shardLen := -1
 	for idx := 0; idx < k+r && len(chosen) < k; idx++ {
 		if s, ok := surviving[idx]; ok {
+			if shardLen == -1 {
+				shardLen = len(s)
+			} else if len(s) != shardLen {
+				return nil, fmt.Errorf("ERR_RS_SHARD_LEN_MISMATCH")
+			}
 			subMat = append(subMat, gen[idx])
 			chosen = append(chosen, s)
-			shardLen = len(s)
 		}
+	}
+	if len(chosen) < k {
+		return nil, fmt.Errorf("ERR_RS_INSUFFICIENT_SHARDS: have %d valid need %d", len(chosen), k)
 	}
 	invMat, err := invertMatrix(subMat)
 	if err != nil {
