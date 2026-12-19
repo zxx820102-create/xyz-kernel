@@ -17,16 +17,23 @@ package main
 // The count of "无出处·待维护者定措辞" rows may only fall: claimsUnsourcedCap. Raising it
 // is changing the ruler and belongs to the owner. A new number or phrase therefore needs
 // either a real test as its source, or an honest "常量·非主张" row a reviewer can see.
+// Added lines matching docs/claim-terms.tsv always need the real test.
 
 import (
 	"bufio"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // claimsUnsourcedCap is the number of registry rows allowed to carry the unsourced status. Only lower it.
@@ -52,7 +59,6 @@ var (
 		regexp.MustCompile(`(?i)\bpar` + `ity\b`),
 	}
 	claimTestNameRe = regexp.MustCompile(`\bTest[A-Za-z0-9_]+\b`)
-	claimTestDeclRe = regexp.MustCompile(`(?m)^func (Test[A-Za-z0-9_]+)\(`)
 )
 
 type claimHit struct {
@@ -130,6 +136,8 @@ func scanClaims(repoRoot string) ([]claimHit, error) {
 	return hits, nil
 }
 
+type claimKey struct{ file, token string }
+
 type claimRow struct {
 	token, file, source, status string
 	line                        int
@@ -140,6 +148,10 @@ func readClaimRows(repoRoot string) ([]claimRow, []string) {
 	if err != nil {
 		return nil, nil // no registry: every hit will be reported as unregistered
 	}
+	return parseClaimRows(raw)
+}
+
+func parseClaimRows(raw []byte) ([]claimRow, []string) {
 	var rows []claimRow
 	var problems []string
 	for i, ln := range strings.Split(string(raw), "\n") {
@@ -166,23 +178,75 @@ func readClaimRows(repoRoot string) ([]claimRow, []string) {
 	return rows, problems
 }
 
+// Resolve the standard testing import in this file, including local aliases.
+func testingImportName(file *ast.File) string {
+	for _, imp := range file.Imports {
+		if path, err := strconv.Unquote(imp.Path.Value); err != nil || path != "testing" {
+			continue
+		}
+		if imp.Name == nil {
+			return "testing"
+		}
+		if imp.Name.Name != "_" {
+			return imp.Name.Name
+		}
+	}
+	return ""
+}
+
+func isClaimTest(fn *ast.FuncDecl, pkg string) bool {
+	suffix, ok := strings.CutPrefix(fn.Name.Name, "Test")
+	first, _ := utf8.DecodeRuneInString(suffix)
+	if !ok || suffix == "" || unicode.IsLower(first) {
+		return false
+	}
+	if fn.Recv != nil || fn.Body == nil || fn.Type.TypeParams != nil ||
+		fn.Type.Params.NumFields() != 1 || fn.Type.Results.NumFields() != 0 {
+		return false
+	}
+	ptr, ok := ast.Unparen(fn.Type.Params.List[0].Type).(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	switch typ := ast.Unparen(ptr.X).(type) {
+	case *ast.SelectorExpr:
+		id, ok := ast.Unparen(typ.X).(*ast.Ident)
+		return ok && id.Name == pkg && typ.Sel.Name == "T"
+	case *ast.Ident:
+		return pkg == "." && typ.Name == "T"
+	}
+	return false
+}
+
 func repoTestNames(repoRoot string) map[string]bool {
 	names := map[string]bool{}
+	fset := token.NewFileSet()
 	_ = filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
+		name := d.Name()
+		hidden := strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
 		if d.IsDir() {
-			if b := d.Name(); b == ".git" || b == "bin" || b == "node_modules" {
+			if p != repoRoot && (hidden || name == "testdata" || name == "vendor" || name == "bin" || name == "node_modules") {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if strings.HasSuffix(p, "_test.go") {
-			if raw, rerr := os.ReadFile(p); rerr == nil {
-				for _, m := range claimTestDeclRe.FindAllStringSubmatch(string(raw), -1) {
-					names[m[1]] = true
-				}
+		if hidden || !d.Type().IsRegular() || !strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil
+		}
+		pkg := testingImportName(file)
+		if pkg == "" {
+			return nil
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && isClaimTest(fn, pkg) {
+				names[fn.Name.Name] = true
 			}
 		}
 		return nil
@@ -197,12 +261,13 @@ func CheckClaims(repoRoot string) ([]string, error) {
 		return nil, err
 	}
 	rows, problems := readClaimRows(repoRoot)
-	type key struct{ file, token string }
-	have := map[key]int{}
+	have := map[claimKey]int{}
+	sourced := map[claimKey]int{}
 	unsourced := 0
 	var tests map[string]bool
 	for _, r := range rows {
-		have[key{r.file, r.token}]++
+		k := claimKey{r.file, r.token}
+		have[k]++
 		switch r.status {
 		case claimSourced:
 			if tests == nil {
@@ -211,6 +276,8 @@ func CheckClaims(repoRoot string) ([]string, error) {
 			name := claimTestNameRe.FindString(r.source)
 			if name == "" || !tests[name] {
 				problems = append(problems, fmt.Sprintf("docs/claims.tsv: %s %q is marked sourced but %q is not an existing Test function", r.file, r.token, r.source))
+			} else {
+				sourced[k]++
 			}
 		case claimConstant:
 		case claimUnsourced:
@@ -222,15 +289,27 @@ func CheckClaims(repoRoot string) ([]string, error) {
 	if unsourced > claimsUnsourcedCap {
 		problems = append(problems, fmt.Sprintf("docs/claims.tsv: %d rows are unsourced, cap is %d (the count may only fall)", unsourced, claimsUnsourcedCap))
 	}
-	need := map[key][]claimHit{}
+	need := map[claimKey][]claimHit{}
 	for _, h := range hits {
-		k := key{h.file, h.token}
+		k := claimKey{h.file, h.token}
 		need[k] = append(need[k], h)
 	}
 	for k, hs := range need {
 		for i := have[k]; i < len(hs); i++ {
 			problems = append(problems, fmt.Sprintf("%s:%d: claim %q has no row in docs/claims.tsv (register it with a source, or remove it)", hs[i].file, hs[i].line, hs[i].token))
 		}
+	}
+	if !isSourceArchive(repoRoot) {
+		changes, err := changedGateLines(repoRoot)
+		if err != nil {
+			return nil, err
+		}
+		extra, err := checkAddedTerms(repoRoot, changes, sourced)
+		if err != nil {
+			return nil, err
+		}
+		problems = append(problems, extra...)
+		problems = append(problems, checkCartridgeVerdicts(changes.added)...)
 	}
 	sort.Strings(problems)
 	return problems, nil
