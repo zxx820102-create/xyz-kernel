@@ -23,9 +23,8 @@ type PortableCapsule = capsule.Capsule
 type CapsuleBranchMeta = capsule.BranchMeta
 type CapsuleCoSignature = capsule.CoSignature
 
-func SanitizeCapsulePath(p string) (string, error)      { return capsule.SanitizePath(p) }
-func writeLP(w io.Writer, s string)                     { capsule.WriteLP(w, s) }
-func verifyAndGunzipCapsule(raw []byte) ([]byte, error) { return capsule.VerifyAndGunzip(raw) }
+func SanitizeCapsulePath(p string) (string, error) { return capsule.SanitizePath(p) }
+func writeLP(w io.Writer, s string)                { capsule.WriteLP(w, s) }
 func validateBranchDAG(branches []CapsuleBranchMeta) error {
 	return capsule.ValidateBranchDAG(branches)
 }
@@ -114,7 +113,7 @@ func buildCoWCapsule(layers []*CoWLayer, store *ContentBlobStore, priv ed25519.P
 		l.mu.RUnlock()
 		capObj.Branches = append(capObj.Branches, meta)
 	}
-	if err := capsule.ValidateBranchDAG(capObj.Branches); err != nil {
+	if err := validateBranchDAG(capObj.Branches); err != nil {
 		return capObj, err
 	}
 	capObj.BranchCount = len(capObj.Branches)
