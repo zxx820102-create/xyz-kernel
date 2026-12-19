@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -100,6 +101,9 @@ type cosmosFile struct {
 	data []byte
 }
 
+// Both languages use A n/m and B n/m. A zero numerator is a real reading.
+var cosmosHumanReading = regexp.MustCompile(`\b[AB]\s+\d+/\d+\b`)
+
 func (s cosmosStatus) replaceReadme(path string, english bool) (cosmosFile, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -107,9 +111,12 @@ func (s cosmosStatus) replaceReadme(path string, english bool) (cosmosFile, erro
 	}
 	text := string(data)
 	head, rest, _ := strings.Cut(text, cosmosBegin)
-	_, tail, ok := strings.Cut(rest, cosmosEnd)
+	current, tail, ok := strings.Cut(rest, cosmosEnd)
 	if !ok || strings.Count(text, cosmosBegin) != 1 || strings.Count(text, cosmosEnd) != 1 {
 		return cosmosFile{}, fmt.Errorf("%s 缺少唯一且有序的状态标记", path)
+	}
+	if s.Human == nil && cosmosHumanReading.MatchString(current) {
+		return cosmosFile{}, fmt.Errorf("%s 已有人步 A/B，未更新读数。请提供同版报告，运行 make cosmos-status HUMAN_REACH=report.json 或 chain status --human-reach report.json", path)
 	}
 	body := head + cosmosBegin + "\n" + s.readme(english) + "\n" + cosmosEnd + tail
 	return cosmosFile{path, []byte(body)}, nil

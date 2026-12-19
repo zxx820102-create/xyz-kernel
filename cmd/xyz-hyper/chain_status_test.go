@@ -118,14 +118,52 @@ func TestChainStatusFirstGoldenUpdatesTogether(t *testing.T) {
 	}
 }
 
-func TestChainStatusNoHumanClearsOldCounts(t *testing.T) {
+func statusSnapshot(t *testing.T) map[string]string {
+	t.Helper()
+	before := map[string]string{}
+	for _, path := range []string{"README.md", "README.zh-CN.md", "docs/cosmos-status.json", "docs/cosmos-status.md", "site/cosmos-status.json", "site/ai.txt", "site/site-cand/llms.txt"} {
+		before[path] = statusGet(t, path)
+	}
+	return before
+}
+
+func TestChainStatusMissingReportProtectsPublishedCounts(t *testing.T) {
 	statusFixture(t)
 	key := strings.Repeat("a", 64)
 	statusPut(t, "h.json", `{"SrcSHA":"`+key+`","Canonical":{"Mode":"B","HumanSteps":4,"Reached":1,"ViaPending":1}}`)
 	statusRun(t, "--portal", "site", "--human-reach", "h.json")
 	if !strings.Contains(statusGet(t, "README.md"), "A 0/4") {
-		t.Error("valid zero was dropped")
+		t.Fatal("valid zero was dropped")
 	}
+	check := func(flags ...string) {
+		t.Helper()
+		before := statusSnapshot(t)
+		args := append([]string{"status", "--at", "2026-12-20T00:00:00Z"}, flags...)
+		err := runChain(args, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "HUMAN_REACH") {
+			t.Errorf("expected a request for HUMAN_REACH, got %v", err)
+		}
+		for path, want := range before {
+			if statusGet(t, path) != want {
+				t.Errorf("missing report changed %s", path)
+			}
+		}
+	}
+	empty := testCosmosStart + "\n" + testCosmosEnd
+	zh := statusGet(t, "README.zh-CN.md")
+	statusPut(t, "README.zh-CN.md", empty)
+	check()
+
+	// Only the second README still has counts, and the source has advanced.
+	statusPut(t, "README.md", empty)
+	statusPut(t, "README.zh-CN.md", zh)
+	statusPut(t, testCosmosGolden, `{"`+strings.Repeat("b", 64)+`":[3,4,"75.0%",2,[0,0],"bbbbbbbbbbbb"]}`)
+	check("--portal", "site")
+}
+
+func TestChainStatusNoHumanOnFirstRun(t *testing.T) {
+	statusFixture(t)
+	statusPut(t, "README.md", "Example B 3/7\n"+statusGet(t, "README.md"))
 	statusRun(t, "--portal", "site")
 	raw := statusGet(t, "docs/cosmos-status.json")
 	if !strings.Contains(raw, `"human": null`) || raw != statusGet(t, "site/cosmos-status.json") {
@@ -229,10 +267,7 @@ func TestChainStatusReadmeLinksAndStableReplay(t *testing.T) {
 			}
 		}
 	}
-	before := map[string]string{}
-	for _, path := range []string{"README.md", "README.zh-CN.md", "docs/cosmos-status.json", "docs/cosmos-status.md", "site/cosmos-status.json", "site/ai.txt", "site/site-cand/llms.txt"} {
-		before[path] = statusGet(t, path)
-	}
+	before := statusSnapshot(t)
 	if err := runChain([]string{"status", "--at", "2026-12-19T14:00:00+08:00", "--portal", "site"}, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}

@@ -20,15 +20,15 @@ s=kernel/chain/testdata/small.tsv
 
 ## cosmos-status
 
-在仓库根目录跑 `make cosmos-status`。命令只取 [frozen.golden](testdata/frozen.golden) 按文件顺序的第一条，刷新 [JSON](../../docs/cosmos-status.json)、[读数页](../../docs/cosmos-status.md) 和两份 README 的标记区。更新基准要把最新一条放在最前面。全链用 `reach` 的 Legacy 合数，含待核步。时点是生成时间，取自 `date`，显示为 UTC+8。
+在仓库根目录跑 `make cosmos-status HUMAN_REACH="$report"`。命令只取 [frozen.golden](testdata/frozen.golden) 按文件顺序的第一条，刷新 [JSON](../../docs/cosmos-status.json)、[读数页](../../docs/cosmos-status.md) 和两份 README 的标记区。更新基准要把最新一条放在最前面。全链用 `reach` 的 Legacy 合数，含待核步。时点是生成时间，取自 `date`，显示为 UTC+8。
 
-若已有同源的本地报告和网页副本，一条命令即可同步。两个参数都可省略。
+若还要同步本地网页副本，加上 `PORTAL`。
 
 ```sh
 make cosmos-status HUMAN_REACH="$report" PORTAL="$portal"
 ```
 
-- `HUMAN_REACH` 指向 `chain human-reach` 的 JSON。先核对完整源摘要，再从 Canonical 取同一分母，B 为 Reached，A 为 Reached 减 ViaPending。省略时 `human` 为 `null`，不会沿用上一次的数字。
+- `HUMAN_REACH` 指向 `chain human-reach` 的 JSON。先核对完整源摘要，再从 Canonical 取同一分母，B 为 Reached，A 为 Reached 减 ViaPending。只要任一 README 的标记区已有人步 A/B，省略报告就会报错，两份 README、读数文件和网页副本都保持原样。两处都没有人步读数时仍可裸跑 `make cosmos-status`，此时 `human` 为 `null`。
 - `PORTAL` 指向已有 `cosmos.html` 的本地目录，命令将同一份 JSON 写到那里，并生成内容相同的 `ai.txt` 和 `site-cand/llms.txt`。省略时只改本仓。命令不联网，不发布。
 - 复现某次输出可用 `./bin/xyz-hyper chain status --at "$stamp" --human-reach "$report" --portal "$portal"`，其中 `stamp` 取自先前的 `as_of`。命令逐文件替换，跨目录写入若中断，排除错误后用同一组输入重跑。
 

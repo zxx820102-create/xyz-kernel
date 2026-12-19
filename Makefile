@@ -14,7 +14,7 @@ COVBASELINE := coverage.baseline
 
 help:
 	@echo "XYZ-KERNEL — Poka-Yoke 1-Command Guide (Safe Even If You Type Wrong!):"
-	@echo "  make cosmos-status     Refresh the public snapshot [HUMAN_REACH=report.json] [PORTAL=local-clone]"
+	@echo "  make cosmos-status     Refresh the public snapshot (HUMAN_REACH=report.json required for existing A/B counts) [PORTAL=local-clone]"
 	@echo "  make next              Show exact 4-step recipe for the next verified task"
 	@echo "  make worktree TASK=A1  Create/reuse an isolated sandbox folder so you never break main"
 	@echo "  make finish            Auto-format Go code + run full verify-all before committing"
