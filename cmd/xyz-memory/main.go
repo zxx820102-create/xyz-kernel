@@ -9,11 +9,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 )
 
 var (
 	errUsage = errors.New(`usage: xyz-memory COMMAND --key FILE [options]
+  --version                      print build version and module without opening a vault
   init-key                       create a new 32-byte random key
   import --out NEW.xyze          seal xyz.memory.v1 from piped stdin
   verify --in FILE.xyze          validate and print only the count
@@ -61,6 +63,7 @@ func parse(args []string) (options, error) {
 		return options{}, errUsage
 	}
 	fields := map[string][]string{
+		"--version":     {},
 		"init-key":      {"--key"},
 		"import":        {"--key", "--out"},
 		"verify":        {"--key", "--in"},
@@ -232,6 +235,14 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) error {
 	o, err := parse(args)
 	if err != nil {
+		return err
+	}
+	if o.command == "--version" {
+		info, ok := debug.ReadBuildInfo()
+		if !ok {
+			return errors.New("build information unavailable")
+		}
+		_, err := fmt.Fprintf(out, "xyz-memory %s (%s)\n", info.Main.Version, info.Main.Path)
 		return err
 	}
 	if (o.command == "find" && (!inTTY || !outTTY)) || ((o.command == "show" || o.command == "list" || o.command == "key-split") && !outTTY) {
