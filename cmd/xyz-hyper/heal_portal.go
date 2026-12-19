@@ -238,12 +238,11 @@ func (s *HealingPortalServer) Handler() http.Handler {
 		_, _ = w.Write([]byte(healingPortalHTML))
 	})
 	mux.HandleFunc("/api/wishes", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		// 公开愿以愿之海为准（启动时已从日志回放、按 ID 去重），不在内存里另存一份
 		wishes := s.sea.PublicWishes()
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		writeHealJSON(w, map[string]any{
 			"public_root":  s.sea.PublicRootHex(),
 			"shield_bits":  s.pid.CurrentBits(),
 			"public_count": len(wishes),
@@ -251,8 +250,7 @@ func (s *HealingPortalServer) Handler() http.Handler {
 		})
 	})
 	mux.HandleFunc("/api/wall-pulse", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(map[string]string{"line": wallPulseLine()})
+		writeHealJSON(w, map[string]string{"line": wallPulseLine()})
 	})
 	mux.HandleFunc("/api/wish", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -281,9 +279,7 @@ func (s *HealingPortalServer) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusTooManyRequests)
 			return
 		}
-
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		writeHealJSON(w, map[string]any{
 			"ok":          true,
 			"id":          cw.ID,
 			"public":      req.Public,

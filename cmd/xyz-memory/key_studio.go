@@ -8,9 +8,7 @@ import (
 
 func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodPost, token) {
 			return
 		}
 		shares, err := splitKey2Of3(key)
@@ -18,8 +16,7 @@ func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		writeStudioJSON(w, map[string]any{
 			"scheme": "gf256-shamir-2of3",
 			"shares": shares,
 		})
@@ -28,9 +25,7 @@ func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 
 func handleStudioKeyVerifyRecovery(key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodPost, token) {
 			return
 		}
 		var req struct {
@@ -47,7 +42,6 @@ func handleStudioKeyVerifyRecovery(key [32]byte, token string) http.HandlerFunc 
 			return
 		}
 		matched := subtle.ConstantTimeCompare(got[:], key[:]) == 1
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]bool{"matched": matched})
+		writeStudioJSON(w, map[string]bool{"matched": matched})
 	}
 }

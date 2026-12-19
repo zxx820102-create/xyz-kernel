@@ -70,11 +70,23 @@ func handleStudioRoot(token string) http.HandlerFunc {
 	}
 }
 
+func requireStudioAuth(w http.ResponseWriter, r *http.Request, method, token string) bool {
+	writeStudioSecurityHeaders(w)
+	if r.Method != method || !studioAuthed(r, token) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return false
+	}
+	return true
+}
+
+func writeStudioJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
 func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodGet || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodGet, token) {
 			return
 		}
 		mu.Lock()
@@ -84,16 +96,13 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(res)
+		writeStudioJSON(w, res)
 	}
 }
 
 func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodPost, token) {
 			return
 		}
 		var req struct {
@@ -117,16 +126,13 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+		writeStudioJSON(w, map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
 	}
 }
 
 func handleStudioSelection(mu *sync.Mutex, dir string, key [32]byte, token string, fn func(string, [32]byte, []string) (string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodPost, token) {
 			return
 		}
 		var req struct {
@@ -150,22 +156,19 @@ func handleStudioSelection(mu *sync.Mutex, dir string, key [32]byte, token strin
 
 func handleStudioCosmosStatus(dir, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodGet || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodGet, token) {
 			return
 		}
 		paths := discoverCausalCapsules(dir)
-		w.Header().Set("Content-Type", "application/json")
 		if len(paths) == 0 {
-			_ = json.NewEncoder(w).Encode(map[string]any{"attached": false})
+			writeStudioJSON(w, map[string]any{"attached": false})
 			return
 		}
 		cartridges := make([]map[string]any, 0, len(paths))
 		for _, p := range paths {
 			vc, err := loadVerifiedCosmosForVault(dir, p)
 			if err != nil {
-				_ = json.NewEncoder(w).Encode(map[string]any{"attached": false, "error": err.Error()})
+				writeStudioJSON(w, map[string]any{"attached": false, "error": err.Error()})
 				return
 			}
 			cartridges = append(cartridges, cosmosSummaryMap(vc))
@@ -174,15 +177,13 @@ func handleStudioCosmosStatus(dir, token string) http.HandlerFunc {
 		for k, v := range cartridges[0] {
 			out[k] = v
 		}
-		_ = json.NewEncoder(w).Encode(out)
+		writeStudioJSON(w, out)
 	}
 }
 
 func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodGet || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if !requireStudioAuth(w, r, http.MethodGet, token) {
 			return
 		}
 		target := strings.TrimSpace(r.URL.Query().Get("target"))
@@ -208,9 +209,8 @@ func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
 			http.Error(w, err.Error(), code)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-XYZ-Cartridge", cartName)
-		_ = json.NewEncoder(w).Encode(p)
+		writeStudioJSON(w, p)
 	}
 }
 
