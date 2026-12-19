@@ -22,7 +22,7 @@
 <!-- cosmos-status:begin -->
 ## Tracing 13.8 billion years
 
-2308/3167 steps reachable (72.9%) · 343 weak components · Human steps A 9/70 · B 53/70 · Version cd34f39e53e2 · 2026-12-19 14:59:59 UTC+8
+2287/3163 steps reachable (72.3%) · 346 weak components · Human steps A 37/67 · B 48/67 · Version 70688e80cb0c · 2026-12-19 16:49:15 UTC+8
 
 Some paths still need review. [How we count](docs/cosmos-status.md) · [Explore the story](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [Check one sentence](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ home](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
