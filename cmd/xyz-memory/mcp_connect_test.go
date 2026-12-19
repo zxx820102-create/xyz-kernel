@@ -25,7 +25,7 @@ func TestStudioOneClickMCPConfigEndpoint(t *testing.T) {
 		t.Fatalf("expected 401 without token, got %d", unauth.Code)
 	}
 
-	// Authenticated request returns ready-to-paste MCP config with WORM audit env.
+	// Authenticated requests include the local audit log path in the MCP config.
 	req := httptest.NewRequest(http.MethodGet, "/api/mcp-config", nil)
 	req.Header.Set("X-XYZ-Memory-Token", "tok123")
 	rec := httptest.NewRecorder()
