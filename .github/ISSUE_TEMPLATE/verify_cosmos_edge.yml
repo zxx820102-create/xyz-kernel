@@ -1,0 +1,87 @@
+name: 核一条宇宙历史的边
+description: 核对一句原文和它的方向 · Check one sentence and the direction it supports
+title: "[宇宙历史] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一次只看一句。A 是你认为的前因，B 是后果。也欢迎指出哪一步说反了。
+        这里的回答会公开。维基百科文字遵循 [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/)，请注明出处、附固定版本链接，只引必要的一句。请勿贴私人资料。
+        Check one proposed link at a time. This issue is public. Credit the Wikipedia contributors and link to the exact revision.
+  - type: dropdown
+    id: relation
+    attributes:
+      label: 这句说的是 A 造成/传承出 B 吗？还是只是 B 属于 A、先后、并列？方向有没有反？
+      description: Does A cause or give rise to B? Check the direction before judging.
+      options:
+        - A 造成或传承出 B · A gives rise to B
+        - 方向反了，B 造成或传承出 A · Reversed
+        - 只说 B 属于 A · Membership
+        - 只说先后 · Sequence
+        - 只是并列 · Listed together
+        - 这句看不出 · Unclear
+    validations:
+      required: true
+  - type: input
+    id: article
+    attributes:
+      label: 维基百科词条名 · Wikipedia article
+      description: 请保留原文语言，注明是哪一种语言的维基百科。
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: 带 oldid 的固定版本链接 · Permanent link
+      description: 在词条的历史记录中打开你读到的版本，复制地址中含 oldid=数字 的链接。
+    validations:
+      required: true
+  - type: textarea
+    id: sentence
+    attributes:
+      label: 原句（逐字） · Exact sentence
+      description: 对照原页逐字抄一句，保留否定、可能性和限定词。译文或 AI 改写请勿放在这里。
+    validations:
+      required: true
+  - type: input
+    id: cause
+    attributes:
+      label: 你认为的前因 A · Proposed cause or ancestor
+    validations:
+      required: true
+  - type: input
+    id: effect
+    attributes:
+      label: 你认为的后果 B · Proposed effect or descendant
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 名字或限定有没有多说？ · Names and scope
+      description: 原句支持具体到这个名字、时间、地点或范围吗？指出多说的字，或者说明为何没有多说。需要改写时请在这里写出建议。
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: 你的判 · Your judgment
+      description: Stated directly, inferred, unsupported, or supported after rewriting.
+      options:
+        - 可落·原句直说
+        - 可落·推断
+        - 不落
+        - 改写后可落
+    validations:
+      required: true
+  - type: dropdown
+    id: authorship
+    attributes:
+      label: 你是这条连接的作者吗？ · Did you propose or write this link?
+      description: 自己提出或改写过这条连接，请选「是」。作者的意见会保留，另请两位非作者各自判断。
+      options:
+        - 是，我提出或写过这条连接 · Author
+        - 否，我没有参与撰写 · Non-author
+        - 不确定 · Unsure
+    validations:
+      required: true

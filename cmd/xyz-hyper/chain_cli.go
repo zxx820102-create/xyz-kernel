@@ -16,6 +16,7 @@ import (
 
 const chainUsage = `xyz-hyper chain reach <src.tsv> [--manifest]
 xyz-hyper chain human-reach <src.tsv> --links <LINKS.tsv>
+xyz-hyper chain status [--human-reach report.json] [--portal DIR] [--at RFC3339]
 xyz-hyper chain check <src.tsv> [--prev manifest.json [--changes changes.json]] [--manifest]
 xyz-hyper chain gaps <src.tsv> --mode A|B [--tasks N]
 xyz-hyper chain cuts <src.tsv> --mode A|B [--min N]
@@ -27,6 +28,7 @@ cuts 默认列全部割边，丢步含断边。frontier 默认列全部入口，
 起点池沿用脚本年代容差，含未知年代。--strict-time 仅保留年代已知且不晚于入口的起点。
 默认输出 JSON。reach 并报 A、B、Legacy。reach --manifest 只生成本地比较基线。
 human-reach 按 B 图查人步终点从根是否可达，并列旧 LINKS 沿上条回到 Z0 的读数。
+status 从首条冻结基准刷新状态页和两份 README，可同步本地网页副本。
 check 不传 --prev 时全表体检，传入时检查增量并逐键对账。
 dag 把每条收录的 from→to 建成 138 亿年因果链节点（父不存在即断），报断点数（breaks）、卡在上游环或断之后的行数（blocked）与非作者判为空的行数（unverified，不论入链与否）。入链用「与」语义，和 reach 的「或」口径不同，placed 不能拿去和 reach 比。
 gaps --tasks N 改出补链任务单：每条丢失其他步数 ≥N 的割边一张卡。
@@ -244,6 +246,9 @@ func runChain(args []string, out io.Writer) error {
 	if args[0] == "help" || args[0] == "--help" {
 		_, err := fmt.Fprintln(out, chainUsage)
 		return err
+	}
+	if args[0] == "status" {
+		return runCosmosStatus(args[1:], out)
 	}
 	o, err := parseChain(args)
 	if err != nil {

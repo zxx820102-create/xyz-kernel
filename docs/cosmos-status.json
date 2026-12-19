@@ -1,0 +1,13 @@
+{
+  "reachable": 2308,
+  "total": 3167,
+  "percent": "72.9%",
+  "weak_components": 343,
+  "sha12": "cd34f39e53e2",
+  "human": {
+    "a": 9,
+    "b": 53,
+    "total": 70
+  },
+  "as_of": "2026-12-19T14:59:59+08:00"
+}

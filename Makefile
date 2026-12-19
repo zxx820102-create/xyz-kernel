@@ -14,6 +14,7 @@ COVBASELINE := coverage.baseline
 
 help:
 	@echo "XYZ-KERNEL — Poka-Yoke 1-Command Guide (Safe Even If You Type Wrong!):"
+	@echo "  make cosmos-status     Refresh the public snapshot (HUMAN_REACH=report.json required for existing A/B counts) [PORTAL=local-clone]"
 	@echo "  make next              Show exact 4-step recipe for the next verified task"
 	@echo "  make worktree TASK=A1  Create/reuse an isolated sandbox folder so you never break main"
 	@echo "  make finish            Auto-format Go code + run full verify-all before committing"
@@ -118,6 +119,10 @@ verify-all: test build
 	rustc -O verifiers/rust/verify_xyz_v2.rs -o bin/xyz-verify-rust
 	./bin/xyz-verify-rust bin/check-v2.xyz
 	python3 -B verifiers/tamper_parity.py bin/check-v2.xyz ./$(BINARY) verifiers/python/verify_xyz_v2.py ./bin/xyz-verify-rust
+
+.PHONY: cosmos-status
+cosmos-status: build
+	@./$(BINARY) chain status $(if $(HUMAN_REACH),--human-reach "$(HUMAN_REACH)") $(if $(PORTAL),--portal "$(PORTAL)")
 
 .PHONY: chain-parity
 REACH_NOW ?= ../../R/dna-1125/tools/reach-now.py
