@@ -24,12 +24,12 @@ var root = Key{"Z0", "Z0-1"}
 var control = Key{"Z0", "Z0-2"}
 
 type row struct {
-	id                Key
-	raw               string
-	fields            []string
-	from, to          string
-	included, pending bool
-	u, v              int
+	id                         Key
+	raw                        string
+	fields                     []string
+	from, to                   string
+	included, pending, analogy bool
+	u, v                       int
 }
 
 type Table struct {
@@ -102,8 +102,10 @@ func parse(line string) (row, error) {
 	if len(c) != 16 {
 		return row{}, fmt.Errorf("列数 %d，须为 16", len(c))
 	}
-	r := row{id: Key{c[0], c[1]}, raw: line, fields: c, from: normalize(c[2]), to: normalize(c[3]),
-		included: Included(c[14]), pending: c[10] == "候选" || trim(c[12]) == ""}
+	id := Key{c[0], c[1]}
+	r := row{id: id, raw: line, fields: c, from: normalize(c[2]), to: normalize(c[3]),
+		included: Included(c[14]), pending: c[10] == "候选" || trim(c[12]) == "",
+		analogy: relation(id, c[5]) == relationAnalogy}
 	if trim(c[1]) == "" {
 		return r, fmt.Errorf("空 key")
 	}

@@ -11,7 +11,50 @@ import (
 //go:embed how.tsv
 var howTable string
 
-func relation(how string) string {
+//go:embed rel.tsv
+var relTable string
+
+const relationAnalogy = "启发类比"
+
+var allowedRelations = map[string]bool{
+	"物理因果":          true,
+	"调节":            true,
+	"历史继承":          true,
+	"数学推导":          true,
+	"证据支持":          true,
+	relationAnalogy: true,
+}
+
+func parseRelTable(raw string) map[Key]string {
+	m := map[Key]string{}
+	seen := map[Key]bool{}
+	for _, line := range strings.Split(strings.TrimPrefix(raw, "seg\tkey\t关系\t依据\n"), "\n") {
+		if line == "" {
+			continue
+		}
+		cols := strings.Split(line, "\t")
+		if len(cols) != 4 {
+			continue
+		}
+		k := Key{cols[0], cols[1]}
+		if seen[k] {
+			delete(m, k)
+			continue
+		}
+		seen[k] = true
+		if allowedRelations[cols[2]] {
+			m[k] = cols[2]
+		}
+	}
+	return m
+}
+
+var relByKey = parseRelTable(relTable)
+
+func relation(id Key, how string) string {
+	if cat, ok := relByKey[id]; ok {
+		return cat
+	}
 	result := ""
 	for _, line := range strings.Split(strings.TrimPrefix(howTable, "how\tcategory\n"), "\n") {
 		text, category, ok := strings.Cut(line, "\t")
@@ -83,7 +126,7 @@ func (t *Table) Gaps(mode string) (Gaps, error) {
 		}
 	}
 	for _, r := range t.rows {
-		if r.included && !(mode == "A" && r.pending) && !g.reached[r.u] {
+		if r.included && !(mode == "A" && (r.pending || r.analogy)) && !g.reached[r.u] {
 			gaps.Unreachable = append(gaps.Unreachable, Gap{r.id, g.component[r.u]})
 		}
 	}
@@ -187,7 +230,7 @@ func (t *Table) Path(mode, target string) (Path, error) {
 			layer = "待核"
 		}
 		p.Status = "可达"
-		p.Steps = append(p.Steps, Step{r.id, r.from, r.to, layer, f[10], f[12], f[5], relation(f[5]), f[8], f[9], f[15]})
+		p.Steps = append(p.Steps, Step{r.id, r.from, r.to, layer, f[10], f[12], f[5], relation(r.id, f[5]), f[8], f[9], f[15]})
 		rank, reason := r.strength()
 		if rank < weakest {
 			p.Weakest = p.Weakest[:0]

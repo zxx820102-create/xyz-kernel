@@ -30,8 +30,72 @@ func TestChainQueries(t *testing.T) {
 		}
 	}
 	p, err := g.Path("A", "乙")
-	if err != nil || len(p.Weakest) != 2 || relation("未标") != "未知" {
+	if err != nil || len(p.Weakest) != 2 || relation(Key{}, "未标") != "未知" {
 		t.Fatal(p, err)
+	}
+}
+
+func TestChainRelTable(t *testing.T) {
+	lines := strings.Split(strings.TrimSuffix(relTable, "\n"), "\n")
+	if len(lines) < 2 || lines[0] != "seg\tkey\t关系\t依据" {
+		t.Fatalf("bad rel.tsv header: %q", lines[0])
+	}
+	seen := map[Key]bool{}
+	for i, line := range lines[1:] {
+		cols := strings.Split(line, "\t")
+		if len(cols) != 4 {
+			t.Fatalf("rel.tsv line %d: want 4 cols, got %d", i+2, len(cols))
+		}
+		k := Key{cols[0], cols[1]}
+		if seen[k] {
+			t.Fatalf("rel.tsv line %d: duplicate key %v", i+2, k)
+		}
+		seen[k] = true
+		if cols[2] != "未知" && !allowedRelations[cols[2]] {
+			t.Fatalf("rel.tsv line %d: disallowed relation %q", i+2, cols[2])
+		}
+		if trim(cols[3]) == "" {
+			t.Fatalf("rel.tsv line %d: empty evidence", i+2)
+		}
+	}
+	if got := relation(Key{"Z0", "F2a"}, "任意"); got != "物理因果" {
+		t.Fatalf("want 物理因果, got %q", got)
+	}
+	if got := relation(Key{"Z0", "Z0-1"}, "任意"); got != "未知" {
+		t.Fatalf("want 未知, got %q", got)
+	}
+	if got := relation(Key{"S", "04"}, "先后"); got != "先后" {
+		t.Fatalf("want fallback 先后, got %q", got)
+	}
+}
+
+func TestChainAnalogyExcludedFromA(t *testing.T) {
+	k := Key{"Z0", "A1"}
+	orig, had := relByKey[k]
+	relByKey[k] = relationAnalogy
+	t.Cleanup(func() {
+		if had {
+			relByKey[k] = orig
+		} else {
+			delete(relByKey, k)
+		}
+	})
+	raw := []byte(base() + single("A1", "a", "类比点"))
+	g := load(t, raw)
+	pb, err := g.Path("B", "类比点")
+	if err != nil || pb.Status != "可达" || len(pb.Steps) != 1 || pb.Steps[0].Relation != relationAnalogy {
+		t.Fatalf("mode B path: %+v %v", pb, err)
+	}
+	pa, err := g.Path("A", "类比点")
+	if err != nil || pa.Status != "不可达" {
+		t.Fatalf("mode A should exclude analogy edge: %+v %v", pa, err)
+	}
+	rep := g.Reach()
+	if rep.B.Num != 2 || rep.B.Den != 2 {
+		t.Fatalf("mode B reach should still count analogy edge: %+v", rep.B.Count)
+	}
+	if rep.A.Num != 1 || rep.A.Den != 1 {
+		t.Fatalf("mode A reach should exclude analogy edge: %+v", rep.A.Count)
 	}
 }
 
