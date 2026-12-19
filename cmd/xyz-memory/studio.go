@@ -250,6 +250,11 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
 		}
+		// Preserve the default server-wide response after checking Host.
+		if r.Method == http.MethodOptions && r.RequestURI == "*" {
+			w.Header().Set("Content-Length", "0")
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -289,7 +294,11 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	if autoOpen {
 		_ = openBrowserFn(url)
 	}
-	srv := &http.Server{Handler: newStudioHandler(dir, key, tok), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{
+		Handler:                      newStudioHandler(dir, key, tok),
+		ReadHeaderTimeout:            10 * time.Second,
+		DisableGeneralOptionsHandler: true, // route OPTIONS * through the Host check
+	}
 	return srv, ln, nil
 }
 

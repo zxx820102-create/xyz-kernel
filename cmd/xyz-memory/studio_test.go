@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMultiVolumeAutoShardDedupSearchAndExcerpt(t *testing.T) {
@@ -72,6 +73,7 @@ func studioTestRequest(method, path string, body io.Reader) *http.Request {
 }
 
 func TestStudioHostGuard(t *testing.T) {
+	t.Run("server-wide OPTIONS", checkStudioOptionsHost)
 	const token = "test-token"
 	h := newStudioHandler(t.TempDir(), [32]byte{}, token)
 	get := func(host, path string) *httptest.ResponseRecorder {
@@ -97,6 +99,37 @@ func TestStudioHostGuard(t *testing.T) {
 	for _, host := range []string{"", "evil.example:8798", "localhost.example", "127.0.0.2", "::1", "[::ffff:127.0.0.1]", "localhost:", "localhost:bad", "localhost:65536"} {
 		if rec := get(host, "/"); rec.Code != http.StatusForbidden {
 			t.Errorf("invalid Host %q: got %d, want 403", host, rec.Code)
+		}
+	}
+}
+
+// net/http may answer OPTIONS * before the handler sees the request.
+func checkStudioOptionsHost(t *testing.T) {
+	srv, ln, err := listenStudio(t.TempDir(), [32]byte{}, "127.0.0.1:0", io.Discard, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve(ln)
+	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{}, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	for _, tc := range []struct {
+		host string
+		want int
+	}{{ln.Addr().String(), http.StatusOK}, {"evil.example", http.StatusForbidden}} {
+		req, err := http.NewRequest(http.MethodOptions, "http://"+ln.Addr().String(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.URL.Path = "*"
+		req.Host = tc.host
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Errorf("OPTIONS * Host %q: got %d, want %d", tc.host, resp.StatusCode, tc.want)
 		}
 	}
 }
