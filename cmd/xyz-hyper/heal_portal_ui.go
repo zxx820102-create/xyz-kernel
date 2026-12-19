@@ -79,6 +79,7 @@ const healingPortalHTML = `<!doctype html>
 </section>
 
 <div class="dock">
+  <div class="wait" id="cosmosAnchor" style="color:#fde68a;display:none"></div>
   <form class="row" id="f">
     <input id="txt" placeholder="写下一个心愿，化作一粒光…" maxlength="500" autocomplete="off" />
     <button class="btn-gold" type="submit">许愿</button>
@@ -88,7 +89,13 @@ const healingPortalHTML = `<!doctype html>
   <div class="opts">
     <label><input type="radio" name="vis" value="pub" checked /> 放进星愿海</label>
     <label><input type="radio" name="vis" value="priv" /> 只给自己（加密存盘）</label>
+    <button class="sound" id="btnBday" type="button" title="仅存在你的浏览器本地，绝不上传">本机生日坐标</button>
     <button class="sound" id="snd" type="button">432Hz 轻音：关</button>
+  </div>
+  <div class="inline-form" id="bdayBar" style="display:none;justify-content:center">
+    <input class="inline-input" id="bdayInput" type="date" aria-label="出生日期（仅存本机）" />
+    <button class="btn-mini" id="btnBdaySave" type="button">留在本机</button>
+    <button class="btn-mini danger" id="btnBdayClear" type="button">清除</button>
   </div>
 </div>
 
@@ -274,6 +281,46 @@ document.getElementById('f').onsubmit = async (e) => {
   } else {
     note.textContent = (await r.text()).trim() || '未能收下，请稍后再试。';
   }
+};
+
+// 可选本机生日坐标（严格留在 localStorage，绝不上传服务器或进入公开愿海）
+const BDAY_KEY = 'xyz_heal_local_bday_v1';
+function renderBdayAnchor(){
+  const el = document.getElementById('cosmosAnchor');
+  let val = '';
+  try { val = localStorage.getItem(BDAY_KEY) || ''; } catch {}
+  if (!val) { el.style.display = 'none'; return; }
+  const parts = val.split('-').map(Number);
+  if (parts.length !== 3 || !parts[0]) { el.style.display = 'none'; return; }
+  const born = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const days = Math.floor((now - born) / (24 * 60 * 60 * 10 * 100)) + 1;
+  if (days < 1) { el.style.display = 'none'; return; }
+  const isToday = (now.getMonth() + 1 === parts[1] && now.getDate() === parts[2]);
+  el.textContent = isToday
+    ? '138 亿年星尘演化 → 你来到地球的第 ' + days + ' 天 · 生日快乐，愿今天你也被温柔接住'
+    : '138 亿年星尘演化 → 你来到地球的第 ' + days + ' 天（仅存本机）';
+  el.style.display = 'block';
+}
+renderBdayAnchor();
+document.getElementById('btnBday').onclick = () => {
+  const bar = document.getElementById('bdayBar');
+  const open = bar.style.display === 'none';
+  bar.style.display = open ? 'flex' : 'none';
+  if (open) { try { document.getElementById('bdayInput').value = localStorage.getItem(BDAY_KEY) || ''; } catch {} }
+};
+document.getElementById('btnBdaySave').onclick = () => {
+  const v = document.getElementById('bdayInput').value;
+  if (!v) return;
+  try { localStorage.setItem(BDAY_KEY, v); } catch {}
+  document.getElementById('bdayBar').style.display = 'none';
+  renderBdayAnchor();
+};
+document.getElementById('btnBdayClear').onclick = () => {
+  try { localStorage.removeItem(BDAY_KEY); } catch {}
+  document.getElementById('bdayInput').value = '';
+  document.getElementById('bdayBar').style.display = 'none';
+  renderBdayAnchor();
 };
 
 let audioCtx = null, osc = null, gain = null;
