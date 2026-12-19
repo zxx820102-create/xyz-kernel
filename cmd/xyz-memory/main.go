@@ -32,7 +32,7 @@ var (
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run read-only MCP stdio server (0 flags uses start's default vault)`)
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only by default, XYZ_MCP_ALLOW_FORGET=1)`)
 	errTTY     = errors.New("private display requires a terminal")
 	errUnknown = errors.New("no record with this ID")
 )

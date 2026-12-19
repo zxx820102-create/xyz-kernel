@@ -66,6 +66,8 @@
   {"area": "memory-forget", "package": "cmd/xyz-memory", "test": "TestForgetAcrossVolumes"},
   {"area": "memory-forget", "package": "cmd/xyz-memory", "test": "TestForgetPreflight"},
   {"area": "memory-forget", "package": "cmd/xyz-memory", "test": "TestForgetConcurrent"},
+  {"area": "memory-forget", "package": "cmd/xyz-memory", "test": "TestForgetMCP"},
+  {"area": "memory-forget", "package": "cmd/xyz-memory", "test": "TestForgetMCPInvalid"},
   {"area": "storage", "package": "kernel", "test": "TestABPrivateWorkDirectory"},
   {"area": "storage", "package": "kernel", "test": "TestPrivateWriteSitesAreAclCovered"},
   {"area": "search", "package": "kernel", "test": "TestBloomInvertedIndexTenThousandXPhaseTransition"},
