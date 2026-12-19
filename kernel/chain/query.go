@@ -42,7 +42,7 @@ func parseRelTable(raw string) map[Key]string {
 			continue
 		}
 		seen[k] = true
-		if allowedRelations[cols[2]] {
+		if cols[2] == "未知" || allowedRelations[cols[2]] {
 			m[k] = cols[2]
 		}
 	}

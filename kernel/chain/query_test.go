@@ -64,6 +64,9 @@ func TestChainRelTable(t *testing.T) {
 	if got := relation(Key{"Z0", "Z0-1"}, "任意"); got != "未知" {
 		t.Fatalf("want 未知, got %q", got)
 	}
+	if got := relation(Key{"Z0", "Z0-2"}, "先后"); got != "未知" {
+		t.Fatalf("explicit 未知 in rel.tsv must override how.tsv, got %q", got)
+	}
 	if got := relation(Key{"S", "04"}, "先后"); got != "先后" {
 		t.Fatalf("want fallback 先后, got %q", got)
 	}
