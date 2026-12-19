@@ -7,7 +7,10 @@ import (
 	"strings"
 )
 
-const forgetWarning = "这条记忆会从本机删除，无法恢复"
+const (
+	forgetWarning   = "这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。"
+	forgetWarningEN = "This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs."
+)
 
 // Accept a full ID only. A display prefix is not a stable deletion target.
 func parseForget(args []string) (options, error) {

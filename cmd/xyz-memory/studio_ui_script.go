@@ -128,7 +128,7 @@ function applyLang() {
 }
 
 async function forgetMemory(id, button, noReceipt) {
-  if (!confirm('` + forgetWarning + `')) return;
+  if (!confirm(lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `')) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
