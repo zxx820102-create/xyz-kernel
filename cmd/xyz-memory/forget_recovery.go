@@ -52,6 +52,15 @@ func prepareForgetPlan(stage string, key [32]byte, paths []string) ([]forgetMove
 			return nil, errPrivate
 		}
 		moves = append(moves, forgetMove{name, before, after})
+		if name == forgetReceiptFile {
+			old, err := forgetFileHash(filepath.Join(filepath.Dir(p), legacyReceiptFile))
+			if err != nil {
+				return nil, err
+			}
+			if old != "" {
+				moves = append(moves, forgetMove{legacyReceiptFile, old, ""})
+			}
+		}
 	}
 	raw, err := json.Marshal(moves)
 	if err != nil {
@@ -69,27 +78,43 @@ func forgetVolumeName(name string) bool {
 
 // Never put an older snapshot back over a newer live volume. Either the
 // destination still matches the plan, or its replacement is already there.
+func publishForgetMove(dir, stage string, m forgetMove) error {
+	if !forgetVolumeName(m.Name) && m.Name != forgetReceiptFile && m.Name != legacyReceiptFile {
+		return errPrivate
+	}
+	dst, src := filepath.Join(dir, m.Name), filepath.Join(stage, m.Name)
+	now, err := forgetFileHash(dst)
+	if err != nil {
+		return errForgetCommit
+	}
+	if now == m.After {
+		return nil
+	}
+	after, err := forgetFileHash(src)
+	if err != nil || now != m.Before || after != m.After {
+		return errForgetCommit
+	}
+	if m.After == "" {
+		// Retire the old plaintext only after the new sealed log is durable.
+		if m.Name != legacyReceiptFile || syncVaultDir(dir) != nil {
+			return errForgetCommit
+		}
+		src, dst = dst, src
+	}
+	if os.Rename(src, dst) != nil {
+		return errForgetCommit
+	}
+	return nil
+}
+
 func publishForgetPlan(dir, stage string, key [32]byte, moves []forgetMove) error {
 	defer defaultVaultCache.invalidate(dir, key)
-	for _, m := range moves {
-		if !forgetVolumeName(m.Name) && m.Name != forgetReceiptFile {
+	for i, m := range moves {
+		if m.After == "" && (i == 0 || moves[i-1].Name != forgetReceiptFile) {
 			return errPrivate
 		}
-		dst := filepath.Join(dir, m.Name)
-		now, err := forgetFileHash(dst)
-		if err != nil || m.After == "" {
-			return errForgetCommit
-		}
-		if now == m.After {
-			continue
-		}
-		src := filepath.Join(stage, m.Name)
-		after, err := forgetFileHash(src)
-		if err != nil || now != m.Before || after != m.After {
-			return errForgetCommit
-		}
-		if os.Rename(src, dst) != nil {
-			return errForgetCommit
+		if err := publishForgetMove(dir, stage, m); err != nil {
+			return err
 		}
 	}
 	if err := syncVaultDir(dir); err != nil {
@@ -120,7 +145,7 @@ func checkForgetStage(stage string) error {
 		if !e.Type().IsRegular() {
 			return errPrivate
 		}
-		if n == forgetPlanFile || n == forgetReceiptFile || forgetVolumeName(n) || strings.HasPrefix(n, "."+forgetReceiptFile+".tmp-") {
+		if n == forgetPlanFile || n == forgetReceiptFile || n == legacyReceiptFile || forgetVolumeName(n) || strings.HasPrefix(n, "."+legacyReceiptFile+".tmp-") {
 			continue
 		}
 		return errPrivate

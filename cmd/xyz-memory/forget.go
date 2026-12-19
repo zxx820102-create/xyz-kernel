@@ -1,26 +1,12 @@
 package main
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
-	"time"
-
-	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
-
-const forgetReceiptFile = "forget-receipts.jsonl"
-
-type forgetReceipt struct {
-	IDHash string `json:"id_sha256"`
-	Time   string `json:"time"`
-}
 
 var (
 	forgetMu        sync.Mutex
@@ -68,55 +54,6 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 	return changed, nil
 }
 
-// Only carry forward complete lines in the exact two-field format we write.
-// An unrelated file at the receipt path must not be replaced or copied.
-func validForgetReceipts(data []byte) bool {
-	if len(data) == 0 {
-		return false
-	}
-	for len(data) > 0 {
-		line, rest, ok := bytes.Cut(data, []byte("\n"))
-		var row forgetReceipt
-		if !ok || json.Unmarshal(line, &row) != nil || !digest.MatchString(row.IDHash) {
-			return false
-		}
-		canonical, err := json.Marshal(row)
-		if err != nil || !bytes.Equal(canonical, line) {
-			return false
-		}
-		if _, err := time.Parse(time.RFC3339Nano, row.Time); err != nil {
-			return false
-		}
-		data = rest
-	}
-	return true
-}
-
-func stageForgetReceipt(dir, stage, id string) error {
-	path := filepath.Join(dir, forgetReceiptFile)
-	var old []byte
-	if _, err := os.Lstat(path); !os.IsNotExist(err) {
-		if err != nil || !privateFile(path, maxJSON) {
-			return errPrivate
-		}
-		old, err = os.ReadFile(path)
-		if err != nil || !validForgetReceipts(old) {
-			return errPrivate
-		}
-	}
-	sum := sha256.Sum256([]byte(id))
-	row, err := json.Marshal(forgetReceipt{hex.EncodeToString(sum[:]), time.Now().UTC().Format(time.RFC3339Nano)})
-	if err != nil || len(old)+len(row)+1 > maxJSON {
-		return errPublish
-	}
-	data := append(append(old, row...), '\n')
-	tmp := filepath.Join(stage, forgetReceiptFile)
-	if core.AtomicWriteFile(tmp, data, 0o600) != nil || !privateFile(tmp, maxJSON) {
-		return errPublish
-	}
-	return nil
-}
-
 // forgetRecord returns the number of logical records removed (zero or one).
 // Stage all replacements before changing any live name. Each rename replaces
 // one whole file on the same filesystem, without retaining an old-volume copy.
@@ -151,7 +88,7 @@ func forgetRecord(dir string, key [32]byte, id string) (int, error) {
 	if err != nil || len(changed) == 0 {
 		return 0, err
 	}
-	if err := stageForgetReceipt(dir, stage, id); err != nil {
+	if err := stageForgetReceipt(dir, stage, key, id); err != nil {
 		return 0, err
 	}
 	moves, err := prepareForgetPlan(stage, key, append(changed, filepath.Join(dir, forgetReceiptFile)))

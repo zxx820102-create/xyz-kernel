@@ -18,6 +18,8 @@ func parseForget(args []string) (options, error) {
 		switch {
 		case arg == "--yes" && !o.yes:
 			o.yes = true
+		case arg == "--verify-receipt" && !o.verifyReceipt:
+			o.verifyReceipt = true
 		case arg == "--key" && o.key == "", arg == "--dir" && o.dir == "":
 			if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
 				return options{}, errUsage
@@ -34,7 +36,7 @@ func parseForget(args []string) (options, error) {
 			return options{}, errUsage
 		}
 	}
-	if o.id == "" || (o.key == "") != (o.dir == "") {
+	if o.id == "" || (o.key == "") != (o.dir == "") || (o.yes && o.verifyReceipt) {
 		return options{}, errUsage
 	}
 	if o.dir == "" {
@@ -48,6 +50,18 @@ func parseForget(args []string) (options, error) {
 }
 
 func runForget(o options, key [32]byte, out io.Writer) error {
+	if o.verifyReceipt {
+		match, err := verifyForgetReceipt(o.dir, key, o.id)
+		if err != nil {
+			return err
+		}
+		n := 0
+		if match {
+			n = 1
+		}
+		_, err = fmt.Fprintln(out, n)
+		return err
+	}
 	if !o.yes {
 		snap, err := defaultVaultCache.snapshot(o.dir, key)
 		if err != nil {

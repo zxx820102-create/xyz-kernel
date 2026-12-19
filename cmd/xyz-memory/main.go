@@ -24,7 +24,7 @@ var (
   find --in FILE.xyze            read a search term at the terminal, list matches
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
-  forget ID [--yes] [--key FILE --dir DIR]
+  forget ID [--yes | --verify-receipt] [--key FILE --dir DIR]
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
@@ -39,7 +39,7 @@ var (
 
 type options struct {
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos string
-	noOpen, yes                                                                bool
+	noOpen, yes, verifyReceipt                                                 bool
 }
 
 func stripStartNoOpen(args []string) ([]string, bool) {
@@ -109,7 +109,7 @@ func parse(args []string) (options, error) {
 		}
 		flags[name] = value
 	}
-	o := options{args[0], flags["--key"], flags["--in"], flags["--out"], flags["--id"], flags["--with"], flags["--dir"], flags["--listen"], flags["--from"], flags["--source"], flags["--s1"], flags["--s2"], flags["--cosmos"], noOpen, false}
+	o := options{command: args[0], key: flags["--key"], in: flags["--in"], out: flags["--out"], id: flags["--id"], with: flags["--with"], dir: flags["--dir"], listen: flags["--listen"], from: flags["--from"], source: flags["--source"], s1: flags["--s1"], s2: flags["--s2"], cosmos: flags["--cosmos"], noOpen: noOpen}
 	if o.id != "" && !digest.MatchString(o.id) {
 		return options{}, errUsage
 	}

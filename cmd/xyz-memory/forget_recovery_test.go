@@ -55,7 +55,7 @@ func (f forgetFixture) prepared(t *testing.T) (string, []forgetMove) {
 	if err != nil || len(paths) != 2 {
 		t.Fatalf("preparing two volumes: %v", err)
 	}
-	if err := stageForgetReceipt(f.dir, stage, id); err != nil {
+	if err := stageForgetReceipt(f.dir, stage, f.key, id); err != nil {
 		t.Fatal(err)
 	}
 	moves, err := prepareForgetPlan(stage, f.key, append(paths, filepath.Join(f.dir, forgetReceiptFile)))

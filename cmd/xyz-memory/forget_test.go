@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -121,15 +119,14 @@ func TestForgetVolumeAndReceipt(t *testing.T) {
 
 func (f forgetFixture) checkReceipt(t *testing.T) {
 	t.Helper()
-	path := filepath.Join(f.dir, "forget-receipts.jsonl")
-	raw, err := os.ReadFile(path)
+	path := filepath.Join(f.dir, "forget-receipts.xyze")
+	raw, err := openMemory(path, f.key)
 	var receipt map[string]string
 	if err != nil || !privateFile(path, maxJSON) || json.Unmarshal(raw, &receipt) != nil || len(receipt) != 2 {
 		t.Fatal("expected one private receipt with exactly two fields")
 	}
-	sum := sha256.Sum256([]byte(f.rows[1]["id"]))
-	if receipt["id_sha256"] != hex.EncodeToString(sum[:]) {
-		t.Fatal("wrong ID hash")
+	if receipt["id_hmac_sha256"] != testReceiptMAC(f.key, "id", f.rows[1]["id"]) {
+		t.Fatal("wrong keyed ID tag")
 	}
 	if _, err := time.Parse(time.RFC3339Nano, receipt["time"]); err != nil {
 		t.Fatal(err)

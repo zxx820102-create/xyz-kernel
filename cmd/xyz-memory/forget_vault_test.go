@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"maps"
@@ -160,8 +158,7 @@ func TestForgetConcurrent(t *testing.T) {
 	want := make(map[string]bool)
 	for _, r := range f.rows[:2] {
 		id := r["id"]
-		sum := sha256.Sum256([]byte(id))
-		want[hex.EncodeToString(sum[:])] = true
+		want[testReceiptMAC(f.key, "id", id)] = true
 		go func() { _, err := forgetRecord(f.dir, f.key, id); done <- err }()
 	}
 	e1, e2 := <-done, <-done
@@ -172,16 +169,16 @@ func TestForgetConcurrent(t *testing.T) {
 	if err != nil || len(snap.byID) != 1 || !sameRecord(snap.byID[f.rows[2]["id"]], f.rows[2]) {
 		t.Fatal("lost update")
 	}
-	b, err := os.ReadFile(filepath.Join(f.dir, "forget-receipts.jsonl"))
+	b, err := openMemory(filepath.Join(f.dir, "forget-receipts.xyze"), f.key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, line := range bytes.Split(bytes.TrimSuffix(b, []byte("\n")), []byte("\n")) {
 		var row map[string]string
-		if json.Unmarshal(line, &row) != nil || len(row) != 2 || !want[row["id_sha256"]] {
+		if json.Unmarshal(line, &row) != nil || len(row) != 2 || !want[row["id_hmac_sha256"]] {
 			t.Fatal("unexpected receipt")
 		}
-		delete(want, row["id_sha256"])
+		delete(want, row["id_hmac_sha256"])
 	}
 	if len(want) != 0 {
 		t.Fatal("missing receipt")
