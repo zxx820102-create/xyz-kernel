@@ -66,6 +66,10 @@ func publish(path string, prepare func(string) error) error {
 	if os.Link(tmp, path) != nil {
 		return errPublish
 	}
+	return syncVaultDir(dir)
+}
+
+func syncVaultDir(dir string) error {
 	if runtime.GOOS != "windows" {
 		d, err := os.Open(dir)
 		if err != nil {
