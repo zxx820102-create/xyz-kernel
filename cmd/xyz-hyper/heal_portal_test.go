@@ -17,11 +17,16 @@ func TestHealingPortalEndToEndWithPIDAndPrivateEncryption(t *testing.T) {
 
 	h := srv.Handler()
 
-	// 1. GET / serves minimalist 137.508° + 16.18s sanctuary HTML
+	// 1. GET / serves minimalist 137.508° + 16.18s sanctuary HTML wired to real wish/offer/confirm/withdraw/export loop
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte("137.508")) {
 		t.Fatalf("GET / failed: code=%d", rec.Code)
+	}
+	for _, needle := range []string{"/api/wishes", "/api/offer", "/api/match", "/api/confirm", "/api/withdraw", "/api/export.xyz"} {
+		if !bytes.Contains(rec.Body.Bytes(), []byte(needle)) {
+			t.Fatalf("GET / missing wired endpoint %s", needle)
+		}
 	}
 
 	// 2. POST public wish -> passes PID anti-Sybil stamp & enters public Wish Sea
