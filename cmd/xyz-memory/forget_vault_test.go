@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"os"
@@ -84,12 +85,8 @@ func TestForgetPreflight(t *testing.T) {
 			case "extra-field":
 				err = os.WriteFile(receipt, []byte(`{"id_sha256":"`+hash+`","time":"2026-01-11T12:12:12Z","text":"not a receipt"}`+"\n"), 0o600)
 			case "other-writer":
-				lock, lockErr := lockForget(f.dir)
-				if lockErr != nil {
-					t.Fatal(lockErr)
-				}
-				defer lock.Close()
-				err = os.Mkdir(filepath.Join(f.dir, ".xyz-forget"), 0o700)
+				checkForgetBusy(t, f)
+				return
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -101,11 +98,36 @@ func TestForgetPreflight(t *testing.T) {
 			if !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
 				t.Fatal("preflight failure changed files")
 			}
-			if _, err := os.Lstat(filepath.Join(f.dir, ".xyz-forget")); (tc == "other-writer") != (err == nil) {
-				t.Fatal("left staging files or broke another writer's lock")
+			if _, err := os.Lstat(filepath.Join(f.dir, ".xyz-forget")); !os.IsNotExist(err) {
+				t.Fatal("left staging files")
 			}
 		})
 	}
+}
+
+func checkForgetBusy(t *testing.T, f forgetFixture) {
+	t.Helper()
+	// Snapshot both live and staged ciphertext outside the exclusive lock.
+	// Windows denies even read-only opens of a live writer's lock file.
+	f.prepared(t)
+	before := forgetFiles(t, f.dir)
+	lock, err := lockForget(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := forgetRecord(f.dir, f.key, f.rows[1]["id"])
+	if closeErr := lock.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if n != 0 || !errors.Is(err, errForgetBusy) {
+		t.Fatalf("second writer: got %d, %v, want 0 and busy", n, err)
+	}
+	if !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
+		t.Fatal("second writer changed live or staged files")
+	}
+	f.cli(t, "--yes")
+	f.checkViews(t, false)
+	f.checkReceipt(t)
 }
 
 func TestForgetDefaultAndInvalid(t *testing.T) {
