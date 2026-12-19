@@ -278,19 +278,7 @@ func runWarmHumanApp(listenAddr, dataDir string, lan bool) {
 	serveGuarded("warm app", listenAddr, lan, dataDir, h)
 }
 
-func cmdDoctor(args []string) {
-	findings := runCodeSelfDoctor("./kernel")
-	if len(args) >= 3 && args[2] == "--all" {
-		findings = append(findings, runCodeSelfDoctor("./cmd/xyz-hyper")...)
-	}
-	fmt.Printf("XYZ SELF-DOCTOR: %d finding(s)\n", len(findings))
-	for _, f := range findings {
-		fmt.Printf("  [%s] %s (%s) -> %s\n", f.Severity, f.File, f.Metric, f.Advice)
-	}
-	if len(findings) > 0 {
-		os.Exit(1)
-	}
-}
+func cmdDoctor(args []string) { runDoctorCLI(args) }
 
 func cmdWorkspace(args []string) {
 	root := argOr(args, 2, os.Getenv("XYZ_WORKSPACE_ROOT"))

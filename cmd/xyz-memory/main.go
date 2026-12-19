@@ -180,15 +180,61 @@ func output(o options, rows []record, key [32]byte, out io.Writer) error {
 	return err
 }
 
+func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) error {
+	kp, vd, err := prepareStartPaths("")
+	if err != nil {
+		return err
+	}
+	k, err := loadKey(kp)
+	if err != nil {
+		return err
+	}
+	if o.command == "mcp" {
+		cosmosPath := o.cosmos
+		if cosmosPath == "" {
+			cosmosPath = discoverDefaultCosmos(vd)
+		}
+		return serveMCP(vd, k, cosmosPath, stdin, out)
+	}
+	return serveStudio(vd, k, o.listen, out, outTTY && !o.noOpen)
+}
+
+func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
+	switch o.command {
+	case "key-split":
+		return runKeySplit(key, out)
+	case "import-dir":
+		return runImportDir(o.dir, key, stdin, out)
+	case "import-folder":
+		return importFolderToDir(o.dir, o.from, o.source, key, out)
+	case "stats-dir":
+		return runStatsDir(o.dir, key, out)
+	case "studio":
+		return serveStudio(o.dir, key, o.listen, out, false)
+	case "mcp":
+		return serveMCP(o.dir, key, o.cosmos, stdin, out)
+	}
+	rows, err := collect(o, key, stdin)
+	if err != nil {
+		return err
+	}
+	if o.command == "find" {
+		return find(rows, stdin, out)
+	}
+	if o.command == "merge" {
+		if rows, err = merge(o, key, rows); err != nil {
+			return err
+		}
+	}
+	return output(o, rows, key, out)
+}
+
 func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) error {
 	o, err := parse(args)
 	if err != nil {
 		return err
 	}
-	if o.command == "find" && (!inTTY || !outTTY) {
-		return errTTY
-	}
-	if (o.command == "show" || o.command == "list" || o.command == "key-split") && !outTTY {
+	if (o.command == "find" && (!inTTY || !outTTY)) || ((o.command == "show" || o.command == "list" || o.command == "key-split") && !outTTY) {
 		return errTTY
 	}
 	if (o.command == "import" || o.command == "import-dir") && inTTY {
@@ -205,59 +251,13 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		return writeRecoveredKey(o.key, recKey)
 	}
 	if o.command == "start" || (o.command == "mcp" && o.key == "" && o.dir == "") {
-		kp, vd, err := prepareStartPaths("")
-		if err != nil {
-			return err
-		}
-		k, err := loadKey(kp)
-		if err != nil {
-			return err
-		}
-		if o.command == "mcp" {
-			cosmosPath := o.cosmos
-			if cosmosPath == "" {
-				cosmosPath = discoverDefaultCosmos(vd)
-			}
-			return serveMCP(vd, k, cosmosPath, stdin, out)
-		}
-		return serveStudio(vd, k, o.listen, out, outTTY && !o.noOpen)
+		return runDefaultVault(o, stdin, out, outTTY)
 	}
 	key, err := loadKey(o.key)
 	if err != nil {
 		return err
 	}
-	if o.command == "key-split" {
-		return runKeySplit(key, out)
-	}
-	if o.command == "import-dir" {
-		return runImportDir(o.dir, key, stdin, out)
-	}
-	if o.command == "import-folder" {
-		return importFolderToDir(o.dir, o.from, o.source, key, out)
-	}
-	if o.command == "stats-dir" {
-		return runStatsDir(o.dir, key, out)
-	}
-	if o.command == "studio" {
-		return serveStudio(o.dir, key, o.listen, out, false)
-	}
-	if o.command == "mcp" {
-		return serveMCP(o.dir, key, o.cosmos, stdin, out)
-	}
-	rows, err := collect(o, key, stdin)
-	if err != nil {
-		return err
-	}
-	if o.command == "find" {
-		return find(rows, stdin, out)
-	}
-	if o.command == "merge" {
-		rows, err = merge(o, key, rows)
-		if err != nil {
-			return err
-		}
-	}
-	return output(o, rows, key, out)
+	return runWithKey(o, key, stdin, out)
 }
 
 func main() {

@@ -35,6 +35,7 @@ type verifiedCosmos struct {
 	size          int64
 	capsuleSHA    string
 	rootMerkleHex string
+	signerPubHex  string
 	manifest      cosmosManifest
 	table         *chain.Table
 }
@@ -135,6 +136,7 @@ func loadVerifiedCosmos(path string) (*verifiedCosmos, error) {
 		size:          info.Size(),
 		capsuleSHA:    sha256HexBytes(rawCap),
 		rootMerkleHex: capObj.RootMerkleHex,
+		signerPubHex:  capObj.SignerPubHex,
 		manifest:      cm,
 		table:         tbl,
 	}
@@ -176,9 +178,20 @@ func discoverDefaultCosmos(vaultDir string) string {
 	return caps[0]
 }
 
+func loadVerifiedCosmosForVault(vaultDir, path string) (*verifiedCosmos, error) {
+	vc, err := loadVerifiedCosmos(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := enforceTrustedSigner(vaultDir, vc.signerPubHex); err != nil {
+		return nil, err
+	}
+	return vc, nil
+}
+
 func cosmosSummaryMap(vc *verifiedCosmos) map[string]any {
 	rep := vc.table.Reach()
-	return map[string]any{
+	m := map[string]any{
 		"name":              strings.TrimSuffix(filepath.Base(vc.path), ".xyz"),
 		"capsule_sha256":    vc.capsuleSHA,
 		"root_merkle_hex":   vc.rootMerkleHex,
@@ -189,9 +202,13 @@ func cosmosSummaryMap(vc *verifiedCosmos) map[string]any {
 		"b_reach":           rep.B.Count,
 		"b_weak_components": rep.B.WeakComponents,
 	}
+	if vc.signerPubHex != "" {
+		m["signer_pub_hex"] = vc.signerPubHex
+	}
+	return m
 }
 
-func resolveCosmosPathAcross(paths []string, capsuleName, target, mode string) (string, chain.Path, error) {
+func resolveCosmosPathForVault(vaultDir string, paths []string, capsuleName, target, mode string) (string, chain.Path, error) {
 	var lastErr error
 	matchedAny := false
 	for _, p := range paths {
@@ -201,7 +218,7 @@ func resolveCosmosPathAcross(paths []string, capsuleName, target, mode string) (
 			continue
 		}
 		matchedAny = true
-		vc, err := loadVerifiedCosmos(p)
+		vc, err := loadVerifiedCosmosForVault(vaultDir, p)
 		if err != nil {
 			return "", chain.Path{}, err
 		}
@@ -231,7 +248,7 @@ func handleMCPCosmosReach(dir, cosmosPath string, id any) mcpResponse {
 	paths := mcpCosmosPaths(dir, cosmosPath)
 	cartridges := make([]map[string]any, 0, len(paths))
 	for _, p := range paths {
-		vc, err := loadVerifiedCosmos(p)
+		vc, err := loadVerifiedCosmosForVault(dir, p)
 		if err != nil {
 			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
@@ -255,7 +272,7 @@ func handleMCPCosmosPath(dir, cosmosPath string, id any, capsuleName, target, mo
 	if mode == "" {
 		mode = "B"
 	}
-	_, p, err := resolveCosmosPathAcross(mcpCosmosPaths(dir, cosmosPath), capsuleName, target, mode)
+	_, p, err := resolveCosmosPathForVault(dir, mcpCosmosPaths(dir, cosmosPath), capsuleName, target, mode)
 	if err != nil {
 		return mcpErrorResp(id, mcpErrServer, err.Error())
 	}

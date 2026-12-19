@@ -70,5 +70,9 @@
   {"area": "memory-cosmos-mcp", "package": "cmd/xyz-memory", "test": "TestMCPCosmosCapsuleBridgeAndTamperReject"},
   {"area": "memory-cosmos-studio", "package": "cmd/xyz-memory", "test": "TestStudioCosmosCausalRulerEndpoints"},
   {"area": "memory-cosmos-cartridges", "package": "cmd/xyz-memory", "test": "TestMultiCapsuleCausalCartridgeDiscoveryAndCrossLookup"},
-  {"area": "memory-failed-lesson", "package": "cmd/xyz-memory", "test": "TestFailedLessonDistillerAndMCPMultiCartridge"}
+  {"area": "memory-failed-lesson", "package": "cmd/xyz-memory", "test": "TestFailedLessonDistillerAndMCPMultiCartridge"},
+  {"area": "memory-global-hotplug", "package": "cmd/xyz-memory", "test": "TestStudioCartridgeHotPlugAndGlobalRedaction"},
+  {"area": "memory-forge-and-key-wizard", "package": "cmd/xyz-memory", "test": "TestStudioKeyWizardAndCartridgeForge"},
+  {"area": "architecture-hourglass-ring-guard", "package": "cmd/xyz-hyper", "test": "TestHourglassRingGuardEnforcesDAG"},
+  {"area": "enterprise-trusted-signer-allowlist", "package": "cmd/xyz-memory", "test": "TestTrustedSignerAllowlistEnforcesEd25519"}
 ]

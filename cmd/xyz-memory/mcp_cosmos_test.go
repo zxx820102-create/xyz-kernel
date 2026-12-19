@@ -475,3 +475,209 @@ func TestFailedLessonDistillerAndMCPMultiCartridge(t *testing.T) {
 		t.Fatalf("MCP materials capsule path failed: %s", rawPath)
 	}
 }
+
+func buildCapsuleFromTSV(t *testing.T, tsvPath, outPath string) {
+	t.Helper()
+	raw, err := os.ReadFile(tsvPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", tsvPath, err)
+	}
+	tbl, err := chain.Load(raw)
+	if err != nil {
+		t.Fatalf("chain.Load(%s): %v", tsvPath, err)
+	}
+	edges, nodes := tbl.Tables()
+	m := tbl.Manifest()
+	cm := cosmosManifest{
+		FormatVersion: "xyz-chain-v1", Algorithm: m.Algorithm, Root: m.Root,
+		SrcSHA: m.SrcSHA, ProjectionSHA: m.ProjectionSHA,
+		EdgesSHA: m.EdgesSHA, NodesSHA: m.NodesSHA,
+		EdgeCount: m.EdgeCount, NodeCount: m.NodeCount,
+	}
+	mRaw, _ := json.MarshalIndent(cm, "", "  ")
+	store := core.NewContentBlobStore()
+	layer := core.NewBaseCoWLayer("cosmos-chain", store)
+	layer.Author = "xyz-chain"
+	layer.Write("edges.tsv", edges)
+	layer.Write("nodes.tsv", nodes)
+	layer.Write("manifest.json", append(mRaw, '\n'))
+	if _, err := core.ExportCoWToCapsule(outPath, []*core.CoWLayer{layer}, store); err != nil {
+		t.Fatalf("ExportCoWToCapsule: %v", err)
+	}
+}
+
+func TestStudioCartridgeHotPlugAndGlobalRedaction(t *testing.T) {
+	dir := t.TempDir()
+	vaultDir := filepath.Join(dir, "vault")
+	if err := os.MkdirAll(vaultDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var key [32]byte
+	tok := "hotplug-global-tok"
+	h := newStudioHandler(vaultDir, key, tok)
+
+	// Pack real multi-discipline sample cartridge from examples/cartridges/systems-engineering.tsv.
+	sampleTSV := filepath.Join("..", "..", "examples", "cartridges", "systems-engineering.tsv")
+	capFile := filepath.Join(dir, "systems-engineering.xyz")
+	buildCapsuleFromTSV(t, sampleTSV, capFile)
+	capBytes, err := os.ReadFile(capFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Unauthorized upload -> 401.
+	rUnauth := httptest.NewRecorder()
+	h.ServeHTTP(rUnauth, httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name=sys.xyz", bytes.NewReader(capBytes)))
+	if rUnauth.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rUnauth.Code)
+	}
+
+	// 2. Tampered .xyz (1 bit flipped) -> 400 fail-closed, capsules/ stays clean.
+	badBytes := append([]byte(nil), capBytes...)
+	badBytes[len(badBytes)/2] ^= 0x01
+	rTamper := httptest.NewRecorder()
+	reqTamper := httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name=../../evil.xyz", bytes.NewReader(badBytes))
+	reqTamper.Header.Set("X-XYZ-Memory-Token", tok)
+	h.ServeHTTP(rTamper, reqTamper)
+	if rTamper.Code != http.StatusBadRequest {
+		t.Fatalf("tampered cartridge should fail closed 400, got %d", rTamper.Code)
+	}
+	if got := discoverCausalCapsules(vaultDir); len(got) != 0 {
+		t.Fatalf("tampered cartridge must never remain installed: %v", got)
+	}
+
+	// 3. Valid cartridge hot-plug install -> 200 and immediately queryable via Studio & MCP.
+	rOK := httptest.NewRecorder()
+	reqOK := httptest.NewRequest(http.MethodPost, "/api/cosmos/install?name=../../Systems_Engineering.xyz", bytes.NewReader(capBytes))
+	reqOK.Header.Set("X-XYZ-Memory-Token", tok)
+	h.ServeHTTP(rOK, reqOK)
+	if rOK.Code != http.StatusOK || !strings.Contains(rOK.Body.String(), `"name":"systems_engineering"`) {
+		t.Fatalf("valid cartridge install failed: %d %s", rOK.Code, rOK.Body.String())
+	}
+	rTrace := httptest.NewRecorder()
+	reqTrace := httptest.NewRequest(http.MethodGet, "/api/cosmos/path?mode=B&target=双舟因果主权协议", nil)
+	reqTrace.Header.Set("X-XYZ-Memory-Token", tok)
+	h.ServeHTTP(rTrace, reqTrace)
+	if rTrace.Code != http.StatusOK || !strings.Contains(rTrace.Body.String(), "双舟因果主权协议") {
+		t.Fatalf("hot-plugged cartridge trace failed: %d %s", rTrace.Code, rTrace.Body.String())
+	}
+
+	// 4. Global PII & API secret redaction (Windows paths, international phone, sk-/gh-token keys).
+	winPath := `C:\` + "Users" + `\bob\notes.txt`
+	ghTok := "gh" + "p_1234567890abcdef1234567890"
+	dirty := "Key sk-proj-1234567890abcdef123456 and " + ghTok + " at " + winPath + " call +1-555-234-5678"
+	clean := sanitizeForWisdom(dirty)
+	if strings.Contains(clean, "sk-proj-") || strings.Contains(clean, ghTok) || strings.Contains(clean, `\bob\`) || strings.Contains(clean, "555-234-5678") {
+		t.Fatalf("global PII/secret leaked: %s", clean)
+	}
+	if !strings.Contains(clean, "[redacted-secret]") || !strings.Contains(clean, "[redacted-path]") || !strings.Contains(clean, "[redacted-phone]") {
+		t.Fatalf("missing redaction placeholders: %s", clean)
+	}
+}
+
+func TestStudioKeyWizardAndCartridgeForge(t *testing.T) {
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "owner.key")
+	vaultDir := filepath.Join(dir, "vault")
+	if err := os.MkdirAll(vaultDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := initialize(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := "wizard-forge-tok"
+	h := newStudioHandler(vaultDir, key, tok)
+
+	post := func(url, body string) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, url, strings.NewReader(body))
+		req.Header.Set("X-XYZ-Memory-Token", tok)
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+
+	// 1. Key split & dry-run recovery verification (zero terminal).
+	rSplit := post("/api/key/split", "{}")
+	if rSplit.Code != http.StatusOK {
+		t.Fatalf("key split failed: %d %s", rSplit.Code, rSplit.Body.String())
+	}
+	var splitRes struct {
+		Scheme string    `json:"scheme"`
+		Shares [3]string `json:"shares"`
+	}
+	if err := json.Unmarshal(rSplit.Body.Bytes(), &splitRes); err != nil || splitRes.Scheme != "gf256-shamir-2of3" {
+		t.Fatalf("unexpected split response: %s", rSplit.Body.String())
+	}
+	// Any 2 shares recover & match active key.
+	rVerify := post("/api/key/verify-recovery", `{"share_a":"`+splitRes.Shares[0]+`","share_b":"`+splitRes.Shares[2]+`"}`)
+	if rVerify.Code != http.StatusOK || !strings.Contains(rVerify.Body.String(), `"matched":true`) {
+		t.Fatalf("key verify recovery failed: %d %s", rVerify.Code, rVerify.Body.String())
+	}
+	// Duplicate share must be rejected 400.
+	if rDup := post("/api/key/verify-recovery", `{"share_a":"`+splitRes.Shares[0]+`","share_b":"`+splitRes.Shares[0]+`"}`); rDup.Code != http.StatusBadRequest {
+		t.Fatalf("duplicate share should return 400, got %d", rDup.Code)
+	}
+
+	// 2. Zero-terminal cartridge forge from human arrow lines + immediate trace + binary download.
+	forgeBody := `{"name":"Clinic-Protocol","content":"血压持续升高 -> 血管内皮损伤 | 血流切应力失衡 | WHO\n血管内皮损伤 -> 心脑血管风险 | 动脉粥样硬化 | Lancet"}`
+	rForge := post("/api/cosmos/pack", forgeBody)
+	if rForge.Code != http.StatusOK || !strings.Contains(rForge.Body.String(), `"name":"clinic-protocol"`) {
+		t.Fatalf("cartridge forge failed: %d %s", rForge.Code, rForge.Body.String())
+	}
+	// Immediately queryable via Studio causal ruler.
+	rTrace := httptest.NewRecorder()
+	reqTrace := httptest.NewRequest(http.MethodGet, "/api/cosmos/path?mode=B&capsule=clinic-protocol&target=心脑血管风险", nil)
+	reqTrace.Header.Set("X-XYZ-Memory-Token", tok)
+	h.ServeHTTP(rTrace, reqTrace)
+	if rTrace.Code != http.StatusOK || !strings.Contains(rTrace.Body.String(), "血压持续升高") {
+		t.Fatalf("forged cartridge trace failed: %d %s", rTrace.Code, rTrace.Body.String())
+	}
+	// Binary .xyz download mode returns valid ADR 0005 container.
+	rDl := post("/api/cosmos/pack", `{"name":"Clinic-Protocol","content":"A -> B | mech | src","download":true}`)
+	if rDl.Code != http.StatusOK || !strings.Contains(rDl.Header().Get("Content-Disposition"), "clinic-protocol.xyz") || len(rDl.Body.Bytes()) < 64 {
+		t.Fatalf("cartridge download failed: %d hdr=%q len=%d", rDl.Code, rDl.Header().Get("Content-Disposition"), len(rDl.Body.Bytes()))
+	}
+
+	// 3. Edge cases & auth guards for key wizard, forge, and cartridge install (fail closed).
+	for _, ep := range []string{"/api/key/split", "/api/key/verify-recovery", "/api/cosmos/pack"} {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, ep, strings.NewReader("{}")))
+		if rr.Code != http.StatusUnauthorized {
+			t.Fatalf("%s unauth expected 401, got %d", ep, rr.Code)
+		}
+	}
+	for _, bad := range []struct{ ep, body string }{
+		{"/api/key/verify-recovery", "{bad"},
+		{"/api/cosmos/pack", "{bad"},
+		{"/api/cosmos/pack", `{"name":"!!!","content":"A -> B"}`},
+		{"/api/cosmos/pack", `{"name":"ok","content":""}`},
+		{"/api/cosmos/pack", `{"name":"ok","content":"# only comment\n"}`},
+		{"/api/cosmos/pack", `{"name":"ok","content":"no arrow here"}`},
+		{"/api/cosmos/pack", `{"name":"ok","content":" -> B"}`},
+	} {
+		if rr := post(bad.ep, bad.body); rr.Code != http.StatusBadRequest {
+			t.Fatalf("%s %s expected 400, got %d", bad.ep, bad.body, rr.Code)
+		}
+	}
+	// Canonical TSV direct input + Unicode arrow + empty/bad install payload.
+	rawTSV, _ := os.ReadFile(filepath.Join("..", "..", "examples", "cartridges", "systems-engineering.tsv"))
+	if b, err := forgeCausalCartridge(string(rawTSV)); err != nil || len(b) < 64 {
+		t.Fatalf("canonical TSV forge failed: %v", err)
+	}
+	if b, err := forgeCausalCartridge("甲 → 乙"); err != nil || len(b) < 64 {
+		t.Fatalf("unicode arrow forge failed: %v", err)
+	}
+	if _, err := installVerifiedCartridge(vaultDir, "ok", nil); err == nil {
+		t.Fatalf("empty install payload should fail")
+	}
+	if _, err := sanitizeCartridgeStem("..."); err == nil {
+		t.Fatalf("invalid cartridge stem should fail")
+	}
+	if s, err := sanitizeCartridgeStem(strings.Repeat("a", 60)); err != nil || len(s) != 48 {
+		t.Fatalf("long stem should truncate to 48, got %q %v", s, err)
+	}
+}

@@ -12,14 +12,19 @@ import (
 var (
 	reEmail     = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	reUnixHome  = regexp.MustCompile("/" + "Users" + `/[^/\s"']+|/` + "home" + `/[^/\s"']+|/` + "Volumes" + `/[^/\s"']+`)
-	reLongPhone = regexp.MustCompile(`\b1[3-9]\d{9}\b`)
+	reWinHome   = regexp.MustCompile(`[A-Za-z]:\\` + "Users" + `\\[^\\\s"']+`)
+	reLongPhone = regexp.MustCompile(`\b1[3-9]\d{9}\b|\+[1-9]\d{0,2}[\s\-]?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}`)
+	reSecretKey = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|` + "gh" + `p_[A-Za-z0-9]{20,}|` + "github_" + `pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z\-_]{20,})\b`)
 )
 
-// sanitizeForWisdom strips obvious personal identifiers (emails, local home/volume paths,
-// mobile numbers) before exporting a user-selected wisdom capsule for Medium/Large XYZ.
+// sanitizeForWisdom strips personal identifiers (emails, Unix/Windows paths,
+// domestic/international phone numbers, and common API tokens) before exporting
+// a user-selected wisdom or negative-knowledge capsule for Medium/Large XYZ.
 func sanitizeForWisdom(s string) string {
+	s = reSecretKey.ReplaceAllString(s, "[redacted-secret]")
 	s = reEmail.ReplaceAllString(s, "[redacted-email]")
 	s = reUnixHome.ReplaceAllString(s, "[redacted-path]")
+	s = reWinHome.ReplaceAllString(s, "[redacted-path]")
 	s = reLongPhone.ReplaceAllString(s, "[redacted-phone]")
 	return strings.TrimSpace(s)
 }

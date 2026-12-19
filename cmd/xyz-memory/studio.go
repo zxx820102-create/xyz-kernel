@@ -44,11 +44,8 @@ func writeStudioSecurityHeaders(w http.ResponseWriter) {
 	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
 }
 
-func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
-	var mu sync.Mutex
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+func handleStudioRoot(token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -56,11 +53,8 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		}
 		if qTok := r.URL.Query().Get("token"); qTok != "" && tokenMatches(qTok, token) {
 			http.SetCookie(w, &http.Cookie{
-				Name:     studioCookieName,
-				Value:    token,
-				Path:     "/",
-				HttpOnly: true,
-				SameSite: http.SameSiteStrictMode,
+				Name: studioCookieName, Value: token, Path: "/",
+				HttpOnly: true, SameSite: http.SameSiteStrictMode,
 			})
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
@@ -71,9 +65,11 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(studioHTML))
-	})
+	}
+}
 
-	mux.HandleFunc("/api/search", func(w http.ResponseWriter, r *http.Request) {
+func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodGet || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -88,9 +84,11 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(res)
-	})
+	}
+}
 
-	mux.HandleFunc("/api/import", func(w http.ResponseWriter, r *http.Request) {
+func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodPost || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -118,12 +116,12 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]int{
-			"added": added, "skipped_dup": skipped, "volumes_written": written,
-		})
-	})
+		_ = json.NewEncoder(w).Encode(map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+	}
+}
 
-	mux.HandleFunc("/api/excerpt", func(w http.ResponseWriter, r *http.Request) {
+func handleStudioSelection(mu *sync.Mutex, dir string, key [32]byte, token string, fn func(string, [32]byte, []string) (string, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodPost || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -137,65 +135,19 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 			return
 		}
 		mu.Lock()
-		md, err := buildHandoffExcerpt(dir, key, req.IDs)
+		text, err := fn(dir, key, req.IDs)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte(md))
-	})
+		_, _ = w.Write([]byte(text))
+	}
+}
 
-	mux.HandleFunc("/api/wisdom-capsule", func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		var req struct {
-			IDs []string `json:"ids"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil || len(req.IDs) == 0 {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
-		mu.Lock()
-		capMD, err := buildWisdomCapsule(dir, key, req.IDs)
-		mu.Unlock()
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusNotFound)
-			return
-		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte(capMD))
-	})
-
-	mux.HandleFunc("/api/failed-lesson", func(w http.ResponseWriter, r *http.Request) {
-		writeStudioSecurityHeaders(w)
-		if r.Method != http.MethodPost || !studioAuthed(r, token) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		var req struct {
-			IDs []string `json:"ids"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&req); err != nil || len(req.IDs) == 0 {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
-		mu.Lock()
-		flMD, err := buildFailedLessonCapsule(dir, key, req.IDs)
-		mu.Unlock()
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusNotFound)
-			return
-		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte(flMD))
-	})
-
-	mux.HandleFunc("/api/cosmos/status", func(w http.ResponseWriter, r *http.Request) {
+func handleStudioCosmosStatus(dir, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodGet || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -209,7 +161,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		}
 		cartridges := make([]map[string]any, 0, len(paths))
 		for _, p := range paths {
-			vc, err := loadVerifiedCosmos(p)
+			vc, err := loadVerifiedCosmosForVault(dir, p)
 			if err != nil {
 				_ = json.NewEncoder(w).Encode(map[string]any{"attached": false, "error": err.Error()})
 				return
@@ -221,9 +173,11 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 			out[k] = v
 		}
 		_ = json.NewEncoder(w).Encode(out)
-	})
+	}
+}
 
-	mux.HandleFunc("/api/cosmos/path", func(w http.ResponseWriter, r *http.Request) {
+func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
 		if r.Method != http.MethodGet || !studioAuthed(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -243,10 +197,10 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 			http.Error(w, "no cosmos.xyz capsule attached", http.StatusNotFound)
 			return
 		}
-		cartName, p, err := resolveCosmosPathAcross(paths, strings.TrimSpace(r.URL.Query().Get("capsule")), target, mode)
+		cartName, p, err := resolveCosmosPathForVault(dir, paths, strings.TrimSpace(r.URL.Query().Get("capsule")), target, mode)
 		if err != nil {
 			code := http.StatusNotFound
-			if strings.Contains(err.Error(), "cosmos capsule") {
+			if strings.Contains(err.Error(), "cosmos capsule") || strings.Contains(err.Error(), "trusted signer") {
 				code = http.StatusBadRequest
 			}
 			http.Error(w, err.Error(), code)
@@ -255,8 +209,24 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-XYZ-Cartridge", cartName)
 		_ = json.NewEncoder(w).Encode(p)
-	})
+	}
+}
 
+func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
+	var mu sync.Mutex
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", handleStudioRoot(token))
+	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
+	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
+	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
+	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))
+	mux.HandleFunc("/api/failed-lesson", handleStudioSelection(&mu, dir, key, token, buildFailedLessonCapsule))
+	mux.HandleFunc("/api/cosmos/status", handleStudioCosmosStatus(dir, token))
+	mux.HandleFunc("/api/cosmos/path", handleStudioCosmosPath(dir, token))
+	mux.HandleFunc("/api/cosmos/install", handleStudioCosmosInstall(dir, token))
+	mux.HandleFunc("/api/cosmos/pack", handleStudioCosmosPack(dir, token))
+	mux.HandleFunc("/api/key/split", handleStudioKeySplit(key, token))
+	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
 	return mux
 }
 
@@ -288,10 +258,7 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	if autoOpen {
 		_ = openBrowserFn(url)
 	}
-	srv := &http.Server{
-		Handler:           newStudioHandler(dir, key, tok),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	srv := &http.Server{Handler: newStudioHandler(dir, key, tok), ReadHeaderTimeout: 10 * time.Second}
 	return srv, ln, nil
 }
 
