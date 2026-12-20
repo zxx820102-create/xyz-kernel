@@ -166,7 +166,9 @@ func TestForgetDamagedReceiptStillReadable(t *testing.T) {
 	}
 }
 
-func TestForgetThenRememberSaysForgotten(t *testing.T) {
+// A note saved again after forget is a new volume file, so it stays readable;
+// only a byte copy of a volume that forget rewrote is hidden.
+func TestForgetThenRememberIsReadable(t *testing.T) {
 	f := newForgetFixture(t)
 	var out bytes.Buffer
 	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
@@ -174,15 +176,28 @@ func TestForgetThenRememberSaysForgotten(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := strings.TrimPrefix(strings.TrimSpace(out.String()[strings.LastIndex(out.String(), "id="):]), "id=")
+	vols := f.volumes(t)
+	old, err := os.ReadFile(vols[len(vols)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := forgetRecord(f.dir, f.key, id); err != nil {
 		t.Fatal(err)
 	}
+	stale := filepath.Join(f.dir, "vol-20991231T000000Z-0badf00d.xyze")
+	if err := os.WriteFile(stale, old, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	out.Reset()
-	if err := run(args, nil, &out, false, false); err != nil || !strings.Contains(out.String(), "forget 删过") {
+	if err := run(args, nil, &out, false, false); err != nil || !strings.Contains(out.String(), "已记下 1 条") {
 		t.Fatalf("remember after forget: %v %q", err, out.String())
 	}
-	if s, _ := vaultStatsDir(f.dir, f.key); s.Total != 3 {
-		t.Fatalf("total=%d", s.Total)
+	res, err := searchVaultDir(f.dir, f.key, "note to forget", "", 50)
+	if err != nil || res.Total != 4 || len(res.Matches) != 1 {
+		t.Fatalf("re-saved note: total=%d matches=%d %v", res.Total, len(res.Matches), err)
+	}
+	if len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != filepath.Base(stale) {
+		t.Fatalf("only the byte copy is stale: %+v", res.StaleVolumes)
 	}
 }
 
@@ -203,13 +218,48 @@ func TestForgetResurrectedVolumeLegacyReceipt(t *testing.T) {
 	assertStaysForgotten(t, f, gone)
 }
 
-func TestForgetThenReimportStaysForgotten(t *testing.T) {
+// Importing the same export again is an explicit save, as on main.
+func TestForgetThenReimportComesBack(t *testing.T) {
 	f := newForgetFixture(t)
-	gone := f.rows[1]
 	f.cli(t, "--yes")
 	added, skipped, _, err := ingestRecordsToDir(f.dir, f.key, f.rows, 3)
-	if err != nil || added != 0 || skipped != 3 {
+	if err != nil || added != 1 || skipped != 2 {
 		t.Fatalf("re-import: added=%d skipped=%d %v", added, skipped, err)
 	}
-	assertStaysForgotten(t, f, gone)
+	if res, err := searchVaultDir(f.dir, f.key, f.rows[1]["text"], "", 50); err != nil || res.Total != 3 || len(res.Matches) != 1 {
+		t.Fatalf("re-imported record: %+v %v", res, err)
+	}
+}
+
+// The list of rewritten volumes is shared by every receipt: a backup taken
+// before two forgets matches the first one's list and hides both records.
+func TestForgetStaleListIsVaultWide(t *testing.T) {
+	f := newForgetFixture(t)
+	gone := f.rows[1]
+	stale := resurrect(t, f, func() {
+		f.cli(t, "--yes")
+		if _, err := forgetRecord(f.dir, f.key, f.rows[0]["id"]); err != nil {
+			t.Fatal(err)
+		}
+	})
+	res, err := searchVaultDir(f.dir, f.key, "", "", 50)
+	if err != nil || res.Total != 1 || len(res.StaleVolumes) != 1 || len(res.StaleVolumes[0].IDs) != 2 {
+		t.Fatalf("backup from before both forgets: %+v %v", res, err)
+	}
+	// The list holds only keyed tags and file digests, never an ID or text.
+	raw, err := openMemory(filepath.Join(f.dir, forgetVolumesFile), f.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []record{gone, f.rows[0]} {
+		sum := sha256.Sum256([]byte(r["id"]))
+		if bytes.Contains(raw, []byte(r["id"])) || bytes.Contains(raw, []byte(r["text"])) || bytes.Contains(raw, []byte(hex.EncodeToString(sum[:]))) {
+			t.Fatalf("volume list leaks a forgotten record: %s", raw)
+		}
+	}
+	old, _ := os.ReadFile(stale)
+	sum := sha256.Sum256(old)
+	if !bytes.Contains(raw, []byte(hex.EncodeToString(sum[:]))) {
+		t.Fatal("volume list lacks the rewritten volume")
+	}
 }

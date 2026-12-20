@@ -14,6 +14,8 @@ import (
 const (
 	forgetReceiptFile = "forget-receipts.xyze"
 	legacyReceiptFile = "forget-receipts.jsonl"
+	// Sealed list of the volume files forget rewrote (see forget_volumes.go).
+	forgetVolumesFile = "forget-volumes.xyze"
 )
 
 type forgetReceipt struct {
