@@ -59,16 +59,16 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 	// A real forget also sweeps up 0-record volumes an older version left.
 	// Each gets an empty sealed stand-in, which prepareForgetPlan turns into a
 	// retire move on the same hash-checked path.
-	if len(changed) > 0 {
+	if len(changed) > 0 && len(leftover) > 0 {
+		empty, err := encodeRows(nil)
 		for _, path := range leftover {
-			raw, err := encodeRows(nil)
-			if err != nil {
-				return nil, err
-			}
-			if err := seal(filepath.Join(stage, filepath.Base(path)), key, raw); err != nil {
-				return nil, err
+			if err == nil {
+				err = seal(filepath.Join(stage, filepath.Base(path)), key, empty)
 			}
 			changed = append(changed, path)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 	return changed, nil
