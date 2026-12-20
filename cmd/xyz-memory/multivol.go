@@ -251,6 +251,9 @@ func makeRecord(source, srcSHA, pos, role, text string) record {
 }
 
 func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
+	if looksNonText(raw) {
+		return nil, errNotText
+	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
 		return nil, errFormat

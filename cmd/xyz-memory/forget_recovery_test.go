@@ -71,7 +71,7 @@ func TestForgetResumePublication(t *testing.T) {
 			f := newForgetFixture(t)
 			stage, moves := f.prepared(t)
 			for _, m := range moves[:steps] {
-				if err := os.Rename(filepath.Join(stage, m.Name), filepath.Join(f.dir, m.Name)); err != nil {
+				if err := publishForgetMove(f.dir, stage, m); err != nil {
 					t.Fatal(err)
 				}
 			}

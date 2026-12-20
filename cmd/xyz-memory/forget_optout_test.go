@@ -105,7 +105,7 @@ func TestForgetNoReceiptAfterInterruption(t *testing.T) {
 	}
 	f.cli(t, "--yes", "--no-receipt")
 	f.checkViews(t, false)
-	if len(forgetFiles(t, f.dir)) != 2 || f.cli(t, "--verify-receipt") != receiptResultText(false) {
+	if len(forgetFiles(t, f.dir)) != 1 || f.cli(t, "--verify-receipt") != receiptResultText(false) {
 		t.Fatal("resuming opt-out created a receipt")
 	}
 	for _, bad := range []string{"null", "0", `"true"`, `false,"no_receipt":true`} {

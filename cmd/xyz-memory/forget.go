@@ -23,7 +23,7 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 	if err != nil {
 		return nil, errPrivate
 	}
-	var changed []string
+	var changed, leftover []string
 	var found record
 	for _, path := range paths {
 		raw, err := openMemory(path, key)
@@ -35,6 +35,9 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 			return nil, err
 		}
 		idx := slices.IndexFunc(rows, func(r record) bool { return r["id"] == id })
+		if len(rows) == 0 {
+			leftover = append(leftover, path)
+		}
 		if idx < 0 {
 			continue
 		}
@@ -52,6 +55,21 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 			return nil, err
 		}
 		changed = append(changed, path)
+	}
+	// A real forget also sweeps up 0-record volumes an older version left.
+	// Each gets an empty sealed stand-in, which prepareForgetPlan turns into a
+	// retire move on the same hash-checked path.
+	if len(changed) > 0 && len(leftover) > 0 {
+		empty, err := encodeRows(nil)
+		for _, path := range leftover {
+			if err == nil {
+				err = seal(filepath.Join(stage, filepath.Base(path)), key, empty)
+			}
+			changed = append(changed, path)
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	return changed, nil
 }
