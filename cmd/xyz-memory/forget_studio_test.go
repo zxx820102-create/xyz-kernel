@@ -84,7 +84,7 @@ func TestForgetStudio(t *testing.T) {
 func TestForgetStudioConfirmation(t *testing.T) {
 	warning := "这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。"
 	english := "This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs."
-	confirm := strings.Index(studioHTML, "if (!confirm(lang === 'zh' ? '"+warning+"' : '"+english+"')) return;")
+	confirm := strings.Index(studioHTML, "if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '"+warning+"' : '"+english+"'))) return;")
 	send := strings.Index(studioHTML, "fetch('/api/forget'")
 	if confirm < 0 || send <= confirm || strings.Count(studioHTML, warning) != 1 {
 		t.Fatal("must confirm once before POST")
@@ -98,7 +98,7 @@ func TestForgetStudioConfirmation(t *testing.T) {
 			t.Fatalf("missing deletion limits in %s", file)
 		}
 	}
-	for _, s := range []string{"forgetMemory(m.id, forget, omit.checked)", "selected.delete(id)", "JSON.stringify({id, confirm: true, no_receipt: noReceipt})"} {
+	for _, s := range []string{"forgetMemory(m.id, forget, omit.checked, m.text)", "selected.delete(id)", "JSON.stringify({id, confirm: true, no_receipt: noReceipt})"} {
 		if !strings.Contains(studioHTML, s) {
 			t.Fatalf("missing Studio control %q", s)
 		}

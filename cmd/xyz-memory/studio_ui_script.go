@@ -16,6 +16,11 @@ const I18N = {
     dismiss: '知道了',
     drop: '拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）',
     notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
+    noteLabel: '要记下的内容',
+    srcLabel: '这段内容来自哪里',
+    searchLabel: '搜索记忆',
+    emptyNote: '框里还是空的，先写点内容再保存。',
+    pick: s => '选中这条：' + s,
     save: '加密收入本地记忆库',
     cosmosTitle: '因果卡带尺（公开只读 · .xyz 已验真）',
     cosmosNone: '尚未挂载因果卡带（点右侧即可一键装载示范卡带或安装 .xyz）',
@@ -36,7 +41,10 @@ const I18N = {
     copy: '复制安全交接摘录',
     wisdom: '提炼脱敏经验胶囊',
     failed: '提炼避坑反例胶囊',
-    clear: '清空',
+    clear: '取消勾选',
+    forgetOne: s => '忘记这条：' + s,
+    forgetAsk: s => '要忘记的是这一条：「' + s + '」\n\n',
+    forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => v + ' 卷 · ' + t + ' 条 · 0 B 上传',
     sel: n => '已勾选 ' + n + ' 条',
@@ -56,6 +64,11 @@ const I18N = {
     dismiss: 'Got it',
     drop: 'Drop ChatGPT / Claude conversations.json, .jsonl, .md, or .txt here, or click to pick (deduplicated & encrypted)',
     notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
+    noteLabel: 'Text to remember',
+    srcLabel: 'Where this text comes from',
+    searchLabel: 'Search memories',
+    emptyNote: 'The box is empty. Write something first, then save.',
+    pick: s => 'Select: ' + s,
     save: 'Encrypt into Local Vault',
     cosmosTitle: 'Causal Cartridge Ruler (Public Read-Only · .xyz Verified)',
     cosmosNone: 'No cartridge mounted yet (load Starter Cartridge or install .xyz)',
@@ -76,7 +89,10 @@ const I18N = {
     copy: 'Copy Safe Handoff',
     wisdom: 'Distill Wisdom Capsule',
     failed: 'Distill FailedLesson',
-    clear: 'Clear',
+    clear: 'Clear selection',
+    forgetOne: s => 'Forget: ' + s,
+    forgetAsk: s => 'You are about to forget: "' + s + '"\n\n',
+    forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => v + ' vols · ' + t + ' items · 0 B uploaded',
     sel: n => n + ' selected',
@@ -90,6 +106,7 @@ let lang = (function() {
 let activeSrc = '', selected = new Set(), forgetVersion = 0;
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
+const brief = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 30 ? s.slice(0, 30) + '…' : s; };
 
 function applyLang() {
   const t = T();
@@ -107,6 +124,9 @@ function applyLang() {
   $('dismissTip').textContent = t.dismiss;
   $('drop').textContent = t.drop;
   $('note').placeholder = t.notePh;
+  $('note').setAttribute('aria-label', t.noteLabel);
+  $('src').setAttribute('aria-label', t.srcLabel);
+  $('q').setAttribute('aria-label', t.searchLabel);
   $('saveBtn').textContent = t.save;
   $('tCosmosTitle').textContent = t.cosmosTitle;
   $('starterCartBtn').textContent = t.starterCart;
@@ -127,8 +147,8 @@ function applyLang() {
   updateBar();
 }
 
-async function forgetMemory(id, button, noReceipt) {
-  if (!confirm(lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `')) return;
+async function forgetMemory(id, button, noReceipt, text) {
+  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `'))) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
@@ -136,9 +156,10 @@ async function forgetMemory(id, button, noReceipt) {
       body: JSON.stringify({id, confirm: true, no_receipt: noReceipt})
     });
     if (!r.ok) { $('msg').textContent = await r.text(); return; }
+    const j = await r.json();
     forgetVersion++;
     selected.delete(id);
-    $('msg').textContent = '';
+    $('msg').textContent = T().forgot(j.forgotten);
     $('list').replaceChildren();
     updateBar();
     await doSearch();
@@ -170,6 +191,7 @@ async function doSearch() {
   d.matches.forEach(m => {
     const el = document.createElement('div'); el.className = 'item';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(m.id);
+    cb.setAttribute('aria-label', T().pick(brief(m.text)));
     cb.onchange = () => { if (cb.checked) selected.add(m.id); else selected.delete(m.id); updateBar(); };
     const body = document.createElement('div'); body.className = 'item-body';
     const meta = document.createElement('div'); meta.className = 'meta';
@@ -178,10 +200,11 @@ async function doSearch() {
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
     forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
+    forget.setAttribute('aria-label', T().forgetOne(brief(m.text)));
     const omit = document.createElement('input'); omit.type = 'checkbox';
     const label = document.createElement('label');
     label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
-    forget.onclick = () => forgetMemory(m.id, forget, omit.checked);
+    forget.onclick = () => forgetMemory(m.id, forget, omit.checked, m.text);
     meta.append(s, role, forget, label);
     const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
     body.append(meta, txt); el.append(cb, body); l.appendChild(el);
@@ -194,6 +217,7 @@ function updateBar() {
 }
 
 async function importPayload(filename, content) {
+  $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({source: $('src').value, filename, content})
@@ -218,7 +242,7 @@ async function copyEndpoint(url, okZh, okEn) {
 }
 
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
-$('saveBtn').onclick = () => { if ($('note').value.trim()) importPayload('note.md', $('note').value); };
+$('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value); };
 $('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
 $('searchBtn').onclick = doSearch;
 $('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
@@ -226,7 +250,7 @@ $('drop').onclick = () => $('file').click();
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = async e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importPayload(f.name, await f.text()); };
-$('file').onchange = async e => { const f = e.target.files[0]; if (f) importPayload(f.name, await f.text()); };
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPayload(f.name, await f.text()); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制安全交接摘录到剪贴板', 'Copied safe handoff excerpt to clipboard');
 $('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制脱敏经验胶囊（邮箱/路径/电话/密钥已自动遮蔽）', 'Copied privacy-redacted Wisdom Capsule');

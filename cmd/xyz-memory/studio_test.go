@@ -183,6 +183,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	// Import JSONL via /api/import.
 	body := `{"source":"codex","filename":"chat.jsonl","content":"{\"role\":\"user\",\"text\":\"build sovereign memory\"}\n{\"role\":\"assistant\",\"text\":\"ready\"}"}`
 	reqImp := studioTestRequest(http.MethodPost, "/api/import", strings.NewReader(body))
+	reqImp.Header.Set("Content-Type", "application/json")
 	reqImp.AddCookie(ck)
 	rImp := httptest.NewRecorder()
 	h.ServeHTTP(rImp, reqImp)
@@ -257,6 +258,9 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 		req := studioTestRequest(tc.method, tc.target, strings.NewReader(tc.body))
 		if tc.auth {
 			req.Header.Set("X-XYZ-Memory-Token", tok)
+		}
+		if tc.method == http.MethodPost {
+			req.Header.Set("Content-Type", "application/json")
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
