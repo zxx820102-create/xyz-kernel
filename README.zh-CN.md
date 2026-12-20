@@ -19,13 +19,13 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
-**安装（macOS / Linux，一行）**：下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行）**：下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
 ```
 
-然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份。Windows 请[下载 .exe](#下载现成程序)。alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`，这三个需要从源码构建（Go ≥ 1.22：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。已装过 alpha.3 再装会被拦下（它认不出旧版），确认替换就把结尾改成 `| bash -s -- --force`。
+然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份。Windows 请[下载 .exe](#下载现成程序)。alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`，这三个需要从源码构建（Go ≥ 1.22：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个文件、而它的 `--version` 认不出是本项目的程序（alpha.3 自己也认不出），安装会停下。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会直接覆盖，不留备份。
 
 **名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变。
 
