@@ -76,12 +76,38 @@ func TestInstallPS1(t *testing.T) {
 		}
 	}
 
+	// Existing file: identical → no-op; different → refused untouched;
+	// XYZ_FORCE=1 → replaced, original kept byte for byte as .bak-<time>.
+	local0 := filepath.Join(root, "local-0")
+	target := filepath.Join(local0, "Programs", "xyz-memory", "xyz-memory.exe")
+	backups := func() []string {
+		m, _ := filepath.Glob(target + ".bak-*")
+		return m
+	}
+	if out, err := run(local0, "XYZ_BASE_URL="+fileURL(mirror)); err != nil || !strings.Contains(out, "Already installed") || len(backups()) != 0 {
+		t.Fatalf("second run should change nothing: %v %v\n%s", err, backups(), out)
+	}
+	const older = "MZ some other xyz-memory build"
+	write(target, older)
+	out, err := run(local0, "XYZ_BASE_URL="+fileURL(mirror))
+	if got, _ := os.ReadFile(target); err == nil || !strings.Contains(out, "XYZ_FORCE") || string(got) != older || len(backups()) != 0 {
+		t.Fatalf("different existing file was not refused untouched: %v %v\n%s", err, backups(), out)
+	}
+	out, err = run(local0, "XYZ_BASE_URL="+fileURL(mirror), "XYZ_FORCE=1")
+	bak := backups()
+	if got, _ := os.ReadFile(target); err != nil || string(got) != release || len(bak) != 1 || !strings.Contains(out, filepath.Base(bak[0])) {
+		t.Fatalf("XYZ_FORCE=1 should replace and keep one backup: %v %v\n%s", err, bak, out)
+	}
+	if got, _ := os.ReadFile(bak[0]); string(got) != older {
+		t.Fatalf("backup differs from the original: %q", got)
+	}
+
 	// Flip one byte of every download: stop, install nothing.
 	for _, a := range assets {
 		write(filepath.Join(mirror, tag, a), "MZ fake xyz-memorz")
 	}
 	local := filepath.Join(root, "local-tampered")
-	out, err := run(local, "XYZ_BASE_URL="+srv.URL, "XYZ_VERSION="+tag, "XYZ_API_URL=file:///nonexistent")
+	out, err = run(local, "XYZ_BASE_URL="+srv.URL, "XYZ_VERSION="+tag, "XYZ_API_URL=file:///nonexistent")
 	if err == nil || !strings.Contains(out, "SHA-256 mismatch") {
 		t.Fatalf("tampered download was not refused: %v\n%s", err, out)
 	}

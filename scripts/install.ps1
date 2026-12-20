@@ -8,7 +8,9 @@
 # 环境变量 / Environment（irm | iex 不能带参数，所以全用环境变量）:
 #   XYZ_VERSION      指定版本，如 v1.0.0-alpha.3；不设则用 GitHub 上最新的 release（含预发布）
 #   XYZ_INSTALL_DIR  安装目录，默认 %LOCALAPPDATA%\Programs\xyz-memory
-#   XYZ_FORCE=1      替换一个认不出是本项目的同名文件
+#   XYZ_FORCE=1      替换已有的、和要装的不一样的 xyz-memory.exe：校验通过后先把原文件
+#                    改名成 xyz-memory.exe.bak-<UTC 时间>，再装新的。不设时，已有文件相同就
+#                    什么都不动；不同（版本不同、认不出都算）就停下，不下载程序、不动原文件。
 #   XYZ_REPO / XYZ_BASE_URL / XYZ_API_URL  同 install.sh：仓库、镜像根目录、查最新版本的地址
 #
 # 整段包在函数里、最后一行才调用；出错用 throw，不会关掉你的 PowerShell 窗口。
@@ -44,43 +46,39 @@ function Install-XyzMemory {
     function Get-Digest([string]$Path) {
         (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
     }
-    # 已有文件：只接受普通文件；不是 XYZ_FORCE 时记下摘要，装之前再比一次。
+    # 已有文件：只接受普通文件，记下摘要（XYZ_FORCE 也记：下载期间它变了就不装）。
     function Get-TargetDigest {
         if (-not (Test-Path -LiteralPath $target)) { return '' }
         $item = Get-Item -LiteralPath $target -Force
         if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             throw "Refusing to replace a link or folder at $target. Choose another XYZ_INSTALL_DIR."
         }
-        if ($force) { return '' }
         return Get-Digest $target
+    }
+    # 只给人看：已有程序 5 秒内 --version 的第一行；报不出就返回空。
+    function Get-ExistingVersion([string]$Tmp) {
+        $verOut = Join-Path $Tmp 'version.txt'
+        try {
+            $p = Start-Process -FilePath $target -ArgumentList '--version' -NoNewWindow -PassThru -RedirectStandardOutput $verOut -RedirectStandardError (Join-Path $Tmp 'version.err')
+            # 5.1 里不先取一次 Handle，进程结束后 ExitCode 可能是空的。
+            $null = $p.Handle
+            if (-not $p.WaitForExit(5000)) {
+                try { $p.Kill() } catch { }
+                return ''
+            }
+            $line = @(Get-Content -LiteralPath $verOut | Where-Object { $_ -ne '' }) | Select-Object -First 1
+            if (-not $line) { return '' }
+            $line = ([string]$line) -replace '[\x00-\x1f\x7f]', ''
+            if ($line.Length -gt 120) { $line = $line.Substring(0, 120) }
+            return $line
+        } catch { return '' }
     }
 
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('xyz-install-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
-        # 先查再下载：已有程序要在 5 秒内用 --version 报出本项目，才允许直接升级。
+        # 先记下已有文件；拿到 SHA256SUMS.txt 后再和要装的比。
         $before = Get-TargetDigest
-        if ($before) {
-            $verOut = Join-Path $tmp 'version.txt'
-            $known = $false
-            try {
-                $p = Start-Process -FilePath $target -ArgumentList '--version' -NoNewWindow -PassThru -RedirectStandardOutput $verOut -RedirectStandardError (Join-Path $tmp 'version.err')
-                # 5.1 里不先取一次 Handle，进程结束后 ExitCode 可能是空的。
-                $null = $p.Handle
-                if ($p.WaitForExit(5000)) {
-                    $lines = @(Get-Content -LiteralPath $verOut | Where-Object { $_ -ne '' })
-                    $known = ($p.ExitCode -eq 0 -and $lines.Count -eq 1 -and
-                        $lines[0] -match '^xyz-memory \S+ \(github\.com/zxx820102-create/xyz-kernel\)$')
-                } else {
-                    try { $p.Kill() } catch { }
-                }
-            } catch { $known = $false }
-            if (-not $known) {
-                throw ("Refusing to overwrite ${target}: --version did not identify an xyz-kernel build. " +
-                    "Set XYZ_INSTALL_DIR to another folder, or set XYZ_FORCE=1 to replace it. " +
-                    "已有的程序认不出是本项目的（v1.0.0-alpha.3 及更早的版本还不会报 --version），没有动它。")
-            }
-        }
 
         $osArch = $null
         try { $osArch = [string][Runtime.InteropServices.RuntimeInformation]::OSArchitecture } catch { }
@@ -132,12 +130,29 @@ function Install-XyzMemory {
                 "或装 Go 后从源码构建：go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest")
         }
 
+        $expected = $table[$asset]
+        if ($before) {
+            if ($before -ceq $expected) {
+                Write-Host "已是 ${version}：$target 和要装的文件逐字节相同，没有改动。 / Already installed: $target is identical to $asset ($version)."
+                Write-Host '下一步 / Next: xyz-memory start'
+                return
+            }
+            if (-not $force) {
+                $current = Get-ExistingVersion $tmp
+                if (-not $current) { $current = '认不出版本 / unknown（v1.0.0-alpha.3 及更早的版本还不会报 --version）' }
+                throw ("Refusing to replace ${target}: it differs from $asset ($version). Nothing was changed.`n" +
+                    "  已有 / existing: $current  sha256 $($before.Substring(0, 12))…`n" +
+                    "  将装 / new:      $version  sha256 $($expected.Substring(0, 12))…`n" +
+                    "已有的程序和要装的不一样，没有动它（新的可能比它旧）。确定要换：设 `$env:XYZ_FORCE = '1'，原文件会先改名成 xyz-memory.exe.bak-<时间> 留在同一目录。" +
+                    "两份都留：用 XYZ_INSTALL_DIR 换一个目录。 / Set XYZ_FORCE=1 to replace it (the old file is kept as .bak-<time>), or set XYZ_INSTALL_DIR.")
+            }
+        }
+
         Write-Host "下载 / Downloading $asset ($version) ..."
         $dl = Join-Path $tmp $asset
         try { Get-XyzFile "$base/$asset" $dl } catch {
             throw "下载 $asset 失败，已中止。 / Failed to download ${asset}: $_"
         }
-        $expected = $table[$asset]
         $actual = Get-Digest $dl
         if ($actual -cne $expected) {
             throw ("ERROR: SHA-256 mismatch! expected=$expected actual=$actual " +
@@ -150,10 +165,27 @@ function Install-XyzMemory {
         }
         $staged = "$target.tmp"
         Copy-Item -LiteralPath $dl -Destination $staged -Force
-        try { Move-Item -LiteralPath $staged -Destination $target -Force } catch {
-            throw "替换 $target 失败：xyz-memory 是不是正在运行？关掉后重试。 / Could not replace ${target} (is it running?): $_"
+        $backup = $null
+        if ($before) {
+            # 走到这里一定是 XYZ_FORCE：原文件改名留作备份，不覆盖已有的备份。
+            $backup = "$target.bak-" + (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
+            if (Test-Path -LiteralPath $backup) { $backup = "$backup.$PID" }
+            if (Test-Path -LiteralPath $backup) {
+                throw "备份文件名 $backup 已被占用，没有动原文件。 / Backup name taken; nothing was changed."
+            }
+            try { Move-Item -LiteralPath $target -Destination $backup } catch {
+                throw "无法备份 $target（xyz-memory 是不是正在运行？关掉后重试），没有动它。 / Could not back up ${target} (is it running?): $_"
+            }
+        }
+        try { Move-Item -LiteralPath $staged -Destination $target } catch {
+            if ($backup) { try { Move-Item -LiteralPath $backup -Destination $target } catch { Write-Host "原文件在 $backup / The old file is at $backup" } }
+            throw "无法装到 $target。 / Could not install to ${target}: $_"
         }
         Write-Host "已校验并安装 / Verified & installed: $target"
+        if ($backup) {
+            Write-Host "原文件已备份 / Previous file kept at: $backup"
+            Write-Host "  想换回去 / To restore: Move-Item -Force '$backup' '$target'"
+        }
 
         $onPath = @($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -contains $dir.TrimEnd('\')
         if (-not $onPath) {
