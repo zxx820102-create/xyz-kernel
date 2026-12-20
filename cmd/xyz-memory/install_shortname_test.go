@@ -124,6 +124,9 @@ func TestInstallShortName(t *testing.T) {
 		".bash_profile":                   "function xyz {\n echo hi\n}\n",
 		".config/fish/config.fish":        "alias xyz 'echo hi'\n",
 		".config/fish/functions/xyz.fish": "function xyz\nend\n",
+		".zshenv":                         "alias 'xyz=echo mine'\n",
+		".bash_aliases":                   "alias \"xyz=echo mine\"\n",
+		".profile":                        "alias ll=ls xyz=foo\n",
 	}
 	for rc, body := range rcCases {
 		t.Run("shell config "+rc+" keeps xyz", func(t *testing.T) {
@@ -142,7 +145,7 @@ func TestInstallShortName(t *testing.T) {
 
 	t.Run("lookalike aliases and comments do not block", func(t *testing.T) {
 		home := newHome(t)
-		write(t, filepath.Join(home, ".zshrc"), "alias xyz-memory=true\nalias xyzw=true\n# alias xyz=old\n")
+		write(t, filepath.Join(home, ".zshrc"), "alias xyz-memory=true\nalias xyzw=true\n# alias xyz=old\nalias 'xyzw=1'\nalias xyz-dash=\"bash x\"\n")
 		if out, err := install(t, home, "", false); err != nil {
 			t.Fatalf("%v, %s", err, out)
 		}

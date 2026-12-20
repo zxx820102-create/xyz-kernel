@@ -79,7 +79,8 @@ fetch() {
 # 打印 ours（已是指向 xyz-memory 的链接）、第一个占用者，或什么都不打印。
 # shell 配置文件只用 grep 读，不执行、不修改；那里的 alias 用 command -v 看不到。
 # Short name xyz, made only when nothing else answers to xyz; rc files are only grepped.
-XYZ_RC_RE='^[[:space:]]*(alias([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([=[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{]|$)|abbr([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([[:space:]]|$))'
+# 认得出的 alias 写法 / Alias forms caught: alias xyz=…, alias 'xyz=…', alias "xyz=…", alias a=b xyz=…, fish alias xyz '…'.
+XYZ_RC_RE='^[[:space:]]*(alias([[:space:]]+-[[:alnum:]-]+)*([[:space:]]+[^[:space:]=]+=[^[:space:]]*)*[[:space:]]+["'"'"']?xyz([=[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{]|$)|abbr([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([[:space:]]|$))'
 xyz_taken_by() {
   xl="$INSTALL_DIR/xyz"
   if [ -L "$xl" ]; then
