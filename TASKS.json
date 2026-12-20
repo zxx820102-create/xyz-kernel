@@ -1095,6 +1095,24 @@
         "scripts/regressions.json"
       ],
       "verify_cmd": "make finish"
+    },
+    {
+      "id": "ATOM1",
+      "level": "worker",
+      "status": "open",
+      "title": "新包 kernel/atom：实现命题九格公共类型、Validate 硬规则、只追加 JSONL 日志与三条转换器",
+      "files": [
+        "kernel/atom/atom.go",
+        "kernel/atom/norm.go",
+        "kernel/atom/nfkd_table.go",
+        "kernel/atom/bond.go",
+        "kernel/atom/log.go",
+        "kernel/atom/convert.go",
+        "kernel/atom/merge.go",
+        "kernel/atom/view.go",
+        "cmd/xyz-hyper/atom_cli.go"
+      ],
+      "verify_cmd": "go test -count=1 ./kernel/atom/... ./cmd/xyz-hyper/"
     }
   ]
 }

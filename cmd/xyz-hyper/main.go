@@ -22,6 +22,7 @@ func buildCommandTable() map[string]func([]string) {
 	return map[string]func([]string){
 		"chain":          cmdChain,
 		"contract":       cmdContract,
+		"atom":           cmdAtom,
 		"pack":           cmdPack,
 		"git-seal":       cmdGitSeal,
 		"git-unseal":     cmdGitUnseal,
