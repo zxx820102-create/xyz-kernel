@@ -322,8 +322,8 @@ document.querySelectorAll('input[name="vis"]').forEach(el => {
     const pub = document.querySelector('input[name="vis"]:checked').value === 'pub';
     document.getElementById('visHint').textContent = pub
       ? '当前：放进本机星愿海，可供持本机令牌者查看与互助'
-      // 候选措辞（待 Zack 定稿）
-      : '当前：私密愿不进入星愿海，只会通过 POST 交给运行 heal 的这个程序保存；若开了 --lan，该程序可能在另一台机器上且为明文传输';
+      // 措辞 Zack 12-20 13:07 定稿
+      : '当前：私密愿不进入星愿海，只会交给运行这个页面的程序保存；开了局域网模式时，那个程序可能在另一台机器上，而且是明文传输';
   });
 });
 
