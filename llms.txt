@@ -1,6 +1,6 @@
 # XYZ（开源内核）· 星际疗愈（给人用的 APP）
 
-> XYZ 是一个人的加密记忆保险箱的开源内核：笔记和聊天记录加密存在主人自己的电脑上，在本机搜索。星际疗愈是建立在它上面、给人用的 APP。另有一份公共数据：从宇宙开端连到今天的 138 亿年因果链，和一张「人类已弄懂什么、还没弄懂什么」的图谱，每一条附公开出处，可补、可核、可撤回。
+> XYZ 是一个人的加密记忆保险箱的开源内核：笔记和聊天记录加密存在主人自己的电脑上，在本机搜索。星际疗愈是建立在它上面、给人用的 APP。另有一份公共数据：从宇宙开端连到今天的 138 亿年因果链，和一张「人类已弄懂什么、还没弄懂什么」的图谱；规则是每一条都要附公开出处，可补、可核、可撤回。
 > EN: XYZ is the open-source core of a personal encrypted memory vault: notes and chat history are encrypted on the owner's own computer and searched locally. 星际疗愈 is the app for people built on it. Separately, public data: a source-cited causal chain from the Big Bang to today and an atlas of what humanity knows; anyone may propose, two reviewers who did not write the entry must agree, and every change can be reverted.
 
 ## 这是什么
@@ -9,8 +9,10 @@
 - 公共部分：138 亿年链（每条边写 from→to、原句、来源页的版本号）和人类进展图谱。本仓库里只有链的关系标注与读数快照，见 [DATA-LICENSE.md](DATA-LICENSE.md)。
 - 现在是预发布（alpha）版。不是医疗产品，不做任何健康或疗效承诺。
 
-## 帮主人安装（macOS / Linux）
-- 一行：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash`。它下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`，然后打印下一步命令（`~/.local/bin/xyz-memory start`）。
+## 帮主人安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64）
+- 一行：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash`。它下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`，然后打印下一步命令（`~/.local/bin/xyz-memory start`）。看到 `Verified & installed` 才算装好；`curl` 没下载成功时整行也可能不报错。
+- 如果 `~/.local/bin/xyz-memory` 已经存在且认不出版本，安装会停下。不要自己加 `--force`（它直接覆盖、不留备份）：先告诉主人那里已有文件，由主人决定换目录（`… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`）、先挪走备份，还是替换。
+- Linux ARM 等表外平台没有现成程序，要从源码构建。
 - Windows：从 Releases 下载 `xyz-memory-windows-amd64.exe`，见 [README.md](README.md) 的 Download a ready-made program 一节。
 - alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`。这三个要从源码构建：Go ≥ 1.22，`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`。不要猜命令，也不要从别处找安装包。
 - 第一次 `start` 会自动生成钥匙。`key-split` 只在真终端里运行（TTY only），AI 代劳不了：请提醒主人自己运行并把 3 份恢复码放在 3 个地方。

@@ -49,7 +49,7 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 
 1. **先当候选**：任何人提的边或格子，先作为候选公开挂着，不直接进主链。
 2. **两位判官**：两位审核者各自判过才落地。两位判官和作者必须是三个不同的提交者；同一个人开的几个账号或几个 AI 只算一个提交者。作者不能审自己的提交。有分歧就留在候选。
-3. **可撤回**：每次落地都能一条命令撤回到原样。
+3. **可撤回**：每次落地都能用 `git revert` 撤回。
 4. **个人记忆永不进公共区**：不放任何人的原话、聊天记录、日记、家人信息、联系方式。公共区只收公开来源的事实。
 5. **出处只认能核的**：带版本号的公开页面（维基百科 `oldid`）、能解析的 DOI。不收截图、「我听说」和 AI 编的引文。不收「某种情绪能治病」一类说法；医学相关的边要标证据等级。
 
@@ -59,7 +59,7 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 
 表单会公开。请附词条名、带 `oldid` 的版本链接与必要的一句原文，保留限定词，注明维基百科贡献者和 [CC BY-SA 许可](https://creativecommons.org/licenses/by-sa/4.0/)。请把自己的推断和原文分开，说明自己有没有提出过这条连接。没有 GitHub，也可以用[宇宙卷里的提问](https://zxx820102-create.github.io/xyz-portal/cosmos.html#ask-ai)自己对照原页。
 
-**从候选到已核**要经过几次核对。两位没有写过这条连接的人，各自在看见对方结论前记下判断和依据。主窗维护者再读同一版本的原句，核实方向、名字和范围。有分歧就留在候选，改写后按新文字重判。确认有依据后，用同一份数据对拍两套计算结果，检查这条改动影响了哪些路，再由维护者提交并记为已核。只收到表单或算出一条路走得通，都不会自动升级。
+**从候选到已核**要经过几次核对。两位没有写过这条连接的人，各自在看见对方结论前记下判断和依据。维护者再读同一版本的原句，核实方向、名字和范围。有分歧就留在候选，改写后按新文字重判。确认有依据后，用同一份数据对拍两套计算结果，检查这条改动影响了哪些路，再由维护者提交并记为已核。只收到表单或算出一条路走得通，都不会自动升级。
 
 **Check one sentence.** Link the exact Wikipedia revision and separate the quoted words from your inference. Check direction and scope. Two independent non-authors record their judgments before comparing notes. The maintainer rereads the source, resolves differences, compares the two calculations on the same input and commits the reviewed change. Unresolved proposals stay open.
 
