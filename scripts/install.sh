@@ -79,8 +79,10 @@ fetch() {
 # 打印 ours（已是指向 xyz-memory 的链接）、第一个占用者，或什么都不打印。
 # shell 配置文件只用 grep 读，不执行、不修改；那里的 alias 用 command -v 看不到。
 # Short name xyz, made only when nothing else answers to xyz; rc files are only grepped.
-# 认得出的 alias 写法 / Alias forms caught: alias xyz=…, alias 'xyz=…', alias "xyz=…", alias a=b xyz=…, fish alias xyz '…'.
-XYZ_RC_RE='^[[:space:]]*(alias([[:space:]]+-[[:alnum:]-]+)*([[:space:]]+[^[:space:]=]+=[^[:space:]]*)*[[:space:]]+["'"'"']?xyz([=[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{]|$)|abbr([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([[:space:]]|$))'
+# 认得出的 alias 写法 / Alias forms caught: alias xyz=…, alias 'xyz=…', alias "xyz=…", alias a=b xyz=…, fish alias xyz '…'，
+# 不在行首也算（[ -x … ] && alias xyz=…、then alias xyz=…、A=1; alias xyz=…）；# 开头的注释行不算。
+# 宽一点不要紧：认错只会少建一个短名，不碰用户的任何东西。读不了的配置文件也当作已占用。
+XYZ_RC_RE='(^|[;&|({[:space:]])(alias[[:space:]](.*[[:space:]])?["'"'"']?xyz=|alias([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+["'"'"']?xyz([[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{(]|$)|abbr([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([[:space:]]|$))'
 xyz_taken_by() {
   xl="$INSTALL_DIR/xyz"
   if [ -L "$xl" ]; then
@@ -93,7 +95,11 @@ xyz_taken_by() {
   xz="${ZDOTDIR:-$HOME}"
   for xr in "$xz/.zshrc" "$xz/.zprofile" "$xz/.zshenv" "$xz/.zlogin" "$HOME/.bashrc" "$HOME/.bash_profile" \
     "$HOME/.bash_aliases" "$HOME/.profile" "$HOME/.config/fish/config.fish"; do
-    if [ -f "$xr" ] && grep -Eq "$XYZ_RC_RE" "$xr" 2>/dev/null; then say "$xr (alias or function)"; return 0; fi
+    [ -f "$xr" ] || continue
+    if [ ! -r "$xr" ]; then say "$xr (could not read it)"; return 0; fi
+    # 先滤掉注释行再数；grep -c 数到 0 时退出码是 1，set -e 下用 || 兜住。
+    xn=$(grep -Ev '^[[:space:]]*#' "$xr" 2>/dev/null | grep -Ec "$XYZ_RC_RE") || xn=0
+    if [ "$xn" != 0 ]; then say "$xr (alias or function)"; return 0; fi
   done
   if [ -e "$HOME/.config/fish/functions/xyz.fish" ]; then say "$HOME/.config/fish/functions/xyz.fish"; fi
   return 0
@@ -113,6 +119,7 @@ next_steps() {
       say "Short name xyz not created: xyz is already used by $taken. Nothing there was changed; use xyz-memory."
     elif ln -s xyz-memory "$INSTALL_DIR/xyz" 2>/dev/null; then
       say "短名 / Short name: $INSTALL_DIR/xyz -> xyz-memory（同一个程序，xyz-memory 照样能用 / same program; xyz-memory keeps working）"
+      say "  打 xyz 跑的不是它时，删掉这个链接就行 / If typing xyz runs something else, remove this link: rm \"$INSTALL_DIR/xyz\""
       run=xyz
     else
       say "未建短名 xyz（建不了链接）；请用 xyz-memory。 / Short name xyz not created (could not make the link); use xyz-memory."

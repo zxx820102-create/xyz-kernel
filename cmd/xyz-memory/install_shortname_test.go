@@ -99,7 +99,7 @@ func TestInstallShortName(t *testing.T) {
 				t.Fatalf("want xyz -> xyz-memory: %q %v, %v, %s", dest, ok, err, out)
 			}
 			if read(t, filepath.Join(bin(home), "xyz")) != release || !strings.Contains(out, "\""+filepath.Join(bin(home), "xyz")+"\" start") ||
-				!strings.Contains(out, "xyz-memory start") {
+				!strings.Contains(out, "xyz-memory start") || !strings.Contains(out, "rm \""+filepath.Join(bin(home), "xyz")+"\"") {
 				t.Fatalf("xyz must run the installed program and be the suggested command: %s", out)
 			}
 			out, err = installIn(t, shell, home, "", false)
@@ -117,19 +117,26 @@ func TestInstallShortName(t *testing.T) {
 			t.Fatalf("want xyz -> xyz-memory after identical rerun: %q %v, %v, %s", dest, ok, err, out)
 		}
 	})
-	rcCases := map[string]string{
-		".zshrc":                          "alias xyz='bash ~/XYZ/scripts/xyz-start.sh'\n",
-		".zprofile":                       "  alias -g xyz=ls\n",
-		".bashrc":                         "xyz() { echo hi; }\n",
-		".bash_profile":                   "function xyz {\n echo hi\n}\n",
-		".config/fish/config.fish":        "alias xyz 'echo hi'\n",
-		".config/fish/functions/xyz.fish": "function xyz\nend\n",
-		".zshenv":                         "alias 'xyz=echo mine'\n",
-		".bash_aliases":                   "alias \"xyz=echo mine\"\n",
-		".profile":                        "alias ll=ls xyz=foo\n",
+	// 每个夹具一个新 HOME；同一个文件名可以出现多次。最后几条是不在行首的 alias（REVIEW-name-2）。
+	rcCases := []struct{ rc, body string }{
+		{".zshrc", "alias xyz='bash ~/XYZ/scripts/xyz-start.sh'\n"},
+		{".zprofile", "  alias -g xyz=ls\n"},
+		{".bashrc", "xyz() { echo hi; }\n"},
+		{".bash_profile", "function xyz {\n echo hi\n}\n"},
+		{".config/fish/config.fish", "alias xyz 'echo hi'\n"},
+		{".config/fish/functions/xyz.fish", "function xyz\nend\n"},
+		{".zshenv", "alias 'xyz=echo mine'\n"},
+		{".bash_aliases", "alias \"xyz=echo mine\"\n"},
+		{".profile", "alias ll=ls xyz=foo\n"},
+		{".zshrc", "[ -x /bin/sh ] && alias xyz=foo\n"},
+		{".bashrc", "if true; then alias xyz=foo; fi\n"},
+		{".zshrc", "export A=1; alias xyz=foo\n"},
+		{".zlogin", "alias ll='ls -la' xyz=foo\n"},
+		{".bashrc", "if true\nthen alias xyz=\"echo mine\"\nfi\n"},
 	}
-	for rc, body := range rcCases {
-		t.Run("shell config "+rc+" keeps xyz", func(t *testing.T) {
+	for i, c := range rcCases {
+		rc, body := c.rc, c.body
+		t.Run(fmt.Sprintf("shell config %s #%d keeps xyz", rc, i), func(t *testing.T) {
 			home := newHome(t)
 			write(t, filepath.Join(home, rc), body)
 			out, err := install(t, home, "", false)
@@ -143,9 +150,28 @@ func TestInstallShortName(t *testing.T) {
 		})
 	}
 
+	t.Run("unreadable shell config counts as taken", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("root can read any file")
+		}
+		home := newHome(t)
+		rc := filepath.Join(home, ".zshrc")
+		write(t, rc, "alias xyz=foo\n")
+		if err := os.Chmod(rc, 0); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Chmod(rc, 0o644)
+		out, err := install(t, home, "", false)
+		if err != nil || !strings.Contains(out, "could not read") {
+			t.Fatalf("%v, %s", err, out)
+		}
+		noXYZ(t, home)
+	})
+
 	t.Run("lookalike aliases and comments do not block", func(t *testing.T) {
 		home := newHome(t)
-		write(t, filepath.Join(home, ".zshrc"), "alias xyz-memory=true\nalias xyzw=true\n# alias xyz=old\nalias 'xyzw=1'\nalias xyz-dash=\"bash x\"\n")
+		write(t, filepath.Join(home, ".zshrc"), "alias xyz-memory=true\nalias xyzw=true\n# alias xyz=old\nalias 'xyzw=1'\nalias xyz-dash=\"bash x\"\n"+
+			"  # alias xyz=old\n# [ -x x ] && alias xyz=foo\n\t# if true; then alias xyz=foo; fi\nunalias xyz\nalias foo=xyz\nmy_xyz() { :; }\n")
 		if out, err := install(t, home, "", false); err != nil {
 			t.Fatalf("%v, %s", err, out)
 		}
