@@ -1,0 +1,37 @@
+{
+ "schema": "xyz.memory.v1",
+ "records": [
+  {
+   "id": "753d4b7708d2bd69f5a1c57223cb2b5efd29ad2eb76039208444bacc801fd0d2",
+   "source": "chatgpt",
+   "source_sha256": "2f3181e53e054cbdfd25d009a04c654597d3704fe617f57a4649d5232a493d25",
+   "role": "assistant",
+   "text": "虚构样例：小林问怎样给阳台的番茄浇水，回答是早晚各一次、别淋叶子。",
+   "visibility": "private"
+  },
+  {
+   "id": "b645059d5531595ef41ae2d4afc05681870b8901e4f6f0b299200c77048a4daa",
+   "source": "claude",
+   "source_sha256": "f9ce0537fea83a75b398023e2236b50d6fe092de0810e48b2111b52929513aa7",
+   "role": "user",
+   "text": "Fictional sample: \"Quotes\", back\\slash, <tags> & ampersand, tab\there.",
+   "visibility": "private"
+  },
+  {
+   "id": "fc859594dc6c2386dbee432f1a11011d4d86d2e1bc32b48c289be98dd624e977",
+   "source": "text",
+   "source_sha256": "0f1f25f1aec2ca14edaaa93ea117f07af887d2d9362a910143693cc21d691c49",
+   "role": "note",
+   "text": "虚构的一条将被忘记的记录：这句不该在任何版本读回时出现。FORGET-ME-7f3a",
+   "visibility": "private"
+  },
+  {
+   "id": "13e506a6278be8650e0409106cd57aef626148db561649bd87fac31175c40928",
+   "source": "deepseek",
+   "source_sha256": "1c479b4ad2779c0b062e7d710f2521caa36f410adfe92b2b4234b11a406cdc54",
+   "role": "assistant",
+   "text": "多行虚构样例\n第二行 🌱 emoji\n第三行：全角，标点！",
+   "visibility": "private"
+  }
+ ]
+}
