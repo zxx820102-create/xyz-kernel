@@ -33,6 +33,8 @@ const usageText = `usage: xyz-memory COMMAND [options]
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
   forget ID [--yes [--no-receipt] | --verify-receipt] [--key FILE --dir DIR]
+  search WORDS [--key FILE --dir DIR] [--source S] [-n N] [-c CHARS] [--from DATE] [--to DATE | --month YYYY-MM]
+  search --around ID [-k N] [--key FILE --dir DIR]   list the records next to ID in vault order; terminal only
   remember TEXT [--key FILE --dir DIR]   save one note like the Studio note box (alias: add; TEXT - reads stdin)
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
@@ -95,7 +97,7 @@ func commandHelp(cmd string) string {
 		}
 	}
 	needs, known := commandFlags[cmd]
-	if (!known && cmd != "forget" && cmd != "remember" && cmd != "help") || strings.HasPrefix(cmd, "-") {
+	if (!known && cmd != "forget" && cmd != "remember" && cmd != "search" && cmd != "help") || strings.HasPrefix(cmd, "-") {
 		return ""
 	}
 	var lines []string
@@ -117,6 +119,7 @@ type options struct {
 	forgetOptions
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos, text string
 	noOpen, yes, verifyReceipt                                                       bool
+	sa                                                                               searchArgs
 }
 
 func stripStartNoOpen(args []string) ([]string, bool) {
@@ -138,6 +141,9 @@ func stripStartNoOpen(args []string) ([]string, bool) {
 func parse(args []string) (options, error) {
 	if len(args) > 0 && args[0] == "forget" {
 		return parseForget(args[1:])
+	}
+	if len(args) > 0 && args[0] == "search" {
+		return parseSearch(args[1:])
 	}
 	if len(args) > 0 && (args[0] == "remember" || args[0] == "add") {
 		return parseRemember(args[1:])
@@ -338,6 +344,12 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	}
 	if (o.command == "find" && (!inTTY || !outTTY)) || ((o.command == "show" || o.command == "list" || o.command == "key-split") && !outTTY) {
 		return errTTY
+	}
+	if o.command == "search" {
+		if !outTTY {
+			return errTTY
+		}
+		return execSearch(o, out)
 	}
 	if (o.command == "import" || o.command == "import-dir") && inTTY {
 		return errUsage
