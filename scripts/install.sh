@@ -1,112 +1,217 @@
-#!/usr/bin/env bash
+#!/bin/sh
+# xyz-memory 一行安装（macOS / Linux），只依赖 sh、curl 和系统自带的 SHA-256 工具。
 # Zero-dependency verified installer for xyz-memory (macOS & Linux).
-# Downloads the matching GitHub Release binary + SHA256SUMS.txt, verifies SHA-256,
-# and installs into ${XYZ_INSTALL_DIR:-$HOME/.local/bin}/xyz-memory.
-set -euo pipefail
+#
+#   curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh
+#
+# 做什么：识别系统与芯片 → 从 GitHub Release 下载对应 xyz-memory 和 SHA256SUMS.txt
+# → 校验 SHA-256，对不上立即中止 → 装到 ~/.local/bin（不需要 sudo）。
+# 环境变量 / Environment:
+#   XYZ_VERSION      指定版本，如 v1.0.0-alpha.3；不设则用 GitHub 上最新的 release（含预发布）
+#   XYZ_INSTALL_DIR  安装目录，默认 $HOME/.local/bin
+#   XYZ_REPO         默认 zxx820102-create/xyz-kernel
+#   XYZ_BASE_URL     镜像根目录，结构同 GitHub 的 releases/download：<根>/<版本>/文件；
+#                    只收 https、file 或本机 http。镜像里的 SHA256SUMS.txt 只和镜像一样可信。
+#   XYZ_API_URL      查“最新版本”的地址，默认 GitHub API（测试用）
+# 参数：--force 替换已有的、和要装的不一样的 xyz-memory（管道运行时写 sh -s -- --force）。
+#   已有文件和要装的逐字节相同：什么都不动，退出 0。
+#   不同（版本不同、认不出是什么程序都算）：不加 --force 就停下，不下载程序、不动原文件；
+#   加了 --force：校验通过后先把原文件改名成 xyz-memory.bak-<UTC 时间>，再装新的。
+#
+# 整个脚本包在 main 里、最后一行才调用：管道下载中途断了，不会执行半截脚本。
+set -eu
 
-REPO="${XYZ_REPO:-zxx820102-create/xyz-kernel}"
-VERSION="${XYZ_VERSION:-v1.0.0-alpha.3}"
-INSTALL_DIR="${XYZ_INSTALL_DIR:-$HOME/.local/bin}"
-TARGET="$INSTALL_DIR/xyz-memory"
-
-if [[ $# -gt 1 || ( $# -eq 1 && $1 != --force ) ]]; then
-  echo "Usage: bash scripts/install.sh [--force]" >&2
-  exit 2
-fi
+say() { printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit 1; }
 
 sha256() {
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum < "$1"
-  else
+  elif command -v shasum >/dev/null 2>&1; then
     shasum -a 256 < "$1"
+  else
+    die "找不到 sha256sum 或 shasum，无法校验。 / Need sha256sum or shasum to verify."
   fi | awk '{print $1}'
 }
 
+# 已有文件：只接受普通文件，记下它的摘要（--force 也记：下载期间它变了就不装）。
 target_digest() {
-  if [[ -L "$TARGET" || ( -e "$TARGET" && ! -f "$TARGET" ) ]]; then
-    echo "Refusing to replace a link or special file at $TARGET. Choose another XYZ_INSTALL_DIR." >&2
+  if [ -L "$TARGET" ] || { [ -e "$TARGET" ] && [ ! -f "$TARGET" ]; }; then
+    say "Refusing to replace a link or special file at $TARGET. Choose another XYZ_INSTALL_DIR." >&2
     return 1
   fi
-  if [[ -f "$TARGET" && ${1:-} != --force ]]; then
+  if [ -f "$TARGET" ]; then
     sha256 "$TARGET" || {
-      echo "Cannot read $TARGET. Choose another XYZ_INSTALL_DIR or pass --force to replace it." >&2
+      say "Cannot read $TARGET, so it cannot be compared or backed up. Choose another XYZ_INSTALL_DIR." >&2
       return 1
     }
   fi
 }
 
-# Allow about five seconds without depending on timeout(1). Capture to a
-# file so a child inheriting stdout cannot hold the installer's pipe open.
+# 约 5 秒内要答出 --version，不依赖 timeout(1)；输出写文件，免得子进程占住管道。
 probe_version() {
   "$TARGET" --version </dev/null >"$TMP/version" 2>/dev/null &
-  pid=$!
+  probe_pid=$!
   ticks=50
-  while kill -0 "$pid" 2>/dev/null; do
+  while kill -0 "$probe_pid" 2>/dev/null; do
     if [ "$ticks" -eq 0 ]; then
-      kill -KILL "$pid" 2>/dev/null || :
-      wait "$pid" 2>/dev/null || :
+      kill -KILL "$probe_pid" 2>/dev/null || :
+      wait "$probe_pid" 2>/dev/null || :
       return 1
     fi
-    sleep 0.1
+    sleep 0.1 2>/dev/null || sleep 1
     ticks=$((ticks - 1))
   done
-  wait "$pid" 2>/dev/null || return 1
-  cat "$TMP/version"
+  wait "$probe_pid" 2>/dev/null || return 1
+  # 只给人看：第一行、去掉控制字符、最多 120 字节。
+  head -n 1 "$TMP/version" | tr -d '\000-\037\177' | cut -c 1-120
 }
 
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+# fetch URL FILE：https 地址只走 https；file:// 与本机 http 只在显式给出时才放行。
+fetch() {
+  case "$1" in https://*) proto='=https' ;; *) proto='=http,file' ;; esac
+  # --proto-redir：GitHub 下载会跳转到别的主机，跳转后也只许 https。
+  curl -fsSL --proto "$proto" --proto-redir "$proto" --retry 2 -o "$2" "$1"
+}
 
-# Check before downloading. A filename or usage message alone is ambiguous.
-before=$(target_digest "$@")
-if [[ -n $before ]]; then
-  pattern='^xyz-memory [^[:space:]]+ \(github\.com/zxx820102-create/xyz-kernel\)$'
-  if ! current=$(probe_version) || ! [[ $current =~ $pattern ]]; then
-    echo "Refusing to overwrite $TARGET: --version did not identify an xyz-kernel build." >&2
-    echo "Set XYZ_INSTALL_DIR to a different directory or run bash scripts/install.sh --force to replace it." >&2
-    exit 1
+main() {
+  FORCE=0
+  if [ $# -gt 1 ] || { [ $# -eq 1 ] && [ "$1" != --force ]; }; then
+    die "Usage: sh install.sh [--force]"
   fi
-fi
+  if [ $# -eq 1 ]; then FORCE=1; fi
+  command -v curl >/dev/null 2>&1 || die "需要 curl。 / curl is required."
 
-OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-ARCH="$(uname -m)"
-case "$OS" in
-  darwin|linux) ;;
-  *) echo "Unsupported OS: $OS (download Windows .exe from GitHub Releases)" >&2; exit 1 ;;
-esac
-case "$ARCH" in
-  x86_64|amd64) ARCH="amd64" ;;
-  arm64|aarch64) ARCH="arm64" ;;
-  *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
-esac
+  REPO="${XYZ_REPO:-zxx820102-create/xyz-kernel}"
+  INSTALL_DIR="${XYZ_INSTALL_DIR:-$HOME/.local/bin}"
+  TARGET="$INSTALL_DIR/xyz-memory"
+  for u in "${XYZ_BASE_URL:-https://}" "${XYZ_API_URL:-https://}"; do
+    case "$u" in
+      https://* | file://* | http://127.0.0.1[:/]* | http://localhost[:/]*) ;;
+      *) die "XYZ_BASE_URL / XYZ_API_URL 只收 https://、file:// 或本机 http：$u" ;;
+    esac
+  done
 
-ASSET="xyz-memory-${OS}-${ARCH}"
-BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
+  TMP="$(mktemp -d 2>/dev/null || mktemp -d -t xyz-install)"
+  trap 'rm -rf "$TMP"' EXIT
+  trap 'exit 130' INT TERM
 
-echo "Downloading ${ASSET} (${VERSION})..."
-curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP}/${ASSET}"
-curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP}/SHA256SUMS.txt"
+  # 先记下已有文件；拿到 SHA256SUMS.txt 后再和要装的比。
+  before=$(target_digest) || exit 1
 
-EXPECTED="$(awk -v f="${ASSET}" '$2 == f || $2 == "*"f {print $1}' "${TMP}/SHA256SUMS.txt")"
-if [ -z "$EXPECTED" ]; then
-  echo "ERROR: ${ASSET} not found in SHA256SUMS.txt" >&2
-  exit 1
-fi
+  OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  ARCH="$(uname -m)"
+  case "$OS" in
+    darwin | linux) ;;
+    *) die "暂不支持 $OS。Windows 请用 install.ps1（见 docs/INSTALL.md）。 / Unsupported OS: $OS" ;;
+  esac
+  case "$ARCH" in
+    x86_64 | amd64) ARCH=amd64 ;;
+    arm64 | aarch64) ARCH=arm64 ;;
+    *) die "暂不支持的芯片：$ARCH / Unsupported architecture: $ARCH" ;;
+  esac
+  # Apple 芯片上的 Rosetta 终端会报 x86_64，改装原生 arm64。
+  if [ "$OS" = darwin ] && [ "$ARCH" = amd64 ] &&
+    [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
+    ARCH=arm64
+  fi
+  ASSET="xyz-memory-$OS-$ARCH"
 
-ACTUAL="$(sha256 "${TMP}/${ASSET}")"
+  VERSION="${XYZ_VERSION:-}"
+  if [ -z "$VERSION" ]; then
+    # /releases/latest 不含预发布；目前所有 release 都是预发布，所以取列表第一条。
+    api="${XYZ_API_URL:-https://api.github.com/repos/$REPO/releases?per_page=1}"
+    fetch "$api" "$TMP/releases.json" ||
+      die "查不到最新版本（GitHub API 不通或限流）。可指定版本重试：XYZ_VERSION=v1.0.0-alpha.3 / Could not look up the latest release; set XYZ_VERSION."
+    # 不管 JSON 排没排版，都按逗号和花括号断行后找 "tag_name"。
+    # shellcheck disable=SC2020
+    VERSION=$(tr ',{' '\n\n' < "$TMP/releases.json" |
+      sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    [ -n "$VERSION" ] || die "GitHub 上还没有 release。 / No release found for $REPO."
+  fi
+  case "$VERSION" in
+    *[!0-9A-Za-z.+-]* | [!v]* | v | v[!0-9]*) die "版本号应形如 v1.0.0-alpha.3，收到：$VERSION / Bad version: $VERSION" ;;
+  esac
+  BASE_URL="${XYZ_BASE_URL:-https://github.com/$REPO/releases/download}"
+  BASE_URL="${BASE_URL%/}/$VERSION"
 
-if [ "$ACTUAL" != "$EXPECTED" ]; then
-  echo "ERROR: SHA-256 mismatch! expected=${EXPECTED} actual=${ACTUAL}" >&2
-  exit 1
-fi
+  fetch "$BASE_URL/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt" ||
+    die "下载 SHA256SUMS.txt 失败，已中止。 / Failed to download SHA256SUMS.txt."
+  EXPECTED="$(awk -v f="$ASSET" '$2 == f || $2 == "*"f {print $1}' "$TMP/SHA256SUMS.txt")"
+  if [ -z "$EXPECTED" ]; then
+    say "ERROR: $ASSET not found in SHA256SUMS.txt" >&2
+    die "这个版本没有 $OS/$ARCH 的现成程序。可换版本（XYZ_VERSION），或装 Go 后从源码构建：go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest"
+  fi
+  if [ -n "$before" ]; then
+    if [ "$before" = "$EXPECTED" ]; then
+      say "已是 $VERSION：$TARGET 和要装的文件逐字节相同，没有改动。 / Already installed: $TARGET is identical to $ASSET ($VERSION)."
+      say "下一步 / Next: xyz-memory start"
+      exit 0
+    fi
+    if [ "$FORCE" != 1 ]; then
+      current=$(probe_version) || current=
+      [ -n "$current" ] || current="认不出版本 / unknown（v1.0.0-alpha.3 及更早的版本还不会报 --version）"
+      say "Refusing to replace $TARGET: it differs from $ASSET ($VERSION). Nothing was changed." >&2
+      say "  已有 / existing: $current  sha256 $(printf '%.12s' "$before")…" >&2
+      say "  将装 / new:      $VERSION  sha256 $(printf '%.12s' "$EXPECTED")…" >&2
+      say "已有的 $TARGET 和要装的不一样，没有动它（新的可能比它旧）。" >&2
+      say "确定要换：加 --force（管道运行写 sh -s -- --force），原文件会先改名成 xyz-memory.bak-<时间> 留在同一目录。" >&2
+      say "两份都留：用 XYZ_INSTALL_DIR 换一个目录。 / Pass --force to replace it (the old file is kept as .bak-<time>), or set XYZ_INSTALL_DIR." >&2
+      exit 1
+    fi
+  fi
+  say "下载 / Downloading $ASSET ($VERSION) ..."
+  fetch "$BASE_URL/$ASSET" "$TMP/$ASSET" || die "下载 $ASSET 失败，已中止。 / Failed to download $ASSET."
 
-mkdir -p "$INSTALL_DIR"
-# Don't apply an earlier version check to a file that changed during download.
-after=$(target_digest "$@")
-if [[ "$before" != "$after" ]]; then
-  echo "Refusing to overwrite $TARGET: it changed during download. Check it and retry." >&2
-  exit 1
-fi
-install -m 0755 "${TMP}/${ASSET}" "$TARGET"
-echo "Verified & installed: $TARGET"
-printf 'Next: run %q start\n' "$TARGET"
+  ACTUAL="$(sha256 "$TMP/$ASSET")"
+  if [ "$ACTUAL" != "$EXPECTED" ]; then
+    say "ERROR: SHA-256 mismatch! expected=$EXPECTED actual=$ACTUAL" >&2
+    die "校验失败：下载的文件和 SHA256SUMS.txt 对不上，已中止，什么都没装。请稍后重试；一直失败请到 GitHub 提 issue。"
+  fi
+
+  mkdir -p "$INSTALL_DIR"
+  # 下载期间目标文件变了，就不沿用之前的检查结果。
+  after=$(target_digest) || exit 1
+  if [ "$before" != "$after" ]; then
+    die "Refusing to overwrite $TARGET: it changed during download. Check it and retry. / 下载期间它变了，请核对后重试。"
+  fi
+  # 先写同目录临时文件再改名，避免留下半个程序。
+  cp "$TMP/$ASSET" "$TARGET.tmp.$$"
+  chmod 0755 "$TARGET.tmp.$$"
+  BACKUP=
+  if [ -n "$before" ]; then
+    # 走到这里一定是 --force：原文件改名留作备份，不覆盖已有的备份。
+    BACKUP="$TARGET.bak-$(date -u +%Y%m%dT%H%M%SZ)"
+    if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then BACKUP="$BACKUP.$$"; fi
+    if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then
+      die "备份文件名 $BACKUP 已被占用，没有动原文件。 / Backup name taken; nothing was changed."
+    fi
+    mv "$TARGET" "$BACKUP" || die "无法备份 $TARGET，没有动它。 / Could not back up $TARGET; nothing was changed."
+  fi
+  if ! mv "$TARGET.tmp.$$" "$TARGET"; then
+    if [ -n "$BACKUP" ]; then mv "$BACKUP" "$TARGET" || say "原文件在 $BACKUP / The old file is at $BACKUP" >&2; fi
+    die "无法装到 $TARGET。 / Could not install to $TARGET."
+  fi
+  say "已校验并安装 / Verified & installed: $TARGET"
+  if [ -n "$BACKUP" ]; then
+    say "原文件已备份 / Previous file kept at: $BACKUP"
+    say "  想换回去 / To restore: mv \"$BACKUP\" \"$TARGET\""
+  fi
+
+  case ":${PATH:-}:" in
+    *":$INSTALL_DIR:"*)
+      say "下一步 / Next: xyz-memory start" ;;
+    *)
+      case "${SHELL:-}" in
+        */zsh) rc="$HOME/.zshrc" ;;
+        */bash) rc="$HOME/.bashrc" ;;
+        *) rc="$HOME/.profile" ;;
+      esac
+      say "$INSTALL_DIR 还不在 PATH 里。加进去（之后新开的终端生效）： / Add it to PATH:"
+      say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc"
+      say "下一步 / Next: xyz-memory start"
+      say "（现在就用 / Or right now: \"$TARGET\" start）" ;;
+  esac
+}
+
+main "$@"

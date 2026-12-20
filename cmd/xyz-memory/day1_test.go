@@ -55,7 +55,7 @@ cp "$HOME/${2##*/}" "$2"
 		args := append([]string{filepath.Join("..", "..", "scripts", "install.sh")}, flags...)
 		cmd := exec.CommandContext(ctx, "bash", args...)
 		cmd.WaitDelay = time.Second
-		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + home + ":" + os.Getenv("PATH")}
+		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "XYZ_VERSION=v1.0.0-test", "PATH=" + home + ":" + os.Getenv("PATH")}
 		out, err := cmd.CombinedOutput()
 		if ctx.Err() != nil {
 			t.Fatalf("installer failed to exit on its own: %v, %s", ctx.Err(), out)
@@ -64,33 +64,96 @@ cp "$HOME/${2##*/}" "$2"
 	}
 
 	target := filepath.Join(dir, "xyz-memory")
+	backups := func() []string {
+		t.Helper()
+		m, err := filepath.Glob(target + ".bak-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	downloads := func() int {
+		b, _ := os.ReadFile(filepath.Join(home, "calls"))
+		return strings.Count(string(b), "download")
+	}
+	refused := func(what, out string, err error, before string) {
+		t.Helper()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() <= 0 || !strings.Contains(out, "XYZ_INSTALL_DIR") || !strings.Contains(out, "--force") {
+			t.Fatalf("%s: expected refusal naming --force and XYZ_INSTALL_DIR: %v, %s", what, err, out)
+		}
+		check(target, before)
+		if b := backups(); len(b) != 0 {
+			t.Fatalf("%s: refusal left backups %v", what, b)
+		}
+	}
+
+	// An unrecognized program is refused, and the binary is never downloaded.
 	const other = "#!/bin/sh\necho \"$*\" >> \"$HOME/calls\"\necho 'xyz 12.27.0'\n"
 	write(target, other)
 	out, err := install()
-	if err == nil || !strings.Contains(out, "XYZ_INSTALL_DIR") || !strings.Contains(out, "--force") {
-		t.Errorf("expected refusal with both alternatives: %v, %s", err, out)
+	refused("unrecognized", out, err, other)
+	if !strings.Contains(out, "xyz 12.27.0") || !strings.Contains(out, "v1.0.0-test") {
+		t.Errorf("refusal should show the existing and the new version: %s", out)
 	}
-	check(target, other)
-	check(filepath.Join(home, "calls"), "--version\n")
-	if out, err := install("--force"); err != nil {
-		t.Fatalf("forced install: %v, %s", err, out)
+	if n := downloads(); n != 1 {
+		t.Errorf("refusal should fetch only SHA256SUMS.txt, got %d downloads", n)
 	}
-	check(target, release)
 
-	// A successful version report from this CLI permits a normal upgrade.
+	// A build of this very CLI with a different file is refused too: the
+	// installer cannot tell newer from older, so a source build is never
+	// silently replaced by an older release.
 	var version bytes.Buffer
 	if err := run([]string{"--version"}, nil, &version, false, false); err != nil {
 		t.Fatal(err)
 	}
 	known := "#!/bin/sh\ncat <<'VERSION'\n" + version.String() + "VERSION\n"
 	write(target, known)
-	if out, err := install(); err != nil {
-		t.Fatalf("upgrade of %q: %v, %s", version.String(), err, out)
+	out, err = install()
+	refused("known version", out, err, known)
+	if !strings.Contains(out, strings.TrimSpace(version.String())) {
+		t.Errorf("refusal should show the existing version %q: %s", version.String(), out)
+	}
+
+	// --force replaces it, keeping the original byte for byte as .bak-<time>.
+	if err := os.Chmod(target, 0700); err != nil {
+		t.Fatal(err)
+	}
+	out, err = install("--force")
+	if err != nil {
+		t.Fatalf("forced install: %v, %s", err, out)
 	}
 	check(target, release)
+	bak := backups()
+	if len(bak) != 1 || !strings.Contains(out, bak[0]) {
+		t.Fatalf("forced install should keep one backup and name it: %v, %s", bak, out)
+	}
+	check(bak[0], known)
+	if fi, err := os.Stat(bak[0]); err != nil || fi.Mode().Perm() != 0700 {
+		t.Fatalf("backup mode not preserved: %v %v", fi, err)
+	}
+	if err := os.Rename(bak[0], filepath.Join(home, "kept-backup")); err != nil {
+		t.Fatal(err)
+	}
 
-	// Even a matching version line is insufficient if the probe never exits.
-	// The temporary home disappears at test cleanup if the guard regresses.
+	// Same file as the release: nothing to do, exit 0, binary not downloaded.
+	write(filepath.Join(home, "calls"), "")
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(target, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := install(); err != nil || !strings.Contains(out, "Already installed") {
+		t.Fatalf("same file should be a no-op: %v, %s", err, out)
+	}
+	check(target, release)
+	if fi, err := os.Stat(target); err != nil || !fi.ModTime().Equal(old) {
+		t.Fatalf("same file was rewritten: %v %v", fi, err)
+	}
+	if n, b := downloads(), backups(); n != 1 || len(b) != 0 {
+		t.Fatalf("same file: %d downloads, backups %v", n, b)
+	}
+
+	// A version probe that never exits does not hang the installer.
 	hung := known + `echo "$*" >> "$HOME/calls"
 trap '' TERM
 while [ -d "$HOME" ]; do sleep 1; done
@@ -99,21 +162,20 @@ while [ -d "$HOME" ]; do sleep 1; done
 	write(target, hung)
 	started := time.Now()
 	out, err = install()
-	exit, ok := err.(*exec.ExitError)
-	if !ok || exit.ExitCode() <= 0 || !strings.Contains(out, "XYZ_INSTALL_DIR") || !strings.Contains(out, "--force") {
-		t.Fatalf("expected a timed-out probe to be refused: %v, %s", err, out)
-	}
-	check(target, hung)
-	check(filepath.Join(home, "calls"), "--version\n")
-	t.Logf("hung --version refused in %v (exit %d)", time.Since(started), exit.ExitCode())
+	refused("hung probe", out, err, hung)
+	t.Logf("hung --version refused in %v", time.Since(started))
 
-	// A different program can appear while the release is downloading.
+	// A different program can appear while the release is downloading,
+	// even under --force: nothing is replaced and no backup is made.
 	write(target, known)
 	write(filepath.Join(home, "incoming"), other)
-	if out, err := install(); err == nil {
-		t.Errorf("replaced a changed target: %s", out)
+	if out, err := install("--force"); err == nil || !strings.Contains(out, "changed during download") {
+		t.Errorf("replaced a changed target: %v, %s", err, out)
 	}
 	check(target, other)
+	if b := backups(); len(b) != 0 {
+		t.Fatalf("changed target left backups %v", b)
+	}
 
 	// --force permits replacement, never an unchecked download.
 	write(filepath.Join(home, asset), "corrupt download")
@@ -121,6 +183,9 @@ while [ -d "$HOME" ]; do sleep 1; done
 		t.Fatalf("bad checksum: %v, %s", err, out)
 	}
 	check(target, other)
+	if b := backups(); len(b) != 0 {
+		t.Fatalf("bad checksum left backups %v", b)
+	}
 }
 
 func TestKeySplitAndRecover2Of3AllPairsAndErrors(t *testing.T) {

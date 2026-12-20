@@ -209,7 +209,8 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 ```
 - **双舟挂载 138 亿年宇宙因果胶囊（`--cosmos cosmos.xyz`）**：把按 ADR 0005 打包验真的公开 `cosmos.xyz` 放在 `vault/` 同级目录（或传 `--cosmos FILE.xyz`），即可在 `xyz-memory mcp` 中自动解锁只读 `xyz_cosmos_reach` / `xyz_cosmos_path` 工具，并在 Studio 中热插拔开启「138 亿年宇宙因果尺」双舟视窗（与本地加密 `.xyze` 私密记忆严格物理隔离）。
 - **跨设备无冲突加密同步**：分卷采用不可变 `vol-<UTC>-<hash>.xyze` 命名，直接将 `vault/` 放进 iCloud、Syncthing 或网盘即可零服务器多端加密同步且不撞名。
-- **校验安装（macOS / Linux）**。运行 `bash scripts/install.sh`，校验 `SHA256SUMS.txt` 后装到 `~/.local/bin/xyz-memory`。如果已有程序的 `--version` 无法表明它来自本仓，安装会停止。不支持该参数的旧版也会保留。用 `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` 换目录保留两份，确认要替换原文件再用 `bash scripts/install.sh --force`（仅限普通文件）。安装完成后，按提示里的完整路径启动新程序。
+- **一行安装**。macOS / Linux：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh`；Windows：`irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex`。两条都先核对 SHA-256 再装，详见 [docs/INSTALL.md](docs/INSTALL.md)。
+- **校验安装（macOS / Linux）**。运行 `bash scripts/install.sh`，校验 `SHA256SUMS.txt` 后装到 `~/.local/bin/xyz-memory`。如果那里已有一个不同的 `xyz-memory`（任何版本，包括从源码构建的新版），安装会停止、不动它；完全相同的就保持原样。用 `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` 换目录保留两份，确认要替换原文件再用 `bash scripts/install.sh --force`（仅限普通文件），原文件会先留成 `xyz-memory.bak-<UTC 时间>`。安装完成后，按提示里的完整路径启动新程序。
 - **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory start`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，直接粘贴过去即可。
 - **AI 爬虫与多智能体入口**：详见 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)。
 
