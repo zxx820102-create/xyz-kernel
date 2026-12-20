@@ -171,6 +171,10 @@ func TestKeySplitAndRecover2Of3AllPairsAndErrors(t *testing.T) {
 	s1 := strings.TrimPrefix(lines[0], "share-1: ")
 	s3 := strings.TrimPrefix(lines[2], "share-3: ")
 	restoredPath := filepath.Join(dir, "restored.key")
+	raw, err := encodeRows([]record{makeRecord("text", strings.Repeat("a", 64), "0", "user", "fictional note")})
+	if _, vd, perr := prepareStartPaths(dir); err != nil || perr != nil || seal(filepath.Join(vd, "vol-test.xyze"), orig, raw) != nil {
+		t.Fatalf("seal a volume for key-recover to verify against: %v", err)
+	}
 	if err := run([]string{"key-recover", "--key", restoredPath, "--s1", s1, "--s2", s3}, bytes.NewReader(nil), &out, false, false); err != nil {
 		t.Fatalf("CLI key-recover: %v", err)
 	}

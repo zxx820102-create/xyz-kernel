@@ -41,7 +41,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
-  key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
+  key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
   mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only by default, XYZ_MCP_ALLOW_FORGET=1)`
 
 // commandFlags lists the flags each fixed-arity command requires.
@@ -153,6 +153,8 @@ func parse(args []string) (options, error) {
 	maxLen := 1 + 2*len(required)
 	if (args[0] == "studio" || args[0] == "start") && len(args) == maxLen+2 {
 		required = append(append([]string(nil), required...), "--listen")
+	} else if args[0] == "key-recover" && len(args) == maxLen+2 {
+		required = append(append([]string(nil), required...), "--dir")
 	} else if args[0] == "mcp" && len(args) == 1 {
 		required = nil
 	} else if args[0] == "mcp" && len(args) == 3 && args[1] == "--cosmos" {
@@ -338,11 +340,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		return initialize(o.key)
 	}
 	if o.command == "key-recover" {
-		recKey, err := recoverKey2Of3(o.s1, o.s2)
-		if err != nil {
-			return err
-		}
-		return writeRecoveredKey(o.key, recKey)
+		return runKeyRecover(o)
 	}
 	if o.command == "remember" {
 		return runRemember(o, stdin, out)
