@@ -3,6 +3,7 @@ package contract
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -105,7 +106,8 @@ type RetentionPlan struct {
 }
 
 // EvaluateRetention validates all records and partitions them into advisory
-// preserve vs. compact/forget candidate sets with exact byte accounting.
+// preserve vs. compact/forget candidate sets with exact byte accounting: if a
+// bucket total would exceed MaxInt64 it returns an error instead of wrapping.
 // It never deletes files or mutates any store.
 func EvaluateRetention(records []RetentionRecord, nowUnix int64) (RetentionPlan, error) {
 	plan := RetentionPlan{
@@ -126,20 +128,34 @@ func EvaluateRetention(records []RetentionRecord, nowUnix int64) (RetentionPlan,
 		expired := r.ExpiresAtUnix != 0 && nowUnix >= r.ExpiresAtUnix
 		superseded := strings.TrimSpace(r.SupersededBy) != ""
 
+		var err error
 		switch {
 		case r.Tier == TierL3Forget:
 			plan.CandidateForget = append(plan.CandidateForget, id)
-			plan.ReclaimableBytes += r.Bytes
+			err = addBytes(&plan.ReclaimableBytes, r.Bytes)
 		case r.Tier == TierL0NoExpiry && !superseded:
 			plan.KeepNoExpiry = append(plan.KeepNoExpiry, id)
-			plan.RetainedBytes += r.Bytes
+			err = addBytes(&plan.RetainedBytes, r.Bytes)
 		case expired || superseded:
 			plan.ArchiveOrCompact = append(plan.ArchiveOrCompact, id)
-			plan.ReclaimableBytes += r.Bytes
+			err = addBytes(&plan.ReclaimableBytes, r.Bytes)
 		default:
 			plan.KeepActive = append(plan.KeepActive, id)
-			plan.RetainedBytes += r.Bytes
+			err = addBytes(&plan.RetainedBytes, r.Bytes)
+		}
+		if err != nil {
+			return RetentionPlan{}, fmt.Errorf("retention: record %q: %w", id, err)
 		}
 	}
 	return plan, nil
+}
+
+// addBytes adds n to *sum, failing closed on int64 overflow. Validate already
+// guarantees n >= 0, and sums start at 0, so only the upper bound can break.
+func addBytes(sum *int64, n int64) error {
+	if n > math.MaxInt64-*sum {
+		return errors.New("byte total overflows int64")
+	}
+	*sum += n
+	return nil
 }
