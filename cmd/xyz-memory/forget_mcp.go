@@ -13,9 +13,13 @@ import (
 const mcpForgetTool = "xyz_memory_forget"
 
 // Existing MCP clients stay read-only. A tool call cannot grant this capability.
+// Without an audit file the tool stays off, so every forget call is recorded.
 func mcpForgetEnabled() bool {
-	return os.Getenv("XYZ_MCP_ALLOW_FORGET") == "1" && normalizeMCPAuditTool(mcpForgetTool) == mcpForgetTool
+	return os.Getenv("XYZ_MCP_ALLOW_FORGET") == "1" && mcpAuditLogPath() != "" && normalizeMCPAuditTool(mcpForgetTool) == mcpForgetTool
 }
+
+// Candidate wording (候选措辞). Goes to stderr: stdout carries JSON-RPC.
+const mcpForgetNeedsAuditText = "XYZ_MCP_ALLOW_FORGET=1 这次没生效：要同时设 XYZ_MCP_AUDIT_LOG（Studio 生成的配置已带），删除交接工具才会出现。/ XYZ_MCP_ALLOW_FORGET=1 is ignored: also set XYZ_MCP_AUDIT_LOG (the config Studio generates already does) to offer the forget handoff."
 
 // Candidate wording (候选措辞). An AI cannot confirm a deletion: even with
 // XYZ_MCP_ALLOW_FORGET=1 the tool only returns the steps the person runs.

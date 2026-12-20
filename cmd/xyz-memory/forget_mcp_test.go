@@ -122,10 +122,28 @@ func TestForgetMCPRejectsNoReceipt(t *testing.T) {
 	f.checkViews(t, true)
 }
 
+// The README example config sets no audit file. Then the forget tool stays
+// off, so no MCP forget call can go unrecorded.
+func TestForgetMCPNeedsAuditLog(t *testing.T) {
+	f := newForgetFixture(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XYZ_MCP_ALLOW_FORGET", "1")
+	t.Setenv("XYZ_MCP_AUDIT_LOG", "")
+	before := forgetFiles(t, f.dir)
+	if strings.Contains(f.rpc(t, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, false), mcpForgetTool) {
+		t.Fatal("forget offered without an audit file")
+	}
+	f.rpc(t, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"xyz_memory_forget","arguments":{"id":"`+f.rows[1]["id"]+`","confirm":true}}}`, true)
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 || !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
+		t.Fatalf("unexpected writes: %v %v", entries, err)
+	}
+}
+
 func TestForgetMCPInvalid(t *testing.T) {
 	f := newForgetFixture(t)
 	t.Setenv("XYZ_MCP_ALLOW_FORGET", "1")
-	t.Setenv("XYZ_MCP_AUDIT_LOG", "")
+	t.Setenv("XYZ_MCP_AUDIT_LOG", filepath.Join(t.TempDir(), "audit.jsonl"))
 	id := f.rows[1]["id"]
 	req := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"xyz_memory_forget","arguments":{"id":"` + id + `","confirm":true}}}`
 	before := forgetFiles(t, f.dir)

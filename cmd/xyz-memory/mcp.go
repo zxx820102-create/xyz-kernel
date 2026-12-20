@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 )
 
@@ -41,6 +42,9 @@ func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.
 	sc.Buffer(make([]byte, 64<<10), 2<<20)
 	enc := json.NewEncoder(out)
 	sess := newMCPSession()
+	if os.Getenv("XYZ_MCP_ALLOW_FORGET") == "1" && !mcpForgetEnabled() {
+		fmt.Fprintln(os.Stderr, mcpForgetNeedsAuditText)
+	}
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
