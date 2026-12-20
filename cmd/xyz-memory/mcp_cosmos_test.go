@@ -106,7 +106,7 @@ func TestMCPCosmosCapsuleBridgeAndTamperReject(t *testing.T) {
 	// Without cosmos attached, cosmos tools must return -32602.
 	key, _ := loadKey(keyPath)
 	for _, toolName := range []string{"xyz_cosmos_reach", "xyz_cosmos_path"} {
-		resp := handleMCPRequest(vaultDir, key, "", mcpRequest{
+		resp := handleMCPRequest(newMCPSession(), vaultDir, key, "", mcpRequest{
 			JSONRPC: "2.0", ID: 9, Method: "tools/call",
 			Params: json.RawMessage(`{"name":"` + toolName + `","arguments":{"target":"丁"}}`),
 		})
@@ -125,14 +125,14 @@ func TestMCPCosmosCapsuleBridgeAndTamperReject(t *testing.T) {
 	if err := os.WriteFile(tampered, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	respBad := handleMCPRequest(vaultDir, key, tampered, mcpRequest{
+	respBad := handleMCPRequest(newMCPSession(), vaultDir, key, tampered, mcpRequest{
 		JSONRPC: "2.0", ID: 10, Method: "tools/call",
 		Params: json.RawMessage(`{"name":"xyz_cosmos_reach","arguments":{}}`),
 	})
 	if respBad.Error == nil {
 		t.Fatalf("expected fail-closed error on tampered cosmos.xyz")
 	}
-	respBadPath := handleMCPRequest(vaultDir, key, tampered, mcpRequest{
+	respBadPath := handleMCPRequest(newMCPSession(), vaultDir, key, tampered, mcpRequest{
 		JSONRPC: "2.0", ID: 11, Method: "tools/call",
 		Params: json.RawMessage(`{"name":"xyz_cosmos_path","arguments":{"target":"丁"}}`),
 	})
@@ -458,7 +458,7 @@ func TestFailedLessonDistillerAndMCPMultiCartridge(t *testing.T) {
 	}
 
 	// MCP multi-cartridge reach & explicit capsule query.
-	respReach := handleMCPRequest(vaultDir, key, cosmosPath, mcpRequest{
+	respReach := handleMCPRequest(newMCPSession(), vaultDir, key, cosmosPath, mcpRequest{
 		JSONRPC: "2.0", ID: 1, Method: "tools/call",
 		Params: json.RawMessage(`{"name":"xyz_cosmos_reach","arguments":{}}`),
 	})
@@ -466,7 +466,7 @@ func TestFailedLessonDistillerAndMCPMultiCartridge(t *testing.T) {
 	if !strings.Contains(string(rawReach), "cartridges") || !strings.Contains(string(rawReach), "materials") {
 		t.Fatalf("MCP multi-cartridge reach missing materials: %s", rawReach)
 	}
-	respPath := handleMCPRequest(vaultDir, key, cosmosPath, mcpRequest{
+	respPath := handleMCPRequest(newMCPSession(), vaultDir, key, cosmosPath, mcpRequest{
 		JSONRPC: "2.0", ID: 2, Method: "tools/call",
 		Params: json.RawMessage(`{"name":"xyz_cosmos_path","arguments":{"target":"丁","capsule":"materials"}}`),
 	})

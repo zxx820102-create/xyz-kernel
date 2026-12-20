@@ -178,27 +178,41 @@ func defaultMemoryDir() (string, error) {
 	return filepath.Join(cfg, "xyz-memory"), nil
 }
 
-func prepareStartPaths(baseDir string) (keyPath, vaultDir string, err error) {
+// prepareStartPaths also reports whether this call created owner.key, so
+// remember and start can tell the person once to back it up.
+func prepareStartPaths(baseDir string) (keyPath, vaultDir string, created bool, err error) {
 	if baseDir == "" {
 		baseDir, err = defaultMemoryDir()
 		if err != nil {
-			return "", "", err
+			return "", "", false, err
 		}
 	}
 	if err := core.MkdirPrivate(baseDir); err != nil {
-		return "", "", errPublish
+		return "", "", false, errPublish
 	}
 	keyPath = filepath.Join(baseDir, "owner.key")
 	vaultDir = filepath.Join(baseDir, "vault")
 	if err := core.MkdirPrivate(vaultDir); err != nil {
-		return "", "", errPublish
+		return "", "", false, errPublish
 	}
 	if _, statErr := os.Lstat(keyPath); os.IsNotExist(statErr) {
 		if err := initialize(keyPath); err != nil {
-			return "", "", err
+			return "", "", false, err
 		}
+		created = true
 	}
-	return keyPath, vaultDir, nil
+	return keyPath, vaultDir, created, nil
+}
+
+// newKeyNotice is candidate wording (候选措辞). key-split checks for a
+// terminal, but an AI that can run commands can still get one, and whatever it
+// reads goes to its AI service, so the notice asks the person to do it.
+func newKeyNotice(keyPath string) string {
+	cmd := "xyz-memory key-split --key " + shellQuote(keyPath)
+	return "\n这台电脑上刚生成了一把新钥匙：" + keyPath + "\n" +
+		"钥匙只在这台电脑上，丢了谁也打不开这些记忆。请运行 key-split 抄 3 份：在你自己的终端里运行下面这条命令，把打印出的 3 份恢复码分别抄在 3 个不同的地方（任意 2 份就能找回钥匙）。这一步请你本人做，别让 AI 代劳：恢复码一旦被 AI 读到，就会发给那家 AI 服务。\n" +
+		"  " + cmd + "\n" +
+		"A new key was just created on this computer. It exists only here: if it is lost, nobody can open these memories. In your own terminal, run the command above and copy the 3 recovery shares it prints to 3 separate places (any 2 recover the key). Do this step yourself, not through an AI: if an AI reads the recovery shares, they are sent to that AI service.\n"
 }
 
 func runKeySplit(key [32]byte, out io.Writer) error {

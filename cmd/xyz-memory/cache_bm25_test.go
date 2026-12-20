@@ -131,13 +131,13 @@ func TestZeroFlagMCPParseLimitAndStudioSecurityHeaders(t *testing.T) {
 
 	// Verify MCP limit clamping (limit=1 returns 1 match; limit=999 clamps cleanly).
 	params1, _ := json.Marshal(map[string]any{"name": "xyz_memory_search", "arguments": map[string]any{"query": "roadmap", "limit": 1}})
-	resp1 := handleMCPRequest(vaultDir, key, "", mcpRequest{JSONRPC: "2.0", ID: 1, Method: "tools/call", Params: params1})
+	resp1 := handleMCPRequest(newMCPSession(), vaultDir, key, "", mcpRequest{JSONRPC: "2.0", ID: 1, Method: "tools/call", Params: params1})
 	raw1, _ := json.Marshal(resp1)
 	if !strings.Contains(string(raw1), "Found 1 match(es)") {
 		t.Fatalf("expected limit=1 match, got %s", raw1)
 	}
 	paramsBig, _ := json.Marshal(map[string]any{"name": "xyz_memory_search", "arguments": map[string]any{"query": "roadmap", "limit": 999}})
-	respBig := handleMCPRequest(vaultDir, key, "", mcpRequest{JSONRPC: "2.0", ID: 2, Method: "tools/call", Params: paramsBig})
+	respBig := handleMCPRequest(newMCPSession(), vaultDir, key, "", mcpRequest{JSONRPC: "2.0", ID: 2, Method: "tools/call", Params: paramsBig})
 	rawBig, _ := json.Marshal(respBig)
 	if !strings.Contains(string(rawBig), "Found 3 match(es)") {
 		t.Fatalf("expected 3 matches on clamped limit, got %s", rawBig)

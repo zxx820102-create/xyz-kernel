@@ -11,7 +11,7 @@
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
 [![Zero Deps](https://img.shields.io/badge/Go_Dependencies-0_External-0e8a16.svg)](go.mod)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 </div>
 
@@ -188,7 +188,7 @@ Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-
 
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
-Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
+Confirm a deletion yourself, in your own terminal or in Studio; through MCP an AI can only hand you this command. An AI that can run commands on your computer (for example a coding agent with terminal access) can do whatever you can do there, including this command; whether it may is set by that AI app's permissions. Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
 
 This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
 
@@ -204,7 +204,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 ```
 
 ### Connect to Any AI App (Claude, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, DeepSeek, Kimi, Qwen, Grok, Muse)
-- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults. The vault files stay on your computer, but every entry a search returns goes to your AI client, and a cloud model sends it to that company (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
+- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults. Your data is stored on this computer; every entry the AI reads is sent to that AI's service (for Claude Desktop, Cursor and other cloud models, to that company, under its retention rules). Searches need at least 2 characters and return at most 10 entries; one connection can read at most 100 different entries, and for more you open Studio on this computer. Even with `XYZ_MCP_ALLOW_FORGET=1` the AI cannot delete: it can only hand you the `forget` command to run yourself. That handoff tool appears only when `XYZ_MCP_AUDIT_LOG` is set too (the config Studio generates already sets it), so every such call leaves an audit line (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
 ```json
 {
   "mcpServers": {

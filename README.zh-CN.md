@@ -9,7 +9,7 @@
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
 [![Zero Deps](https://img.shields.io/badge/Go_外部依赖-0_个-0e8a16.svg)](go.mod)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 </div>
 
@@ -72,7 +72,7 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 `xyz-kernel` 用一套零第三方依赖的开源底座，给你四条实打实的保障：
 - **记得住、找得到（`xyz-memory`）**：支持把 ChatGPT、Claude、Claude Code、Codex 与纯文本笔记导入本地 AES-256-GCM 加密的多卷 `.xyze` 记忆库（自动分卷 `vol-0001.xyze`…），跨卷毫秒检索，保留来源证据去重。
 - **到处验得真（`.xyz` v2.0）**：标准开放容器格式，由 Go、Python、零第三方库 Rust 与离线浏览器 Web Crypto 四套独立实现逐比特一致验真，并支持 Ed25519 签名与防解压炸弹保护。
-- **真由本人做主**：主权记忆室严格只绑本机 `127.0.0.1`、带随机 `HttpOnly` 口令，支持勾选条目一键生成脱敏摘录或经验胶囊（自动遮蔽邮箱、本机路径与手机号），库文件留在你的电脑上；你复制出去或让 AI 读到的内容，就离开了本机。
+- **真由本人做主**：主权记忆室严格只绑本机 `127.0.0.1`、带随机 `HttpOnly` 口令，支持勾选条目一键生成脱敏摘录或经验胶囊（自动遮蔽邮箱、本机路径与手机号）。库文件存在你的电脑上；你让 AI 读到的内容会发给那家 AI 服务。
 - **越用越好、不把系统改崩（小 / 中 / 大 XYZ 三层螺旋）**：个人节点自由演化，只向上共享经过脱敏且带证伪反例的经验胶囊；进入公共主干前必须过非作者复核、真实 A/B 对照与防伪回归电路（`make evidence`）。
 
 - **为什么区分 `.xyz` 与 `.xyze`？** 两者底层是**同一套 `.xyz` 胶囊格式**；`.xyze`（`E` = Encrypted 加密）只是在最外层加了 AES-256-GCM 锁并用扩展名做**肉眼防呆**——让你一眼分清“可以公开分享验真的 `.xyz`”和“绝对私密锁在本地的 `.xyze`”，绝不会手滑发错。
@@ -178,7 +178,7 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
-不带 `--yes` 什么都不删：库里有这个 ID 时，显示这条和下面的提醒，并以非 0 结束；带 `--yes` 才删，并写明删了几条。除非加 `--no-receipt`，会在库目录的 `forget-receipts.xyze` 里留一份删除回执（只有这条 ID 的校验值和时间，没有正文），用 `--verify-receipt` 核对。
+删除请你本人在自己的终端或 Studio 里确认；经由 MCP，AI 只能把这条命令交给你。能在你电脑上直接运行命令的 AI（比如开了终端权限的编程助手）能做你在这台电脑上能做的事，包括这条命令；让不让它做，看那个 AI 应用的权限设置。不带 `--yes` 什么都不删：库里有这个 ID 时，显示这条和下面的提醒，并以非 0 结束；带 `--yes` 才删，并写明删了几条。除非加 `--no-receipt`，会在库目录的 `forget-receipts.xyze` 里留一份删除回执（只有这条 ID 的校验值和时间，没有正文），用 `--verify-receipt` 核对。
 
 这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。
 
@@ -197,7 +197,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 
 ## 怎样接进你正在用的各种 AI（Claude / Cursor / Antigravity / Codex / Grok / Muse）？
 
-- **支持 MCP 的本地 AI 客户端**（Claude Desktop、Cursor、Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等）：`xyz-memory` 内置零依赖只读 MCP 协议服务，填一段极简配置就能让 AI 搜索你的加密 `.xyze` 卷。库文件留在本机，但每次搜到的原文都会交给 AI 客户端，客户端用的是云端模型时就会发给那家公司（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
+- **支持 MCP 的本地 AI 客户端**（Claude Desktop、Cursor、Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等）：`xyz-memory` 内置零依赖只读 MCP 协议服务，填一段极简配置就能让 AI 搜索你的加密 `.xyze` 卷。数据存在本机；AI 读到的内容会发给那家 AI 服务（接 Claude Desktop、Cursor 这类云端模型时，就是发给那家公司，按它的规则保存）。每次搜索至少 2 个字、最多回 10 条；一次连接最多读到 100 条不同的记忆，要看更多请你本人打开本机 Studio。即使设了 `XYZ_MCP_ALLOW_FORGET=1`，AI 也删不了，只能把 `forget` 命令交给你自己运行；这个交接工具要同时设了 `XYZ_MCP_AUDIT_LOG` 才会出现（Studio 生成的配置已带），每次调用都会留一行审计（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
 ```json
 {
   "mcpServers": {

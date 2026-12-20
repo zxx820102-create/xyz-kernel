@@ -29,7 +29,7 @@ func legacyShares(key [32]byte) [3]string {
 func keyWithVault(t *testing.T) (base string, key [32]byte) {
 	t.Helper()
 	base = t.TempDir()
-	keyPath, vaultDir, err := prepareStartPaths(base)
+	keyPath, vaultDir, _, err := prepareStartPaths(base)
 	if err != nil {
 		t.Fatal(err)
 	}

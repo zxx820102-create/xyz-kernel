@@ -22,7 +22,7 @@ type forgetFixture struct {
 
 func newForgetFixture(t *testing.T) forgetFixture {
 	t.Helper()
-	kp, dir, err := prepareStartPaths(t.TempDir())
+	kp, dir, _, err := prepareStartPaths(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func (f forgetFixture) checkViews(t *testing.T, present bool) {
 		}
 	}
 	params, _ := json.Marshal(map[string]any{"name": "xyz_memory_search", "arguments": map[string]string{"query": target["text"]}})
-	resp := handleMCPToolCall(f.dir, f.key, "", 1, params)
+	resp := handleMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, params)
 	data, err := json.Marshal(resp.Result)
 	if err != nil || resp.Error != nil || bytes.Contains(data, []byte(target["text"])) != present {
 		t.Fatalf("incorrect MCP search, want present=%v", present)
