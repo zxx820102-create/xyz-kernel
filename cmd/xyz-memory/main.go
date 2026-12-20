@@ -251,7 +251,7 @@ func output(o options, rows []record, key [32]byte, out io.Writer) error {
 }
 
 func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) error {
-	kp, vd, newKey, err := prepareStartPathsNew("")
+	kp, vd, newKey, err := prepareStartPaths("")
 	if err != nil {
 		return err
 	}

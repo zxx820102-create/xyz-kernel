@@ -22,7 +22,7 @@ type forgetFixture struct {
 
 func newForgetFixture(t *testing.T) forgetFixture {
 	t.Helper()
-	kp, dir, err := prepareStartPaths(t.TempDir())
+	kp, dir, _, err := prepareStartPaths(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

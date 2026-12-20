@@ -19,7 +19,7 @@ func TestRememberOneNote(t *testing.T) {
 	if err != nil || !strings.HasPrefix(out, "已记下 1 条") || strings.Contains(out, text) {
 		t.Fatalf("remember: %v %q", err, out)
 	}
-	kp, dir, err := prepareStartPaths("")
+	kp, dir, _, err := prepareStartPaths("")
 	if err != nil || !strings.HasPrefix(kp, home) {
 		t.Fatalf("default vault must stay in the test home: %v %s", err, kp)
 	}

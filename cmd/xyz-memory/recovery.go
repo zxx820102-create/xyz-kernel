@@ -178,14 +178,9 @@ func defaultMemoryDir() (string, error) {
 	return filepath.Join(cfg, "xyz-memory"), nil
 }
 
-func prepareStartPaths(baseDir string) (keyPath, vaultDir string, err error) {
-	keyPath, vaultDir, _, err = prepareStartPathsNew(baseDir)
-	return keyPath, vaultDir, err
-}
-
-// prepareStartPathsNew also reports whether this call created owner.key, so
+// prepareStartPaths also reports whether this call created owner.key, so
 // remember and start can tell the person once to back it up.
-func prepareStartPathsNew(baseDir string) (keyPath, vaultDir string, created bool, err error) {
+func prepareStartPaths(baseDir string) (keyPath, vaultDir string, created bool, err error) {
 	if baseDir == "" {
 		baseDir, err = defaultMemoryDir()
 		if err != nil {

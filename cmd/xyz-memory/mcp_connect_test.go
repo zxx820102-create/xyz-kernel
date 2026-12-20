@@ -13,7 +13,7 @@ import (
 
 func TestStudioOneClickMCPConfigEndpoint(t *testing.T) {
 	parent := t.TempDir()
-	keyPath, vaultDir, err := prepareStartPaths(parent)
+	keyPath, vaultDir, _, err := prepareStartPaths(parent)
 	if err != nil {
 		t.Fatal(err)
 	}

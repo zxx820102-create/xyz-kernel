@@ -189,7 +189,7 @@ func TestKeySplitAndRecover2Of3AllPairsAndErrors(t *testing.T) {
 
 func TestPrepareStartPathsIdempotentAndDirectChatGPTClaudeJSON(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "user-xyz")
-	kp1, vd1, err := prepareStartPaths(base)
+	kp1, vd1, _, err := prepareStartPaths(base)
 	if err != nil {
 		t.Fatalf("prepareStartPaths 1: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestPrepareStartPathsIdempotentAndDirectChatGPTClaudeJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kp2, vd2, err := prepareStartPaths(base)
+	kp2, vd2, _, err := prepareStartPaths(base)
 	if err != nil || kp1 != kp2 || vd1 != vd2 {
 		t.Fatalf("prepareStartPaths 2: %v", err)
 	}

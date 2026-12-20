@@ -63,7 +63,7 @@ func runRemember(o options, stdin io.Reader, out io.Writer) error {
 	var newKey bool
 	if o.dir == "" {
 		var err error
-		if o.key, o.dir, newKey, err = prepareStartPathsNew(""); err != nil {
+		if o.key, o.dir, newKey, err = prepareStartPaths(""); err != nil {
 			return err
 		}
 	}

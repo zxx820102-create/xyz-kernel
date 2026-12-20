@@ -9,7 +9,7 @@ import (
 
 func newMCPLimitVault(t *testing.T, n int) (string, [32]byte) {
 	t.Helper()
-	kp, dir, err := prepareStartPaths(t.TempDir())
+	kp, dir, _, err := prepareStartPaths(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

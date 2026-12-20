@@ -141,7 +141,7 @@ func TestForgetDefaultAndInvalid(t *testing.T) {
 	if err := run([]string{"forget", hash}, nil, io.Discard, false, false); err == nil || len(forgetFiles(t, home)) != 0 {
 		t.Fatal("preview initialized a missing key")
 	}
-	kp, dir, err := prepareStartPaths("")
+	kp, dir, _, err := prepareStartPaths("")
 	if err != nil || !strings.HasPrefix(kp, home+string(os.PathSeparator)) {
 		t.Fatalf("isolated default vault: %v", err)
 	}
