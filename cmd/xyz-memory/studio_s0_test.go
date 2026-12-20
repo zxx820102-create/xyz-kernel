@@ -112,7 +112,7 @@ func TestStudioLauncherStdoutNoToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	ln2.Close()
-	if s := out.String(); strings.Contains(s, "token=") || !strings.Contains(s, launcherOpenFailed) {
+	if s := out.String(); strings.Contains(s, "token=") || !strings.Contains(s, launcherOpenFailed) || strings.Contains(s, launcherReady) {
 		t.Fatalf("browser failure must not fall back to the token: %q", s)
 	}
 }

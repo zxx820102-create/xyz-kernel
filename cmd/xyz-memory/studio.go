@@ -354,13 +354,18 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 }
 
 // announceStudio keeps the token URL off the screen in launch mode (RED P1-4).
+// In launch mode it opens first, then prints exactly one line that matches the result.
 func announceStudio(out io.Writer, url, cliLine, launchLine string, autoOpen bool) {
 	if !launchMode() {
 		fmt.Fprintf(out, cliLine, url)
-	} else {
-		fmt.Fprintln(out, launchLine)
+		if autoOpen {
+			_ = openBrowserFn(url)
+		}
+		return
 	}
-	if autoOpen && openBrowserFn(url) != nil && launchMode() {
+	if autoOpen && openBrowserFn(url) == nil {
+		fmt.Fprintln(out, launchLine)
+	} else {
 		fmt.Fprintln(out, launcherOpenFailed)
 	}
 }

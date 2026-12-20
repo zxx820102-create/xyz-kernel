@@ -14,8 +14,8 @@ const (
 	launcherEnv        = "XYZ_MEMORY_LAUNCHER"
 	launcherFileName   = "星际疗愈（内测）.command"
 	launcherNeedBeta   = "桌面图标还在内测，要加 --beta 才装：xyz-memory install-launcher --beta\nThe desktop launcher is a beta. Add --beta to install it: xyz-memory install-launcher --beta"
-	launcherReady      = "已在浏览器里打开（内测）。这个窗口别关，关了页面就停了。\nOpened in your browser (beta). Keep this window open; closing it stops the page."
-	launcherReused     = "已经开着了，又在浏览器里打开了一次。这个窗口可以关掉。\nAlready running; opened it in your browser again. You can close this window."
+	launcherReady      = "正在用浏览器打开（内测）。这个窗口别关，关了页面就停了。\nOpening in your browser (beta). Keep this window open; closing it stops the page."
+	launcherReused     = "已经开着了，正在浏览器里再打开一次。这个窗口可以关掉。\nAlready running; opening it in your browser again. You can close this window."
 	launcherOpenFailed = "浏览器没能自己打开。请关掉这个窗口，再双击一次桌面上的图标。\nThe browser did not open. Close this window and double-click the desktop icon again."
 )
 
