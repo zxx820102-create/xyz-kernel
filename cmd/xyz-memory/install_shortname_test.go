@@ -46,6 +46,7 @@ func TestInstallShortName(t *testing.T) {
 		write(t, filepath.Join(home, "fake", "SHA256SUMS.txt"), fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(release)), asset))
 		return home
 	}
+	var extraEnv []string // 个别夹具临时加的环境变量（如 XDG_CONFIG_HOME），用完清空
 	// 安装器是 POSIX sh（curl … | sh）；有 dash 时另跑一遍，抓 bash 专属写法。
 	installIn := func(t *testing.T, shell, home, extraPath string, viaStdin bool, flags ...string) (string, error) {
 		t.Helper()
@@ -64,7 +65,7 @@ func TestInstallShortName(t *testing.T) {
 		}
 		cmd.WaitDelay = time.Second
 		path := filepath.Join(home, "fake") + ":" + extraPath + "/usr/bin:/bin:/usr/sbin:/sbin"
-		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + path, "XYZ_VERSION=v0.0.0-test"}
+		cmd.Env = append([]string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + path, "XYZ_VERSION=v0.0.0-test"}, extraEnv...)
 		out, err := cmd.CombinedOutput()
 		if ctx.Err() != nil {
 			t.Fatalf("installer hung: %v, %s", ctx.Err(), out)
@@ -133,6 +134,12 @@ func TestInstallShortName(t *testing.T) {
 		{".zshrc", "export A=1; alias xyz=foo\n"},
 		{".zlogin", "alias ll='ls -la' xyz=foo\n"},
 		{".bashrc", "if true\nthen alias xyz=\"echo mine\"\nfi\n"},
+		// REVIEW-name-r3-1：名字本身带引号、fish 自动加载的 conf.d、反斜杠 alias、zsh-abbr 写法。
+		{".zshrc", "alias \"xyz\"=foo\n"},
+		{".bashrc", "alias 'xyz'='foo'\n"},
+		{".config/fish/conf.d/my.fish", "alias xyz foo\n"},
+		{".zshrc", "\\alias xyz=foo\n"},
+		{".zshrc", "abbr xyz=\"git status\"\n"},
 	}
 	for i, c := range rcCases {
 		rc, body := c.rc, c.body
@@ -187,6 +194,36 @@ func TestInstallShortName(t *testing.T) {
 		out, err := install(t, home, filepath.Dir(other)+":", false)
 		noXYZ(t, home)
 		if err != nil || !strings.Contains(out, other) || read(t, other) != "#!/bin/sh\necho other\n" {
+			t.Fatalf("%v, %s", err, out)
+		}
+	})
+
+	t.Run("fish config under XDG_CONFIG_HOME keeps xyz", func(t *testing.T) {
+		home := newHome(t)
+		xdg := filepath.Join(home, "xdg")
+		write(t, filepath.Join(xdg, "fish", "conf.d", "a.fish"), "alias xyz foo\n")
+		extraEnv = []string{"XDG_CONFIG_HOME=" + xdg}
+		defer func() { extraEnv = nil }()
+		out, err := install(t, home, "", false)
+		noXYZ(t, home)
+		if err != nil || !strings.Contains(out, filepath.Join(xdg, "fish", "conf.d", "a.fish")) {
+			t.Fatalf("%v, %s", err, out)
+		}
+	})
+
+	// 别的 PATH 目录里指向不存在之处的 xyz（外接盘没挂上）：command -v 看不到，盘一挂上就抢先。
+	t.Run("dangling xyz link elsewhere on PATH keeps xyz", func(t *testing.T) {
+		home := newHome(t)
+		dir := filepath.Join(home, "extbin")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(home, "unmounted", "xyz"), filepath.Join(dir, "xyz")); err != nil {
+			t.Fatal(err)
+		}
+		out, err := install(t, home, dir+":", false)
+		noXYZ(t, home)
+		if err != nil || !strings.Contains(out, filepath.Join(dir, "xyz")) || !strings.Contains(out, "points nowhere") {
 			t.Fatalf("%v, %s", err, out)
 		}
 	})
