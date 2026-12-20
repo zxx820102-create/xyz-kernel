@@ -119,8 +119,9 @@ func FromVaultRecord(r VaultRecord) Atom {
 	}
 }
 
-// FromWisdomCapsule maps a Small/Medium/Large trispiral capsule into the 9-slot Atom model:
-// small-xyz stays a private 弱键 假说; medium/large-xyz with non-author verification + evidence upgrades to 强键 事实.
+// FromWisdomCapsule maps a Small/Medium/Large trispiral capsule into the 9-slot Atom model: a capsule with
+// non-author verification + evidence becomes 事实, otherwise 假说. A tier is not consent, so Consent stays nil
+// (visible only to the author, never merged) until the person grants it explicitly.
 func FromWisdomCapsule(c SpiralCapsule) Atom {
 	tier := strings.TrimSpace(c.Tier)
 	if tier == "" {
@@ -145,19 +146,15 @@ func FromWisdomCapsule(c SpiralCapsule) Atom {
 		nature = "事实"
 		checks = []Check{{Reviewer: rev, Verdict: "过"}}
 	}
-	consent := &Consent{Visibility: "self", Pass: "deny", Retain: "forever", Subject: author}
-	if tier != "small-xyz" && nature == "事实" {
-		consent.Visibility = "public"
-		consent.Pass = "allow"
-	}
 	return Atom{
 		ID: c.ID, From: c.Problem, FromKind: "概念", To: c.Method, ToKind: "工具",
 		Relation: "证据支持", Nature: nature, Author: author, Where: c.Domain, Scale: tier,
-		Evidence: ev, Checks: checks, Consent: consent,
+		Evidence: ev, Checks: checks,
 	}
 }
 
-// FromFailedLesson maps a rejected trispiral promotion into a 风险 immune-memory Atom.
+// FromFailedLesson maps a rejected trispiral promotion into a 风险 immune-memory Atom. A failure record carries
+// no grant, so Consent stays nil: the Reason may be private and must not become public, mergeable or forever.
 func FromFailedLesson(f SpiralFailure) Atom {
 	var ev []Evidence
 	if r := strings.TrimSpace(f.Reason); r != "" {
@@ -167,6 +164,5 @@ func FromFailedLesson(f SpiralFailure) Atom {
 		ID: "fail/" + strings.TrimSpace(f.CapsuleID), From: f.CapsuleID, FromKind: "概念",
 		To: f.Reason, ToKind: "概念", Relation: "证据支持", Nature: "风险",
 		Where: f.Domain, Scale: "medium-xyz", Evidence: ev,
-		Consent: &Consent{Visibility: "public", Pass: "allow", Retain: "forever"},
 	}
 }

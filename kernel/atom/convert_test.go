@@ -35,7 +35,7 @@ func TestConverters(t *testing.T) {
 		ID: "cap1", Tier: "small-xyz", Domain: "healing", AuthorID: "zack",
 		Problem: "静默假成功", Method: "终态回滚+轻提示", Counterexample: "200响应不应回滚",
 	})
-	if small.Validate() != nil || small.BondStrength() != "弱键" || small.Consent.Visibility != "self" {
+	if small.Validate() != nil || small.BondStrength() != "弱键" || small.Consent != nil {
 		t.Fatalf("unexpected small capsule atom: %+v bond=%s", small, small.BondStrength())
 	}
 	med := FromWisdomCapsule(SpiralCapsule{
@@ -43,11 +43,11 @@ func TestConverters(t *testing.T) {
 		Problem: "静默假成功", Method: "终态回滚+轻提示", Counterexample: "200响应不应回滚",
 		VerifiedBy: "peer-rev", ABGainPct: 14.5,
 	})
-	if med.Validate() != nil || med.BondStrength() != "强键" || med.Consent.Visibility != "public" || !strings.Contains(med.Formula(), "==(证据支持|强键)==>") {
+	if med.Validate() != nil || med.BondStrength() != "强键" || med.Consent != nil || !strings.Contains(med.Formula(), "==(证据支持|强键)==>") {
 		t.Fatalf("unexpected medium capsule atom: %+v formula=%s", med, med.Formula())
 	}
 	fail := FromFailedLesson(SpiralFailure{CapsuleID: "cap2", Domain: "healing", Reason: "counterexample_failed"})
-	if fail.Validate() != nil || fail.Nature != "风险" || fail.BondStrength() != "弱键" {
+	if fail.Validate() != nil || fail.Nature != "风险" || fail.BondStrength() != "弱键" || fail.Consent != nil {
 		t.Fatalf("unexpected failed lesson atom: %+v", fail)
 	}
 }
