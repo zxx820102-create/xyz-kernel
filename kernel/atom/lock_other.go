@@ -2,13 +2,15 @@
 
 package atom
 
-// lockLog on platforms without a file lock (e.g. js/wasm) serializes writers to the same file inside this
-// process only.
-func lockLog(path string) (func(), error) {
+import "os"
+
+// lockLogOnce on platforms without a file lock (e.g. js/wasm) serializes writers to the same file inside
+// this process only.
+func lockLogOnce(path string) (func(), os.FileInfo, error) {
 	f, fi, err := openLockTarget(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	unlockProc := lockProcess(fi)
-	return func() { f.Close(); unlockProc() }, nil
+	return func() { f.Close(); unlockProc() }, fi, nil
 }
