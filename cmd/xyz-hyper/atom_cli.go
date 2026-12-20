@@ -1,0 +1,145 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/zxx820102-create/xyz-kernel/kernel/atom"
+)
+
+func cmdAtom(args []string) {
+	sub := argOr(args, 2, "formula")
+	switch sub {
+	case "formula":
+		for _, a := range sampleAtoms() {
+			fmt.Println(a.Formula())
+		}
+	case "check":
+		if len(args) < 4 {
+			fmt.Fprintln(os.Stderr, "usage: xyz-hyper atom check <atoms.jsonl>")
+			os.Exit(1)
+		}
+		if err := runAtomCheck(args[3]); err != nil {
+			fmt.Fprintf(os.Stderr, "atom check: %v\n", err)
+			os.Exit(1)
+		}
+	case "append":
+		if len(args) < 5 {
+			fmt.Fprintln(os.Stderr, "usage: xyz-hyper atom append <atoms.jsonl> <atom-json> [actor]")
+			os.Exit(1)
+		}
+		var a atom.Atom
+		if err := json.Unmarshal([]byte(args[4]), &a); err != nil {
+			fmt.Fprintf(os.Stderr, "atom append json: %v\n", err)
+			os.Exit(1)
+		}
+		if err := runAtomAppend(args[3], a, argOr(args, 5, "")); err != nil {
+			fmt.Fprintf(os.Stderr, "atom append: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(a.Formula())
+	case "merge":
+		if len(args) < 5 {
+			fmt.Fprintln(os.Stderr, "usage: xyz-hyper atom merge <local.jsonl> <remote.jsonl> [self]")
+			os.Exit(1)
+		}
+		rep, err := runAtomMerge(args[3], args[4], argOr(args, 5, ""))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "atom merge: %v\n", err)
+			os.Exit(1)
+		}
+		out, _ := json.Marshal(rep)
+		fmt.Println(string(out))
+	case "view":
+		if len(args) < 4 {
+			fmt.Fprintln(os.Stderr, "usage: xyz-hyper atom view <atoms.jsonl> [where] [viewer]")
+			os.Exit(1)
+		}
+		if err := runAtomView(args[3], argOr(args, 4, ""), argOr(args, 5, "")); err != nil {
+			fmt.Fprintf(os.Stderr, "atom view: %v\n", err)
+			os.Exit(1)
+		}
+	default:
+		fmt.Println("usage: xyz-hyper atom [formula | check <atoms.jsonl> | append <atoms.jsonl> <json> [actor] | merge <local.jsonl> <remote.jsonl> [self] | view <atoms.jsonl> [where] [viewer]]")
+	}
+}
+
+// runAtomAppend appends one atom; actor (the caller's verified identity) is needed only to supersede a record.
+func runAtomAppend(path string, a atom.Atom, actor string) error {
+	if actor == "" {
+		return atom.OpenLog(path).Append(a)
+	}
+	return atom.OpenLog(path).AppendAs(a, actor)
+}
+
+const atomMaxAge = 365 * 24 * time.Hour
+
+func runAtomView(path, where, viewer string) error {
+	cur, err := atom.OpenLog(path).Current()
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	opts := atom.ViewOptions{Where: where, MaxItems: 5, Now: now, MaxAge: atomMaxAge, MinReviewers: 1, Viewer: viewer}
+	res := atom.DistillView(cur, opts)
+	for _, a := range res.Surfaced {
+		fmt.Println(a.FormulaWithBond(a.EffectiveBondStrength(now, opts.MaxAge, opts.MinReviewers)))
+	}
+	for _, f := range res.Forks {
+		fmt.Printf("FORK %s (%s): %d/%d branches shown\n", f.From, f.Relation, len(f.Branches), f.Total)
+	}
+	if res.Omitted > 0 {
+		fmt.Printf("... %d omitted for quiet restraint\n", res.Omitted)
+	}
+	if res.Hidden > 0 {
+		fmt.Printf("... %d hidden (no consent for this viewer, or retention closed)\n", res.Hidden)
+	}
+	return nil
+}
+
+// runAtomMerge checks the whole remote batch first and writes all accepted atoms in one locked,
+// all-or-nothing append; on error nothing is written.
+func runAtomMerge(localPath, remotePath, self string) (atom.MergeReport, error) {
+	log := atom.OpenLog(localPath)
+	loc, err := log.ReadAll()
+	if err != nil {
+		return atom.MergeReport{}, err
+	}
+	rem, err := atom.OpenLog(remotePath).ReadAll()
+	if err != nil {
+		return atom.MergeReport{}, err
+	}
+	merged, rep := atom.MergeAtomsFor(loc, rem, atom.MergeOptions{Self: self, Now: time.Now().UTC()})
+	if err := log.AppendBatchAs(merged[len(loc):], ""); err != nil {
+		return rep, fmt.Errorf("nothing written: %w", err)
+	}
+	return rep, nil
+}
+
+func sampleAtoms() []atom.Atom {
+	chainRow := []string{"Z0", "F2a", "前暴胀", "暴胀", "", "驱动", "early", "宇宙", "Inflation", "rev1", "假说", "ok", "过（Haiku）", "原句直说", "收", "conjectured to have driven cosmic inflation"}
+	return []atom.Atom{
+		atom.FromChainRow(chainRow, "物理因果"),
+		atom.FromWish(atom.PublicWish{ID: "w1", Text: "愿今晚睡个好觉", CreatedAt: "sample", Hearts: 1}),
+		atom.FromVaultRecord(atom.VaultRecord{ID: "v1", Source: "local", Role: "note", Text: "私密笔记", Volume: "vol-1"}),
+		atom.FromWisdomCapsule(atom.SpiralCapsule{ID: "cap1", Tier: "medium-xyz", Domain: "healing", AuthorID: "a", Problem: "静默假成功", Method: "终态回滚+轻提示", Counterexample: "成功响应不应回滚", VerifiedBy: "b", ABGainPct: 14.5}),
+		atom.FromFailedLesson(atom.SpiralFailure{CapsuleID: "cap2", Domain: "healing", Reason: "counterexample_failed"}),
+	}
+}
+
+func runAtomCheck(path string) error {
+	cur, err := atom.OpenLog(path).Current()
+	if err != nil {
+		return err
+	}
+	for _, a := range cur {
+		if err := a.Validate(); err != nil {
+			return fmt.Errorf("%s: %w", a.ID, err)
+		}
+		eff := a.EffectiveBondStrength(time.Now().UTC(), atomMaxAge, 1)
+		fmt.Printf("%s [eff:%s]\n", a.Formula(), eff)
+	}
+	return nil
+}
