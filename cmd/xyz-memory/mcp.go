@@ -159,12 +159,8 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 	}
 	var resp mcpResponse
 	if call.Name == mcpForgetTool {
-		var noReceipt bool
-		resp, noReceipt = handleMCPForget(dir, key, id, raw)
-		if noReceipt {
-			// A successful opt-out must not leave a second timestamp in the tool log.
-			return resp
-		}
+		// Every forget request is audited; MCP cannot opt out of receipts.
+		resp = handleMCPForget(dir, key, id, raw)
 	} else {
 		resp = dispatchMCPToolCall(dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
 	}

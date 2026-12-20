@@ -23,6 +23,9 @@ func (f forgetFixture) rpc(t *testing.T, request string, wantError bool) string 
 	return out.String()
 }
 
+// An AI cannot delete through MCP, even with XYZ_MCP_ALLOW_FORGET=1 and
+// confirm:true. The tool hands the person the steps; the person deletes on
+// this computer, which keeps a receipt. Every MCP call leaves an audit line.
 func TestForgetMCP(t *testing.T) {
 	f := newForgetFixture(t)
 	log := filepath.Join(t.TempDir(), "audit.jsonl")
@@ -37,12 +40,9 @@ func TestForgetMCP(t *testing.T) {
 		t.Fatal("changed default read-only client")
 	}
 	f.rpc(t, forget, true)
-	if !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
-		t.Fatal("read-only server changed vault")
-	}
 	t.Setenv("XYZ_MCP_ALLOW_FORGET", "1")
 	tools := f.rpc(t, list, false)
-	for _, s := range []string{`"xyz_memory_forget"`, `"required":["id","confirm"]`, `"destructiveHint":true`, `"readOnlyHint":false`, "这条记忆会从本机删除，无法恢复"} {
+	for _, s := range []string{`"xyz_memory_forget"`, `"required":["id"]`, `"destructiveHint":false`, `"readOnlyHint":true`, "不会删除"} {
 		if !strings.Contains(tools, s) {
 			t.Fatalf("missing tool declaration %q", s)
 		}
@@ -50,21 +50,24 @@ func TestForgetMCP(t *testing.T) {
 	if !strings.Contains(f.rpc(t, search, false), id) {
 		t.Fatal("enabled client cannot obtain the full record ID")
 	}
-	f.rpc(t, strings.Replace(forget, `,"confirm":true`, "", 1), true)
-	if !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
-		t.Fatal("unconfirmed call changed vault")
+	for _, req := range []string{forget, strings.Replace(forget, `,"confirm":true`, "", 1)} {
+		out := f.rpc(t, req, false)
+		for _, s := range []string{"xyz-memory forget " + id, "--yes", "Studio", "这条记忆会从本机删除，无法恢复", "这次什么都没删"} {
+			if !strings.Contains(out, s) {
+				t.Fatalf("handoff misses %q: %s", s, out)
+			}
+		}
+		if strings.Contains(out, f.rows[1]["text"]) || !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
+			t.Fatal("an AI request changed the vault or echoed the text")
+		}
 	}
-	if out := f.rpc(t, forget, false); !strings.Contains(out, `"text":"1"`) || strings.Contains(out, id) || strings.Contains(out, f.rows[1]["text"]) {
-		t.Fatal("unexpected forget response")
-	}
-	after := forgetFiles(t, f.dir)
-	if out := f.rpc(t, search, false); strings.Contains(out, id) || strings.Contains(out, f.rows[1]["text"]) {
-		t.Fatal("MCP still reads deleted text")
-	}
-	if !strings.Contains(f.rpc(t, forget, false), `"text":"0"`) || !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
-		t.Fatal("retry changed vault")
+	if f.cli(t, "--yes") != forgetResultText(1, true) {
+		t.Fatal("the person could not delete in the terminal")
 	}
 	f.checkReceipt(t)
+	if out := f.rpc(t, forget, false); !strings.Contains(out, "本机库里没有这个 ID") {
+		t.Fatalf("deleted ID still handed off: %s", out)
+	}
 	raw, err := os.ReadFile(log)
 	if err != nil {
 		t.Fatal(err)
@@ -72,8 +75,8 @@ func TestForgetMCP(t *testing.T) {
 	if bytes.Contains(raw, []byte(id)) || bytes.Contains(raw, []byte(f.rows[1]["text"])) {
 		t.Fatal("audit contains arguments")
 	}
-	if n, err := verifyMCPAuditChain(log); err != nil || n != 7 {
-		t.Fatalf("expected all 7 calls audited: %d %v", n, err)
+	if n, err := verifyMCPAuditChain(log); err != nil || n != 6 {
+		t.Fatalf("expected all 6 calls audited: %d %v", n, err)
 	}
 	var statuses []bool
 	for _, line := range bytes.Split(bytes.TrimSpace(raw), []byte("\n")) {
@@ -85,10 +88,35 @@ func TestForgetMCP(t *testing.T) {
 			statuses = append(statuses, entry["ok"] == true)
 		}
 	}
-	if !reflect.DeepEqual(statuses, []bool{false, false, true, true}) {
+	if !reflect.DeepEqual(statuses, []bool{false, true, true, true}) {
 		t.Fatalf("forget missing from allowlist or incorrect outcomes: %v", statuses)
 	}
 	f.checkViews(t, false)
+}
+
+// no_receipt stays a choice for the person in the terminal or Studio only.
+func TestForgetMCPRejectsNoReceipt(t *testing.T) {
+	f := newForgetFixture(t)
+	log := filepath.Join(t.TempDir(), "audit.jsonl")
+	t.Setenv("XYZ_MCP_AUDIT_LOG", log)
+	t.Setenv("XYZ_MCP_ALLOW_FORGET", "1")
+	before := forgetFiles(t, f.dir)
+	if strings.Contains(f.rpc(t, `{"jsonrpc":"2.0","method":"tools/list","id":1}`, false), "no_receipt") {
+		t.Fatal("MCP still offers no_receipt")
+	}
+	for i, v := range []string{"true", "false"} {
+		req := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"xyz_memory_forget","arguments":{"id":"` + f.rows[1]["id"] + `","confirm":true,"no_receipt":` + v + `}}}`
+		if out := f.rpc(t, req, true); !strings.Contains(out, "no_receipt") {
+			t.Fatalf("rejection does not explain itself: %s", out)
+		}
+		if n, err := verifyMCPAuditChain(log); err != nil || n != i+1 {
+			t.Fatalf("rejected call not audited: %d %v", n, err)
+		}
+	}
+	if !reflect.DeepEqual(before, forgetFiles(t, f.dir)) || f.cli(t, "--verify-receipt") != receiptResultText(false) {
+		t.Fatal("rejected request changed the vault")
+	}
+	f.checkViews(t, true)
 }
 
 func TestForgetMCPInvalid(t *testing.T) {
