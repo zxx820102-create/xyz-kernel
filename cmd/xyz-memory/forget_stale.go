@@ -38,12 +38,27 @@ func (s *vaultSnapshot) staleVolumes() []staleVolume {
 // 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
 
+// staleNotice names IDs only for the owner's own terminal or Studio. MCP
+// text reaches an AI transcript, and an ID fingerprints the forgotten text.
 func staleNotice(vols []staleVolume, receiptErr bool) string {
+	return staleNoticeText(vols, receiptErr, true)
+}
+
+func staleNoticeForAI(vols []staleVolume, receiptErr bool) string {
+	return staleNoticeText(vols, receiptErr, false)
+}
+
+func staleNoticeText(vols []staleVolume, receiptErr, withIDs bool) string {
 	var b strings.Builder
 	if receiptErr {
 		b.WriteString(receiptUnreadableNotice)
 	}
 	for _, v := range vols {
+		if !withIDs {
+			// 候选措辞，待 Zack 定。
+			fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it. That content is not shown.\n", v.Volume, v.Volume)
+			continue
+		}
 		for _, id := range v.IDs {
 			// 候选措辞，待 Zack 定。
 			fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉（xyz-memory forget %s）。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it (xyz-memory forget %s). That content is not shown.\n", v.Volume, id, v.Volume, id)
