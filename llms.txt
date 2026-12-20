@@ -11,7 +11,7 @@
 
 ## 帮主人安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64）
 - 一行：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash`。它下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`，然后打印下一步命令（`~/.local/bin/xyz-memory start`）。看到 `Verified & installed` 才算装好；`curl` 没下载成功时整行也可能不报错。
-- 如果 `~/.local/bin/xyz-memory` 已经存在且认不出版本，安装会停下。不要自己加 `--force`（它直接覆盖、不留备份）：先告诉主人那里已有文件，由主人决定换目录（`… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`）、先挪走备份，还是替换。
+- 如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本），安装会停下、不动它。不要自己加 `--force`（它会先把原文件留成 `xyz-memory.bak-<UTC 时间>` 再替换，但换下来的是主人的程序）：先告诉主人那里已有文件，由主人决定换目录（`… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`）、先挪走备份，还是替换。
 - Linux ARM 等表外平台没有现成程序，要从源码构建。
 - Windows：从 Releases 下载 `xyz-memory-windows-amd64.exe`，见 [README.md](README.md) 的 Download a ready-made program 一节。
 - alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`。这三个要从源码构建：Go ≥ 1.22，`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`。不要猜命令，也不要从别处找安装包。
