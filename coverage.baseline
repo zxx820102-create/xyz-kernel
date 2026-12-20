@@ -8,4 +8,5 @@ kernel/chain	96.6
 kernel/trispiral	99.0
 kernel/gf256	95.0
 kernel/capsule	88.0
+kernel/contract	99.0
 cmd/xyz-memory	91.7

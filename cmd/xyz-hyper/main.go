@@ -21,6 +21,7 @@ func argOr(args []string, idx int, fallback string) string {
 func buildCommandTable() map[string]func([]string) {
 	return map[string]func([]string){
 		"chain":          cmdChain,
+		"contract":       cmdContract,
 		"pack":           cmdPack,
 		"git-seal":       cmdGitSeal,
 		"git-unseal":     cmdGitUnseal,
