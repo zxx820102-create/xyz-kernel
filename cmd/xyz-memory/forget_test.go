@@ -202,7 +202,7 @@ func (f forgetFixture) checkViews(t *testing.T, present bool) {
 		}
 	}
 	params, _ := json.Marshal(map[string]any{"name": "xyz_memory_search", "arguments": map[string]string{"query": target["text"]}})
-	resp := handleMCPToolCall(f.dir, f.key, "", 1, params)
+	resp := handleMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, params)
 	data, err := json.Marshal(resp.Result)
 	if err != nil || resp.Error != nil || bytes.Contains(data, []byte(target["text"])) != present {
 		t.Fatalf("incorrect MCP search, want present=%v", present)

@@ -39,6 +39,7 @@ func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 2<<20)
 	enc := json.NewEncoder(out)
+	sess := newMCPSession()
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -59,7 +60,7 @@ func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.
 			}
 			continue
 		}
-		resp := handleMCPRequest(dir, key, cosmosPath, req)
+		resp := handleMCPRequest(sess, dir, key, cosmosPath, req)
 		if err := enc.Encode(resp); err != nil {
 			return err
 		}
@@ -67,7 +68,7 @@ func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.
 	return sc.Err()
 }
 
-func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpRequest) mcpResponse {
+func handleMCPRequest(sess *mcpSession, dir string, key [32]byte, cosmosPath string, req mcpRequest) mcpResponse {
 	switch req.Method {
 	case "initialize":
 		return mcpResponse{
@@ -87,7 +88,7 @@ func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpReques
 			},
 			{
 				"name":        "xyz_memory_search",
-				"description": "Search local AES-256-GCM encrypted .xyze memory volumes by keyword, optional source filter, and optional limit (1-50).",
+				"description": "Search the local encrypted memory vault by keyword (at least 2 characters), optional source filter, and optional limit (1-10). Every entry returned is passed to your AI client, and from there to the AI service it uses. One connection can read at most 100 different entries; for more, the person opens Studio on this computer.",
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -132,7 +133,7 @@ func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpReques
 			recordMCPAuditEvent("invalid_params", false)
 			return mcpErrorResp(req.ID, mcpErrInvalidParams, "invalid params")
 		}
-		return handleMCPToolCall(dir, key, cosmosPath, req.ID, req.Params)
+		return handleMCPToolCall(sess, dir, key, cosmosPath, req.ID, req.Params)
 	default:
 		return mcpResponse{
 			JSONRPC: "2.0", ID: req.ID,
@@ -141,7 +142,7 @@ func handleMCPRequest(dir string, key [32]byte, cosmosPath string, req mcpReques
 	}
 }
 
-func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw json.RawMessage) mcpResponse {
+func handleMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath string, id any, raw json.RawMessage) mcpResponse {
 	var call struct {
 		Name      string `json:"name"`
 		Arguments struct {
@@ -162,13 +163,13 @@ func handleMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, raw 
 		// Every forget request is audited; MCP cannot opt out of receipts.
 		resp = handleMCPForget(dir, key, id, raw)
 	} else {
-		resp = dispatchMCPToolCall(dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
+		resp = dispatchMCPToolCall(sess, dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
 	}
-	recordMCPAuditEvent(call.Name, resp.Error == nil)
+	recordMCPAuditEvent(call.Name, resp.Error == nil && !mcpRefused(resp))
 	return resp
 }
 
-func dispatchMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, name, query, source string, limit int, target, mode, capName string) mcpResponse {
+func dispatchMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath string, id any, name, query, source string, limit int, target, mode, capName string) mcpResponse {
 	switch name {
 	case "xyz_memory_stats":
 		res, err := vaultStatsDir(dir, key)
@@ -178,15 +179,19 @@ func dispatchMCPToolCall(dir string, key [32]byte, cosmosPath string, id any, na
 		summary, _ := json.Marshal(map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource})
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
 	case "xyz_memory_search":
-		if limit <= 0 {
-			limit = 10
+		if mcpQueryTooShort(query) {
+			return mcpToolRefusal(id, mcpShortQueryText)
 		}
-		if limit > 50 {
-			limit = 50
-		}
-		res, err := searchVaultDir(dir, key, query, source, limit)
+		res, err := searchVaultDir(dir, key, query, source, mcpClampLimit(limit))
 		if err != nil {
 			return mcpErrorResp(id, mcpErrServer, err.Error())
+		}
+		ids := make([]string, len(res.Matches))
+		for i, m := range res.Matches {
+			ids[i] = m.ID
+		}
+		if !sess.admit(ids) {
+			return mcpToolRefusal(id, mcpBudgetText(len(sess.seen), sess.maxDistinct))
 		}
 		var b strings.Builder
 		showFullID := mcpForgetEnabled()
