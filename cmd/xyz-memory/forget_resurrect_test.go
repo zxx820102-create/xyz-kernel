@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -170,14 +171,15 @@ func TestForgetDamagedReceiptStillReadable(t *testing.T) {
 // only a byte copy of a volume that forget rewrote is hidden.
 func TestForgetThenRememberIsReadable(t *testing.T) {
 	f := newForgetFixture(t)
+	seed := f.volumes(t)[0]
 	var out bytes.Buffer
 	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
 	if err := run(args, nil, &out, false, false); err != nil {
 		t.Fatal(err)
 	}
 	id := strings.TrimPrefix(strings.TrimSpace(out.String()[strings.LastIndex(out.String(), "id="):]), "id=")
-	vols := f.volumes(t)
-	old, err := os.ReadFile(vols[len(vols)-1])
+	vols := slices.DeleteFunc(f.volumes(t), func(p string) bool { return p == seed })
+	old, err := os.ReadFile(vols[0])
 	if err != nil {
 		t.Fatal(err)
 	}

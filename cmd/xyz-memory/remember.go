@@ -79,7 +79,7 @@ func runRemember(o options, stdin io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if snap, serr := defaultVaultCache.snapshot(o.dir, key); added == 0 && serr == nil && snap.forgotten.has(rows[0]["id"]) {
+	if snap, serr := defaultVaultCache.snapshot(o.dir, key); added == 0 && serr == nil && snap.forgotten.has(rows[0]["id"]) && !snap.forgotten.covers(rows[0]["id"]) {
 		// 候选措辞，待 Zack 定。
 		_, err = fmt.Fprintln(out, "这段之前用 forget 删过，按删除回执没有再记。 / This was forgotten before; per the deletion receipt it was not saved again.")
 	} else if added == 0 {

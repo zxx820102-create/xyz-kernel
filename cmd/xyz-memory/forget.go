@@ -128,6 +128,9 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 			}
 			changed = append(changed, filepath.Join(dir, forgetReceiptFile))
 		}
+		if err := recordForgetVolumes(dir, key, id, changed); err != nil {
+			return 0, err
+		}
 	}
 	moves, err := prepareForgetPlan(stage, key, changed)
 	if err != nil {

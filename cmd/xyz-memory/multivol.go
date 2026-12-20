@@ -116,8 +116,9 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 		if !r.valid() {
 			return 0, 0, 0, errFormat
 		}
-		// Writing a forgotten ID would add a record no read path returns.
-		if snap.forgotten.has(r["id"]) {
+		// An ID forgotten by an older build has no volume list, so a new copy
+		// would be hidden like any other; IDs forgotten since are saved again.
+		if snap.forgotten.has(r["id"]) && !snap.forgotten.covers(r["id"]) {
 			skipped++
 			continue
 		}

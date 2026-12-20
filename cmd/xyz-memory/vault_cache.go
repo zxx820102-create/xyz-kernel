@@ -51,20 +51,20 @@ type vaultCache struct {
 
 type cachedVaultEntry struct {
 	vols     map[string]cachedVol
-	receipts [2]os.FileInfo
+	receipts [3]os.FileInfo
 	snap     *vaultSnapshot
 }
 
 // A changed receipt must rebuild the snapshot even when no volume changed.
-func receiptStamp(dir string) [2]os.FileInfo {
-	var out [2]os.FileInfo
-	for i, name := range []string{forgetReceiptFile, legacyReceiptFile} {
+func receiptStamp(dir string) [3]os.FileInfo {
+	var out [3]os.FileInfo
+	for i, name := range []string{forgetReceiptFile, legacyReceiptFile, forgetVolumesFile} {
 		out[i], _ = os.Lstat(filepath.Join(dir, name))
 	}
 	return out
 }
 
-func sameStamp(a, b [2]os.FileInfo) bool {
+func sameStamp(a, b [3]os.FileInfo) bool {
 	for i := range a {
 		if (a[i] == nil) != (b[i] == nil) || (a[i] != nil && !(cachedVol{info: a[i]}).matches(b[i])) {
 			return false
@@ -158,24 +158,17 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		seq:       make(map[string]int),
 	}
 	totalToks := 0
-	checked := make(map[string]bool)
 	for _, vp := range vols {
 		base := filepath.Base(vp)
+		fileHash := sync.OnceValues(func() (string, error) { return forgetFileHash(vp) })
 		for _, r := range loaded[vp].rows {
 			id := r["id"]
 			// Check before the conflict test, so a stale copy cannot block reads.
-			if forgotten != nil {
-				hit, ok := checked[id]
-				if !ok {
-					hit = forgotten.has(id)
-					checked[id] = hit
+			if forgotten.hides(id, fileHash) {
+				if !slices.Contains(snap.hidden[id], base) {
+					snap.hidden[id] = append(snap.hidden[id], base)
 				}
-				if hit {
-					if !slices.Contains(snap.hidden[id], base) {
-						snap.hidden[id] = append(snap.hidden[id], base)
-					}
-					continue
-				}
+				continue
 			}
 			if prev, exists := snap.byID[id]; exists {
 				if !sameRecord(prev, r) {

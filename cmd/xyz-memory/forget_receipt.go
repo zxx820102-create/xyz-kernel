@@ -47,13 +47,22 @@ func receiptTag(key [32]byte, purpose, input string) string {
 type forgottenSet struct {
 	idKey, legacyKey []byte
 	tags             map[string]bool
+	// covered: IDs whose forget listed the volumes it rewrote (staleVols).
+	covered, staleVols map[string]bool
 }
 
-func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
+func newForgottenSet(key [32]byte, rows []forgetReceipt, fv forgetVolumes) *forgottenSet {
 	if len(rows) == 0 {
 		return nil
 	}
-	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), tags: map[string]bool{}}
+	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), tags: map[string]bool{},
+		covered: map[string]bool{}, staleVols: map[string]bool{}}
+	for _, t := range fv.IDs {
+		s.covered[t] = true
+	}
+	for _, v := range fv.Volumes {
+		s.staleVols[v] = true
+	}
 	for _, r := range rows {
 		if r.IDMAC != "" {
 			s.tags["id:"+r.IDMAC] = true
@@ -70,7 +79,32 @@ func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newForgottenSet(key, rows), nil
+	fv, err := readForgetVolumes(dir, key)
+	if err != nil {
+		return nil, err
+	}
+	return newForgottenSet(key, rows, fv), nil
+}
+
+// covers reports whether id's forget listed the volumes it rewrote. Such an
+// ID may be saved again; IDs forgotten by older builds have no list.
+func (s *forgottenSet) covers(id string) bool {
+	return s != nil && s.covered[childTag(s.idKey, id)]
+}
+
+// hides reports whether a copy of a forgotten id in one volume file stays
+// hidden. A covered ID is hidden only in byte copies of a rewritten volume;
+// any other forgotten ID is hidden everywhere. fileHash runs only when
+// needed; if it fails, the copy stays hidden.
+func (s *forgottenSet) hides(id string, fileHash func() (string, error)) bool {
+	if !s.has(id) {
+		return false
+	}
+	if !s.covers(id) {
+		return true
+	}
+	sum, err := fileHash()
+	return err != nil || s.staleVols[sum]
 }
 
 func (s *forgottenSet) has(id string) bool {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // warnOut receives notices that must not change parseable stdout lines.
@@ -77,7 +78,7 @@ func forgottenCopyPreview(id string, vols []string) string {
 // show/list/find on an old volume inside the vault folder agree with the vault.
 func dropForgotten(path string, key [32]byte, rows []record) []record {
 	dir := filepath.Dir(path)
-	if receiptStamp(dir) == [2]os.FileInfo{} {
+	if receiptStamp(dir) == [3]os.FileInfo{} {
 		return rows
 	}
 	forgotten, err := loadForgotten(dir, key)
@@ -86,8 +87,9 @@ func dropForgotten(path string, key [32]byte, rows []record) []record {
 		return rows
 	}
 	var ids []string
+	fileHash := sync.OnceValues(func() (string, error) { return forgetFileHash(path) })
 	kept := slices.DeleteFunc(rows, func(r record) bool {
-		hit := forgotten.has(r["id"])
+		hit := forgotten.hides(r["id"], fileHash)
 		if hit {
 			ids = append(ids, r["id"])
 		}

@@ -39,7 +39,8 @@ func TestForgetAcrossVolumes(t *testing.T) {
 		t.Fatal("expected one logical deletion across two volumes")
 	}
 	after := forgetFiles(t, f.dir)
-	if !bytes.Equal(before[untouched], after[untouched]) || len(after) != 3 {
+	// first, separate, the receipt and the list of rewritten volumes.
+	if !bytes.Equal(before[untouched], after[untouched]) || len(after) != 4 {
 		t.Fatal("unrelated volume changed, or a file was lost/left behind")
 	}
 	for _, path := range []string{first, only} {
