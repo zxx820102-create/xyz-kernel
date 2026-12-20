@@ -18,7 +18,7 @@ func (a Atom) BondStrength() string {
 	}
 	if a.Nature == "事实" && normParty(a.Author) != "" && hasSubstantiveEvidence(a.Evidence) {
 		for _, c := range a.Checks {
-			if isNamedNonAuthor(a.Author, c.Reviewer) && isAffirmativeVerdict(c.Verdict) {
+			if isNamedNonAuthor(a.Author, c.Reviewer) && checkAffirms(c) {
 				return "强键"
 			}
 		}
@@ -37,7 +37,7 @@ func (a Atom) EffectiveBondStrength(now time.Time, maxAge time.Duration, minRevi
 	if minReviewers > 1 {
 		distinct := map[string]bool{}
 		for _, c := range a.Checks {
-			if isNamedNonAuthor(a.Author, c.Reviewer) && isAffirmativeVerdict(c.Verdict) {
+			if isNamedNonAuthor(a.Author, c.Reviewer) && checkAffirms(c) {
 				distinct[normParty(c.Reviewer)] = true
 			}
 		}

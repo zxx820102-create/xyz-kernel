@@ -76,7 +76,7 @@ func TestCosmos38CoverageTable(t *testing.T) {
 			for _, c := range a.Checks {
 				if isNamedNonAuthor("", c.Reviewer) {
 					chkNamed++
-					if isAffirmativeVerdict(c.Verdict) {
+					if checkAffirms(c) {
 						chkAff++
 					}
 				}

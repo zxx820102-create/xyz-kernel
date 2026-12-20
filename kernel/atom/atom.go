@@ -130,7 +130,7 @@ func (a Atom) ValidateWithStats() (skippedValence int, err error) {
 		if normAuthor != "" && rev == normAuthor {
 			return skippedValence, fmt.Errorf("atom: author %q cannot self-check", a.Author)
 		}
-		if isNamedNonAuthor(a.Author, c.Reviewer) && isAffirmativeVerdict(c.Verdict) {
+		if isNamedNonAuthor(a.Author, c.Reviewer) && checkAffirms(c) {
 			affirmativeNonAuthor++
 		}
 	}

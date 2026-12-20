@@ -106,3 +106,18 @@ func isAffirmativeVerdict(verdict string) bool {
 	}
 	return true
 }
+
+// checkAffirms is the only test of whether a check affirms its atom. The verdict must be an explicit
+// affirmative word (isAffirmativeVerdict); a bracketed note is then allowed only when it names this check's
+// own reviewer (过（Haiku）by Haiku). Any other note — 过（有误）、pass (invalid)、过（两位 Haiku）、an empty
+// 过（） — makes the check not affirmative: a note list of negations can never be complete, so we only lower.
+func checkAffirms(c Check) bool {
+	if !isAffirmativeVerdict(c.Verdict) {
+		return false
+	}
+	head, note, _ := splitVerdict(c.Verdict)
+	if note == "" {
+		return normParty(c.Verdict) == head
+	}
+	return normParty(note) == normParty(c.Reviewer)
+}

@@ -23,12 +23,26 @@ func TestVerdictHeadThenOnlyBracketNote(t *testing.T) {
 			t.Errorf("verdict %q gave %s", v, b)
 		}
 	}
-	for _, v := range []string{"过", "撑", "PASS", "ＰＡＳＳ", "通过", "ｏｋ", "过（Haiku）", "撑 （Alice）", "pass (codex)", "过【Haiku】", "撑〔两位 Haiku 判过〕"} {
+	for _, v := range []string{"过", "撑", "PASS", "ＰＡＳＳ", "通过", "ｏｋ"} {
 		if !isAffirmativeVerdict(v) {
 			t.Errorf("explicit verdict %q rejected", v)
 		}
 		if err := factVerdict(v).Validate(); err != nil {
 			t.Errorf("fact with verdict %q rejected: %v", v, err)
+		}
+	}
+	// REVIEW-ATOM1-2: a note is still well-formed text, but it affirms only when it names the check's reviewer.
+	for v, rev := range map[string]string{"过（Haiku）": "Haiku", "撑 （Carol）": "carol", "pass (codex)": "Codex", "过【Haiku】": "haiku", "撑〔两位 Haiku 判过〕": "两位 Haiku 判过"} {
+		if !isAffirmativeVerdict(v) {
+			t.Errorf("explicit verdict %q rejected", v)
+		}
+		if factVerdict(v).Validate() == nil {
+			t.Errorf("fact with verdict %q by bob passed Validate", v)
+		}
+		a := factVerdict(v)
+		a.Checks[0].Reviewer = rev
+		if err := a.Validate(); err != nil {
+			t.Errorf("fact with verdict %q by %s rejected: %v", v, rev, err)
 		}
 	}
 }
