@@ -61,7 +61,7 @@ func lockLog(path string) (func(), error) {
 // openLockTarget opens (creating if needed) the log file itself. The lock is taken on this file, not on a
 // path+".lock" sidecar, so a log reached through a symlink or a hard link is still one lock.
 func openLockTarget(path string) (*os.File, os.FileInfo, error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := openLockFile(path) // per platform: lock_open.go, lock_windows.go
 	if err != nil {
 		return nil, nil, err
 	}
