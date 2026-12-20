@@ -48,6 +48,7 @@ const I18N = {
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => v + ' 卷 · ' + t + ' 条 · 0 B 上传',
     sel: n => '已勾选 ' + n + ' 条',
+    notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     cartOk: d => '验签通过并已热插拔卡带：' + d.name + '.xyz（' + d.nodes + ' 节点 / ' + d.edges + ' 边，Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + '）'
   },
   en: {
@@ -96,6 +97,7 @@ const I18N = {
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => v + ' vols · ' + t + ' items · 0 B uploaded',
     sel: n => n + ' selected',
+    notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     cartOk: d => 'Verified & hot-plugged ' + d.name + '.xyz (' + d.nodes + ' nodes / ' + d.edges + ' edges, Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + ')'
   }
 };
@@ -222,6 +224,7 @@ async function importPayload(filename, content) {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({source: $('src').value, filename, content})
   });
+  if (r.status === 415) { $('msg').textContent = T().notText; return; }
   if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
   const j = await r.json();
   $('msg').textContent = lang === 'zh'
@@ -229,6 +232,15 @@ async function importPayload(filename, content) {
     : 'Encrypted ' + j.added + ' records (' + j.skipped_dup + ' dup skipped, ' + j.volumes_written + ' vol written)';
   $('note').value = '';
   doSearch();
+}
+
+const mediaExt = /\.(wav|mp3|m4a|aac|amr|silk|ogg|oga|opus|flac|aiff?|caf|wma|webm|mp4|mov|avi|mkv|png|jpe?g|gif|webp|heic|heif|bmp|tiff?)$/i;
+function isMedia(f) { return /^(audio|image|video)\//.test(f.type || '') || mediaExt.test(f.name || ''); }
+
+// Look at the file before reading it as text: audio read as text turns into garbage.
+async function importFile(f) {
+  if (isMedia(f)) { $('msg').textContent = T().notText; return; }
+  importPayload(f.name, await f.text());
 }
 
 async function copyEndpoint(url, okZh, okEn) {
@@ -249,8 +261,8 @@ $('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
 $('drop').onclick = () => $('file').click();
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
-$('drop').ondrop = async e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importPayload(f.name, await f.text()); };
-$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPayload(f.name, await f.text()); };
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importFile(f); };
+$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制安全交接摘录到剪贴板', 'Copied safe handoff excerpt to clipboard');
 $('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制脱敏经验胶囊（邮箱/路径/电话/密钥已自动遮蔽）', 'Copied privacy-redacted Wisdom Capsule');
