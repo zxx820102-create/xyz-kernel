@@ -30,14 +30,16 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 4. 装到当前用户目录，不需要 sudo 或管理员：macOS / Linux 是 `~/.local/bin/xyz-memory`，Windows 是 `%LOCALAPPDATA%\Programs\xyz-memory\xyz-memory.exe`。
 5. 这个目录还不在 PATH 里时，打印一行加进 PATH 的命令（只打印，不替你改）。最后提示下一步 `xyz-memory start`。
 
-安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件；下载用的临时目录用完即删。它不读也不写你的记忆数据。
+那里已经有一个 `xyz-memory` 时：和要装的逐字节相同，就什么都不动、正常结束；不同（版本不同、认不出是什么程序都算），就停下、不下载程序、不动它，并打印已有和将装的版本。确定要换时加 `--force`（Windows 设 `XYZ_FORCE=1`），原文件会先改名成 `xyz-memory.bak-<UTC 时间>`（Windows 是 `xyz-memory.exe.bak-<UTC 时间>`）留在同一目录。
+
+安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件，加 `--force` 替换时多留一个上面说的备份；下载用的临时目录用完即删。它不读也不写你的记忆数据。
 
 ### 现在能装到哪个版本
 
 - 已发布的最新 release 是 **v1.0.0-alpha.3**（预发布，2026-12-19）。它有现成程序的平台：macOS arm64、macOS amd64、Linux amd64、Windows amd64。
 - **Linux arm64、Windows arm64** 在 alpha.3 里没有现成程序。Linux arm64 上脚本会说明并停止，请用上面的 `go install`；Windows arm64 上脚本改装 amd64 版（Windows 11 on Arm 可以模拟运行 x64 程序）。main 上的发布流程已经加了这两个平台，从下一个 release 起才会有。
 - `go install …@latest` 从源码构建，今天取到的是标签 **v1.0.0-alpha.4**（这个标签没有现成程序）。要最新源码用 `@main`。程序装到 `$(go env GOPATH)/bin`（设了 GOBIN 就装到 GOBIN）。
-- alpha.3 和 alpha.4 都有 `start`；都还没有 `--version` 和 `forget`，要用请从源码构建（`@main`）。
+- alpha.3 和 alpha.4 都有 `start`；都还没有 `--version` 和 `forget`，要用请从源码构建（`@main`）。从源码构建的程序装在 `~/.local/bin` 时，之后再跑一行安装会停下、不会用旧的 release 盖掉它。
 
 ## 想先看脚本再运行（两步法）
 
@@ -66,7 +68,7 @@ macOS / Linux 把环境变量写在 `sh` 前面，参数写在 `sh -s --` 后面
 ```sh
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | XYZ_VERSION=v1.0.0-alpha.3 sh     # 装指定版本
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | XYZ_INSTALL_DIR="$HOME/bin" sh     # 换安装目录
-curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh -s -- --force                   # 替换认不出的同名文件
+curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh -s -- --force                   # 替换已有的不同版本（先备份）
 ```
 
 Windows 先设环境变量再运行（同一个窗口里）：
@@ -74,19 +76,19 @@ Windows 先设环境变量再运行（同一个窗口里）：
 ```powershell
 $env:XYZ_VERSION = 'v1.0.0-alpha.3'      # 装指定版本
 $env:XYZ_INSTALL_DIR = 'D:\tools'        # 换安装目录
-$env:XYZ_FORCE = '1'                     # 替换认不出的同名文件
+$env:XYZ_FORCE = '1'                     # 替换已有的不同版本（先备份）
 irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex
 ```
 
-- **升级**：已有的 `xyz-memory` 要在 5 秒内用 `--version` 报出 `xyz-memory <版本> (github.com/zxx820102-create/xyz-kernel)`，脚本才直接替换。alpha.3 还不会报 `--version`，所以从 alpha.3 升级时脚本会停下、不动原文件；确认那就是 xyz-memory 后加 `--force`（Windows 设 `XYZ_FORCE=1`）。链接和文件夹一律不替换。
+- **升级**：脚本分不出新旧，只看文件是否相同。已有的和要装的不同就停下，打印两边的版本（已有程序 5 秒内报不出 `--version` 时写「认不出版本」，alpha.3 及更早都是这样）。确认要换再加 `--force`（Windows 设 `XYZ_FORCE=1`）：校验通过后，原文件改名成 `xyz-memory.bak-<UTC 时间>` 留在同一目录，再装新的；想换回去，把备份改回原名即可（脚本会打印这条命令）。链接和文件夹一律不替换。
 - **镜像**：设 `XYZ_BASE_URL`（两边同名）。镜像根目录的结构要和 GitHub 的 `releases/download` 一样（`<根>/<版本>/xyz-memory-…` 和 `<根>/<版本>/SHA256SUMS.txt`）。只收 https、file:// 或本机 http。目前还没有官方镜像。
-- **卸载**：删掉安装目录里的那一个程序文件。
+- **卸载**：删掉安装目录里的那一个程序文件（用过 `--force` 的话，还有同目录的 `xyz-memory.bak-…` 备份）。
 
 ## 校验能挡住什么
 
 SHA-256 校验能发现下载不完整、文件被换成别的、或被改了哪怕一个字节（测试里专门改一个字节验证会中止）。它挡不住能同时改掉程序和 `SHA256SUMS.txt` 的人：两者来自同一个 release。v1.0.0-alpha.3 的 release 由 GitHub Actions 的发布流程按该标签里的 `.github/workflows/release.yml` 构建并上传（上传者 github-actions[bot]）。想多一道核对，可以把 GitHub release 页面上的 `SHA256SUMS.txt` 和镜像里的比一比，或者自己从源码构建。
 
-测试：`cmd/xyz-memory/install_oneliner_test.go`（macOS / Linux，脚本经管道交给 sh，假 release 走 file:// 和只绑 127.0.0.1 的本地服务）、`cmd/xyz-memory/install_ps1_test.go`（Windows）、`cmd/xyz-memory/day1_test.go` 的 `TestInstallGuard`（覆盖保护）。
+测试：`cmd/xyz-memory/install_oneliner_test.go`（macOS / Linux，脚本经管道交给 sh，假 release 走 file:// 和只绑 127.0.0.1 的本地服务）、`cmd/xyz-memory/install_ps1_test.go`（Windows）、`cmd/xyz-memory/day1_test.go` 的 `TestInstallGuard`（已有文件：相同不动、不同就停、`--force` 先备份）。
 
 ---
 
@@ -100,7 +102,7 @@ xyz-memory is the local memory program of the XYZ kernel. After installing, run 
 
 The scripts detect OS and CPU, fetch the newest GitHub release (all current releases are pre-releases) or `XYZ_VERSION`, verify the binary against `SHA256SUMS.txt` from the same release, abort on any mismatch, and install into a per-user directory without sudo/admin (`~/.local/bin` or `%LOCALAPPDATA%\Programs\xyz-memory`). They print a PATH hint instead of editing your shell profile.
 
-The newest published release is v1.0.0-alpha.3 (macOS arm64/amd64, Linux amd64, Windows amd64). It has no Linux arm64 or Windows arm64 binary: on Linux arm64 use `go install`; on Windows arm64 the script installs the amd64 build, which Windows 11 on Arm runs under emulation. Neither alpha.3 nor the alpha.4 tag has `--version` or `forget`; build from source (`@main`) for those. Because alpha.3 cannot report `--version`, upgrading over it requires `--force` (`XYZ_FORCE=1` on Windows).
+The newest published release is v1.0.0-alpha.3 (macOS arm64/amd64, Linux amd64, Windows amd64). It has no Linux arm64 or Windows arm64 binary: on Linux arm64 use `go install`; on Windows arm64 the script installs the amd64 build, which Windows 11 on Arm runs under emulation. Neither alpha.3 nor the alpha.4 tag has `--version` or `forget`; build from source (`@main`) for those. If an `xyz-memory` already exists and is byte-identical to the download, nothing changes. If it differs (any version, recognized or not), the script stops without touching it and shows both versions; it cannot tell newer from older, so a source build is never silently replaced by an older release. Pass `--force` (`XYZ_FORCE=1` on Windows) to replace it; the old file is first renamed to `xyz-memory.bak-<UTC time>` in the same directory.
 
 To read the script first: download it (`curl -fsSLO …/install.sh` / `irm …/install.ps1 -OutFile install.ps1`), read it, then run `sh install.sh` or `Get-Content -Raw -Encoding UTF8 .\install.ps1 | Invoke-Expression`.
 
