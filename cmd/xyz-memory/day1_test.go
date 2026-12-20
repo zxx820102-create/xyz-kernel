@@ -55,7 +55,7 @@ cp "$HOME/${2##*/}" "$2"
 		args := append([]string{filepath.Join("..", "..", "scripts", "install.sh")}, flags...)
 		cmd := exec.CommandContext(ctx, "bash", args...)
 		cmd.WaitDelay = time.Second
-		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + home + ":" + os.Getenv("PATH")}
+		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "XYZ_VERSION=v1.0.0-test", "PATH=" + home + ":" + os.Getenv("PATH")}
 		out, err := cmd.CombinedOutput()
 		if ctx.Err() != nil {
 			t.Fatalf("installer failed to exit on its own: %v, %s", ctx.Err(), out)
