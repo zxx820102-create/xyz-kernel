@@ -135,7 +135,6 @@ main() {
   BASE_URL="${XYZ_BASE_URL:-https://github.com/$REPO/releases/download}"
   BASE_URL="${BASE_URL%/}/$VERSION"
 
-  say "下载 / Downloading $ASSET ($VERSION) ..."
   fetch "$BASE_URL/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt" ||
     die "下载 SHA256SUMS.txt 失败，已中止。 / Failed to download SHA256SUMS.txt."
   EXPECTED="$(awk -v f="$ASSET" '$2 == f || $2 == "*"f {print $1}' "$TMP/SHA256SUMS.txt")"
@@ -161,6 +160,7 @@ main() {
       exit 1
     fi
   fi
+  say "下载 / Downloading $ASSET ($VERSION) ..."
   fetch "$BASE_URL/$ASSET" "$TMP/$ASSET" || die "下载 $ASSET 失败，已中止。 / Failed to download $ASSET."
 
   ACTUAL="$(sha256 "$TMP/$ASSET")"
