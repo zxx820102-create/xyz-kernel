@@ -173,7 +173,7 @@ Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-
 
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
-Only you can confirm a deletion, in your own terminal or in Studio; through MCP an AI can only hand you this command. Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
+Confirm a deletion yourself, in your own terminal or in Studio; through MCP an AI can only hand you this command. An AI that can run commands on your computer (for example a coding agent with terminal access) can do whatever you can do there, including this command; whether it may is set by that AI app's permissions. Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
 
 This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
 

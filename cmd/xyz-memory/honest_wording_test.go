@@ -67,6 +67,31 @@ func TestCapabilityCardHonest(t *testing.T) {
 	}
 }
 
+// The key notice must not promise that an AI cannot run key-split: an AI with
+// terminal access can, and then the shares go to that AI service.
+func TestKeyNoticeHonest(t *testing.T) {
+	notice := newKeyNotice("/tmp/fake/owner.key")
+	for _, s := range []string{"AI 代劳不了", "cannot do it for you"} {
+		if strings.Contains(notice, s) {
+			t.Errorf("key notice still claims %q", s)
+		}
+	}
+	for _, s := range []string{"别让 AI 代劳", "就会发给那家 AI 服务", "not through an AI", "sent to that AI service"} {
+		if !strings.Contains(notice, s) {
+			t.Errorf("key notice misses %q", s)
+		}
+	}
+	for _, name := range []string{"../../README.md", "../../README.zh-CN.md"} {
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "Only you can confirm a deletion") || strings.Contains(string(raw), "删除只能由你本人") {
+			t.Errorf("%s still says only the person can delete", name)
+		}
+	}
+}
+
 // LICENSE is the source of truth; the README badges must name the same license.
 func TestReadmeLicenseBadgeMatchesLicense(t *testing.T) {
 	lic, err := os.ReadFile("../../LICENSE")
