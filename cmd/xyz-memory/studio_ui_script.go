@@ -49,6 +49,7 @@ const I18N = {
     stats: (v, t) => v + ' 卷 · ' + t + ' 条 · 0 B 上传',
     sel: n => '已勾选 ' + n + ' 条',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
+    forgotten: (n, hits) => '这句已删除。库里还剩 ' + n + ' 条；再搜这句：' + hits + ' 条' + (hits ? '（别的来源里还存着一模一样的一句）' : '') + '。',
     cartOk: d => '验签通过并已热插拔卡带：' + d.name + '.xyz（' + d.nodes + ' 节点 / ' + d.edges + ' 边，Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + '）'
   },
   en: {
@@ -98,6 +99,7 @@ const I18N = {
     stats: (v, t) => v + ' vols · ' + t + ' items · 0 B uploaded',
     sel: n => n + ' selected',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
+    forgotten: (n, hits) => 'Deleted. ' + n + ' left in the vault; searching this sentence again finds ' + hits + (hits ? ' (an identical sentence is still stored from another source)' : '') + '.',
     cartOk: d => 'Verified & hot-plugged ' + d.name + '.xyz (' + d.nodes + ' nodes / ' + d.edges + ' edges, Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + ')'
   }
 };
@@ -165,6 +167,13 @@ async function forgetMemory(id, button, noReceipt, text) {
     $('list').replaceChildren();
     updateBar();
     await doSearch();
+    // Search the deleted sentence again for real, then say what came back.
+    const version = forgetVersion;
+    const c = await fetch('/api/search?q=' + encodeURIComponent(text.slice(0, 200)));
+    if (!c.ok || version !== forgetVersion) return;
+    const d = await c.json();
+    const hits = (d.matches || []).filter(m => m.id === id || m.text === text).length;
+    $('msg').textContent = T().forgotten(d.total, hits);
   } catch (e) { $('msg').textContent = e.message; }
   finally { button.disabled = false; }
 }
