@@ -201,6 +201,14 @@ func TestForgetThenRememberIsReadable(t *testing.T) {
 	if len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != filepath.Base(stale) {
 		t.Fatalf("only the byte copy is stale: %+v", res.StaleVolumes)
 	}
+	// forget on the stale copy would also delete the note saved again, so the
+	// hint must say so, as for IDs forgotten by an older build.
+	warn := captureWarn(t)
+	statsCLI(t, f)
+	stats := dispatchMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, "xyz_memory_stats", "", "", 0, "", "", "")
+	if !res.StaleVolumes[0].Unverified || !strings.Contains(warn.String(), "永久删掉") || !strings.Contains(fmt.Sprint(stats.Result), "永久删掉") {
+		t.Fatalf("hint lacks the caveat: %+v %q", res.StaleVolumes, warn.String())
+	}
 }
 
 func TestForgetResurrectedVolumeLegacyReceipt(t *testing.T) {
@@ -301,7 +309,7 @@ func TestForgetOlderBuildResavedWarnsBeforeForget(t *testing.T) {
 			t.Fatalf("%s hint lacks the caveat: %q", name, text)
 		}
 	}
-	if strings.Count(studioScript, "旧版里 forget 之后自己重新记回") != 1 || strings.Count(studioScript, "forgetting it in an older version") != 1 {
+	if strings.Count(studioScript, "如果这是你 forget 之后自己重新记回的") != 1 || strings.Count(studioScript, "after forgetting it, running forget") != 1 {
 		t.Fatal("Studio hint lacks the caveat")
 	}
 	// A byte copy of a volume this build rewrote needs no caveat.
