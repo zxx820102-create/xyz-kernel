@@ -88,7 +88,7 @@ func runAtomView(path, where, viewer string) error {
 		fmt.Println(a.FormulaWithBond(a.EffectiveBondStrength(now, opts.MaxAge, opts.MinReviewers)))
 	}
 	for _, f := range res.Forks {
-		fmt.Printf("FORK %s (%s): %d/%d branches shown\n", f.From, f.Relation, len(f.Branches), f.Total)
+		fmt.Printf("FORK %s (%s): %d/%d branches shown\n", atom.SafeText(f.From), atom.SafeText(f.Relation), len(f.Branches), f.Total)
 	}
 	if res.Omitted > 0 {
 		fmt.Printf("... %d omitted for quiet restraint\n", res.Omitted)
@@ -136,7 +136,7 @@ func runAtomCheck(path string) error {
 	}
 	for _, a := range cur {
 		if err := a.Validate(); err != nil {
-			return fmt.Errorf("%s: %w", a.ID, err)
+			return fmt.Errorf("%q: %w", a.ID, err)
 		}
 		eff := a.EffectiveBondStrength(time.Now().UTC(), atomMaxAge, 1)
 		fmt.Printf("%s [eff:%s]\n", a.Formula(), eff)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // BondStrength classifies a stick's load-bearing strength from verifiable provenance.
@@ -66,9 +67,23 @@ func parseAtomTime(s string) time.Time {
 	return time.Time{}
 }
 
+// SafeText makes untrusted text safe to print on a terminal: whitespace controls (\t \n \r \v \f, NEL) and
+// line/paragraph separators become one space; every other Cc/Cf rune (ESC, BEL, C1 CSI, RLO, zero-width…) is dropped.
+func SafeText(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r) && r != ' ' && (unicode.Is(unicode.Cc, r) || unicode.In(r, unicode.Zl, unicode.Zp)):
+			return ' '
+		case unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp):
+			return -1
+		}
+		return r
+	}, s)
+}
+
 func escapeFormulaToken(s string) string {
-	r := strings.NewReplacer("\r", " ", "\n", " ", "[", "\\[", "]", "\\]", ":", "\\:", "==>", "\\=\\=>", "-->", "\\-\\->", "~~>", "\\~\\~>")
-	return r.Replace(s)
+	r := strings.NewReplacer("[", "\\[", "]", "\\]", ":", "\\:", "==>", "\\=\\=>", "-->", "\\-\\->", "~~>", "\\~\\~>")
+	return r.Replace(SafeText(s))
 }
 
 func formatNode(kind, name string) string {
@@ -84,16 +99,17 @@ func (a Atom) Formula() string { return a.FormulaWithBond(a.BondStrength()) }
 
 // FormulaWithBond renders the same display line with a caller-computed bond (e.g. EffectiveBondStrength).
 func (a Atom) FormulaWithBond(bond string) string {
-	arrow := "--(" + a.Relation + "|" + bond + ")-->"
+	rel, bond := SafeText(a.Relation), SafeText(bond)
+	arrow := "--(" + rel + "|" + bond + ")-->"
 	switch bond {
 	case "强键":
-		arrow = "==(" + a.Relation + "|" + bond + ")==>"
+		arrow = "==(" + rel + "|" + bond + ")==>"
 	case "氢键":
-		arrow = "~~(" + a.Relation + "|" + bond + ")~~>"
+		arrow = "~~(" + rel + "|" + bond + ")~~>"
 	}
 	meta := fmt.Sprintf("{ev:%d chk:%d", len(a.Evidence), len(a.Checks))
 	if a.Consent != nil && a.Consent.Visibility != "" {
-		meta += " vis:" + a.Consent.Visibility
+		meta += " vis:" + SafeText(a.Consent.Visibility)
 	}
 	meta += "}"
 	return formatNode(a.FromKind, a.From) + " " + arrow + " " + formatNode(a.ToKind, a.To) + " " + meta
