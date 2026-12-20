@@ -22,6 +22,9 @@ for entry in "${TARGETS[@]}"; do
   mkdir -p "$STAGE"
   echo "Cross-compiling ${GOOS_T}/${GOARCH_T}..."
   (cd "$ROOT" && CGO_ENABLED=0 GOOS="$GOOS_T" GOARCH="$GOARCH_T" go build -trimpath -ldflags="-s -w" -o "$STAGE/$BIN_NAME" ./cmd/xyz-memory)
+  # Short name xyz, same program; xyz-memory stays. Windows gets a copy, so any
+  # future updater must replace and verify both files together.
+  if [ "$GOOS_T" = "windows" ]; then cp "$STAGE/$BIN_NAME" "$STAGE/xyz.exe"; else ln -s xyz-memory "$STAGE/xyz"; fi
 
   if [ "$GOOS_T" = "darwin" ]; then
     cat > "$STAGE/XYZ-Sovereign-Studio.command" << 'EOF'

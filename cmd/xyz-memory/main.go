@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -43,7 +42,31 @@ const usageText = `usage: xyz-memory COMMAND [options]
   install-launcher --beta        put a double-click launcher on the macOS desktop (beta; prints no token)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)`
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)
+xyz and xyz-memory are the same program: type xyz for short; if xyz runs something else on your machine, keep using xyz-memory (scripts and MCP configs use xyz-memory)`
+
+// progName is the name shown in help and usage hints. main sets it from argv[0]:
+// the same binary runs as xyz (short name) or xyz-memory (permanent name).
+// --version, MCP serverInfo and on-disk names stay xyz-memory on purpose.
+var progName = "xyz-memory"
+
+// programName maps argv[0] to xyz or xyz-memory. macOS file systems are
+// case-insensitive by default, so XYZ reaches us too; anything else keeps the long name.
+func programName(argv0 string) string {
+	base := strings.ToLower(argv0[strings.LastIndexAny(argv0, `/\`)+1:])
+	if strings.TrimSuffix(base, ".exe") == "xyz" {
+		return "xyz"
+	}
+	return "xyz-memory"
+}
+
+// branded rewrites usage hints to the name the user actually typed.
+func branded(s string) string {
+	if progName == "xyz-memory" {
+		return s
+	}
+	return strings.NewReplacer("usage: xyz-memory ", "usage: "+progName+" ", "用法：xyz-memory ", "用法："+progName+" ", "Usage: xyz-memory ", "Usage: "+progName+" ").Replace(s)
+}
 
 // commandFlags lists the flags each fixed-arity command requires.
 var commandFlags = map[string][]string{
@@ -134,115 +157,6 @@ func stripStartNoOpen(args []string) ([]string, bool) {
 		filtered = append(filtered, a)
 	}
 	return filtered, noOpen
-}
-
-func parse(args []string) (options, error) {
-	if o, handled, err := parseSubcommand(args); handled {
-		return o, err
-	}
-	args, noOpen := stripStartNoOpen(args)
-	if len(args) == 0 || len(args)%2 != 1 {
-		return options{}, errUsage
-	}
-	required, ok := commandFlags[args[0]]
-	if !ok {
-		return options{}, errUsage
-	}
-	required, ok = flagsForArity(args, required)
-	if !ok {
-		return options{}, errUsage
-	}
-	flags, ok := parseFlagPairs(args, required)
-	if !ok {
-		return options{}, errUsage
-	}
-	o := options{command: args[0], key: flags["--key"], in: flags["--in"], out: flags["--out"], id: flags["--id"], with: flags["--with"], dir: flags["--dir"], listen: flags["--listen"], from: flags["--from"], source: flags["--source"], s1: flags["--s1"], s2: flags["--s2"], cosmos: flags["--cosmos"], noOpen: noOpen}
-	if !optionsValid(o) {
-		return options{}, errUsage
-	}
-	return o, nil
-}
-
-// parseSubcommand handles the commands that own their flag grammar. handled=false means the
-// generic key/value grammar applies.
-func parseSubcommand(args []string) (options, bool, error) {
-	if len(args) == 0 {
-		return options{}, false, nil
-	}
-	switch args[0] {
-	case "forget":
-		o, err := parseForget(args[1:])
-		return o, true, err
-	case "remember", "add":
-		o, err := parseRemember(args[1:])
-		return o, true, err
-	case "install-launcher":
-		o, err := parseInstallLauncher(args)
-		return o, true, err
-	}
-	return options{}, false, nil
-}
-
-func parseInstallLauncher(args []string) (options, error) {
-	if len(args) == 1 {
-		return options{}, errLauncherBeta
-	}
-	if len(args) != 2 || args[1] != "--beta" {
-		return options{}, errUsage
-	}
-	return options{command: "install-launcher"}, nil
-}
-
-// flagsForArity picks the allowed flag set for args from the argument count: commands with an
-// optional trailing flag take one extra pair, and mcp has three shapes. ok=false is a usage error.
-func flagsForArity(args, required []string) ([]string, bool) {
-	cmd := args[0]
-	maxLen := 1 + 2*len(required)
-	extra := len(args) == maxLen+2
-	switch {
-	case (cmd == "studio" || cmd == "start") && extra:
-		return append(append([]string(nil), required...), "--listen"), true
-	case cmd == "key-recover" && extra:
-		return append(append([]string(nil), required...), "--dir"), true
-	case cmd == "mcp" && len(args) == 1:
-		return nil, true
-	case cmd == "mcp" && len(args) == 3 && args[1] == "--cosmos":
-		return []string{"--cosmos"}, true
-	case cmd == "mcp" && extra:
-		return []string{"--key", "--dir", "--cosmos"}, true
-	case len(args) != maxLen:
-		return nil, false
-	}
-	return required, true
-}
-
-// parseFlagPairs reads "--name value" pairs: every name must be allowed, values non-empty, no repeats.
-func parseFlagPairs(args, allowed []string) (map[string]string, bool) {
-	flags := make(map[string]string)
-	for i := 1; i < len(args); i += 2 {
-		name, value := args[i], args[i+1]
-		if !slices.Contains(allowed, name) || value == "" || flags[name] != "" {
-			return nil, false
-		}
-		flags[name] = value
-	}
-	return flags, true
-}
-
-// optionsValid checks the shape of --id, --cosmos and the .xyze paths.
-func optionsValid(o options) bool {
-	if o.id != "" && !digest.MatchString(o.id) {
-		return false
-	}
-	if o.cosmos != "" && filepath.Ext(o.cosmos) != ".xyz" {
-		return false
-	}
-	for _, path := range []string{o.in, o.out, o.with} {
-		if path != "" && filepath.Ext(path) != ".xyze" {
-			return false
-		}
-	}
-	return true
 }
 
 func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
@@ -379,7 +293,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		if text == "" {
 			return errUsage
 		}
-		_, err := fmt.Fprintln(out, text)
+		_, err := fmt.Fprintln(out, branded(text))
 		return err
 	}
 	o, err := parse(args)
@@ -423,8 +337,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 }
 
 func main() {
+	progName = programName(os.Args[0])
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, terminal(os.Stdin), terminal(os.Stdout)); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, branded(err.Error()))
 		os.Exit(1)
 	}
 }

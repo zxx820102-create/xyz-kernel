@@ -44,6 +44,8 @@ jobs:
           GOOS=linux   GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-linux-arm64 ./cmd/xyz-memory
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-windows-amd64.exe ./cmd/xyz-memory
           GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/xyz-memory-windows-arm64.exe ./cmd/xyz-memory
+          # Short name: the same bytes again as xyz-<os>-<arch>. xyz-memory stays; scripts and MCP configs keep using it.
+          for f in dist/xyz-memory-*; do cp "$f" "dist/xyz-${f#dist/xyz-memory-}"; done
           # Pack only what HEAD contains, from a clean directory: git archive carries no .git,
           # so no credentials, hooks or untracked files can reach the public capsule.
           CLEAN="$(mktemp -d)"
@@ -65,6 +67,9 @@ jobs:
             # match the subcommand line itself ("  start ..."), not the word anywhere in the text (old builds mention "start" in studio's help line)
             if ! printf '%s\n' "$out" | grep -qE "^  ${w}( |\$)"; then echo "GATE FAIL: xyz-memory usage lacks subcommand '$w'"; fail=1; fi
           done
+          for f in dist/xyz-memory-*; do cmp -s "$f" "dist/xyz-${f#dist/xyz-memory-}" || { echo "GATE FAIL: short-name copy of $f differs"; fail=1; }; done
+          cp dist/xyz-linux-amd64 "$RUNNER_TEMP/xyz"
+          "$RUNNER_TEMP/xyz" help | head -n 1 | grep -q '^usage: xyz COMMAND' || { echo "GATE FAIL: started as xyz, usage does not say xyz"; fail=1; }
           ./dist/xyz-hyper-linux-amd64 help >/dev/null 2>&1 || { echo "GATE FAIL: xyz-hyper help"; fail=1; }
           ./dist/xyz-hyper-linux-amd64 chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv >/dev/null || { echo "GATE FAIL: chain human-reach"; fail=1; }
           [ "$fail" -eq 0 ] || exit 1

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 )
 
@@ -28,6 +29,21 @@ func buildMCPClientConfig(exePath, vaultDir string) map[string]any {
 				},
 			},
 		},
+	}
+}
+
+// resolvedExecutable follows the xyz short-name link, so MCP configs name the
+// real xyz-memory file by absolute path, never a name another program may take.
+func resolvedExecutable(executable func() (string, error)) func() (string, error) {
+	return func() (string, error) {
+		exe, err := executable()
+		if err != nil {
+			return "", err
+		}
+		if fi, err := os.Lstat(exe); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			return exe, nil
+		}
+		return filepath.EvalSymlinks(exe)
 	}
 }
 

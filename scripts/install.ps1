@@ -12,6 +12,9 @@
 #                    改名成 xyz-memory.exe.bak-<UTC 时间>，再装新的。不设时，已有文件相同就
 #                    什么都不动；不同（版本不同、认不出都算）就停下，不下载程序、不动原文件。
 #   XYZ_REPO / XYZ_BASE_URL / XYZ_API_URL  同 install.sh：仓库、镜像根目录、查最新版本的地址
+# 短名：和 install.sh 不同，这里不建 xyz.exe，只装 xyz-memory.exe。复制出来的 xyz.exe 不会跟着升级，
+# 以后会停在旧版；离线包里有同字节的 xyz.exe，自己复制的话每次升级要两个一起换。
+# Short name: this script does not create xyz.exe (a copy would not follow upgrades).
 #
 # 整段包在函数里、最后一行才调用；出错用 throw，不会关掉你的 PowerShell 窗口。
 
