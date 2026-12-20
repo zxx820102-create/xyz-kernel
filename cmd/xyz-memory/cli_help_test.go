@@ -45,6 +45,8 @@ func TestHelpAndVersionExitZero(t *testing.T) {
 		{[]string{"help", "forget"}, "forget ID [--yes", "init-key"},
 		{[]string{"mcp", "--help"}, "mcp [--key FILE", "studio --dir"},
 		{[]string{"import", "--help"}, "import --out NEW.xyze", "import-dir"},
+		{[]string{"version", "--help"}, "--version, version", "init-key"},
+		{[]string{"help", "version"}, "--version, version", "init-key"},
 	} {
 		got, err := runOut(t, c.args...)
 		if err != nil || !strings.HasPrefix(got, "usage: xyz-memory ") || !strings.Contains(got, c.has) || strings.Contains(got, c.not) {

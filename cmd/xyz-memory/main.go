@@ -79,8 +79,18 @@ func helpFor(args []string) (text string, ok bool) {
 }
 
 func commandHelp(cmd string) string {
-	if cmd == "add" {
+	switch cmd {
+	case "add":
 		cmd = "remember"
+	case "version":
+		cmd = "--version"
+	}
+	if cmd == "--version" {
+		for _, line := range strings.Split(usageText, "\n") {
+			if strings.HasPrefix(line, "  --version, version ") {
+				return "usage: xyz-memory " + strings.TrimSpace(line)
+			}
+		}
 	}
 	needs, known := commandFlags[cmd]
 	if (!known && cmd != "forget" && cmd != "remember" && cmd != "help") || strings.HasPrefix(cmd, "-") {
