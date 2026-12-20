@@ -22,7 +22,7 @@ func TestForgetNoReceipt(t *testing.T) {
 				if !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
 					t.Fatal("preview wrote files")
 				}
-				if f.cli(t, "--yes", "--no-receipt") != "1\n" {
+				if f.cli(t, "--yes", "--no-receipt") != forgetResultText(1, false) {
 					t.Fatal("CLI did not forget")
 				}
 			case "Studio":
@@ -56,7 +56,7 @@ func TestForgetNoReceipt(t *testing.T) {
 			if len(after) != 1 || reflect.DeepEqual(before, after) {
 				t.Fatal("expected only a rewritten volume")
 			}
-			if f.cli(t, "--verify-receipt") != "0\n" || f.cli(t, "--yes") != "0\n" || !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
+			if f.cli(t, "--verify-receipt") != receiptResultText(false) || f.cli(t, "--yes") != forgetResultText(0, true) || !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
 				t.Fatal("receipt created after opt-out")
 			}
 			f.checkViews(t, false)
@@ -69,7 +69,7 @@ func TestForgetNoReceiptPreservesHistory(t *testing.T) {
 	f.cli(t, "--yes")
 	before := forgetFiles(t, f.dir)
 	f.rows = []record{nil, f.rows[0]}
-	if f.cli(t, "--no-receipt", "--yes") != "1\n" || f.cli(t, "--verify-receipt") != "0\n" {
+	if f.cli(t, "--no-receipt", "--yes") != forgetResultText(1, false) || f.cli(t, "--verify-receipt") != receiptResultText(false) {
 		t.Fatal("unwanted receipt")
 	}
 	after := forgetFiles(t, f.dir)
@@ -105,7 +105,7 @@ func TestForgetNoReceiptAfterInterruption(t *testing.T) {
 	}
 	f.cli(t, "--yes", "--no-receipt")
 	f.checkViews(t, false)
-	if len(forgetFiles(t, f.dir)) != 2 || f.cli(t, "--verify-receipt") != "0\n" {
+	if len(forgetFiles(t, f.dir)) != 2 || f.cli(t, "--verify-receipt") != receiptResultText(false) {
 		t.Fatal("resuming opt-out created a receipt")
 	}
 	for _, bad := range []string{"null", "0", `"true"`, `false,"no_receipt":true`} {
