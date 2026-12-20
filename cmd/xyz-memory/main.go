@@ -11,11 +11,19 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strings"
 )
 
 var (
-	errUsage = errors.New(`usage: xyz-memory COMMAND --key FILE [options]
-  --version                      print build version and module without opening a vault
+	errUsage   = errors.New(usageText)
+	errTTY     = errors.New("private display requires a terminal")
+	errUnknown = errors.New("no record with this ID")
+)
+
+const usageText = `usage: xyz-memory COMMAND [options]
+  most commands also need --key FILE; start, forget and mcp can use the default vault without it
+  help [COMMAND], COMMAND --help  print this help, or the usage of one command
+  --version, version             print build version and module without opening a vault
   init-key                       create a new 32-byte random key
   import --out NEW.xyze          seal xyz.memory.v1 from piped stdin
   verify --in FILE.xyze          validate and print only the count
@@ -32,10 +40,62 @@ var (
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B      reconstruct 32-byte key from any 2 recovery shares into --key
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only by default, XYZ_MCP_ALLOW_FORGET=1)`)
-	errTTY     = errors.New("private display requires a terminal")
-	errUnknown = errors.New("no record with this ID")
-)
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only by default, XYZ_MCP_ALLOW_FORGET=1)`
+
+// commandFlags lists the flags each fixed-arity command requires.
+var commandFlags = map[string][]string{
+	"--version":     {},
+	"init-key":      {"--key"},
+	"import":        {"--key", "--out"},
+	"verify":        {"--key", "--in"},
+	"list":          {"--key", "--in"},
+	"find":          {"--key", "--in"},
+	"merge":         {"--key", "--in", "--with", "--out"},
+	"show":          {"--key", "--in", "--id"},
+	"drop":          {"--key", "--in", "--id", "--out"},
+	"import-dir":    {"--key", "--dir"},
+	"import-folder": {"--key", "--dir", "--from", "--source"},
+	"stats-dir":     {"--key", "--dir"},
+	"studio":        {"--key", "--dir"},
+	"start":         {},
+	"key-split":     {"--key"},
+	"key-recover":   {"--key", "--s1", "--s2"},
+	"mcp":           {"--key", "--dir"},
+}
+
+// helpFor answers help requests before any vault or key is touched.
+// ok reports a help request; an empty text means the command is unknown.
+func helpFor(args []string) (text string, ok bool) {
+	switch {
+	case len(args) == 1 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h"):
+		return usageText, true
+	case len(args) == 2 && args[0] == "help":
+		return commandHelp(args[1]), true
+	case len(args) == 2 && (args[1] == "--help" || args[1] == "-h"):
+		return commandHelp(args[0]), true
+	}
+	return "", false
+}
+
+func commandHelp(cmd string) string {
+	needs, known := commandFlags[cmd]
+	if (!known && cmd != "forget" && cmd != "help") || strings.HasPrefix(cmd, "-") {
+		return ""
+	}
+	var lines []string
+	for _, line := range strings.Split(usageText, "\n")[1:] {
+		if strings.HasPrefix(line, "  "+cmd+" ") {
+			lines = append(lines, "usage: xyz-memory "+strings.TrimSpace(line))
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	if slices.Contains(needs, "--key") && !strings.Contains(lines[0], "--key") {
+		lines = append(lines, "  also needs --key FILE")
+	}
+	return strings.Join(lines, "\n")
+}
 
 type options struct {
 	forgetOptions
@@ -67,26 +127,7 @@ func parse(args []string) (options, error) {
 	if len(args) == 0 || len(args)%2 != 1 {
 		return options{}, errUsage
 	}
-	fields := map[string][]string{
-		"--version":     {},
-		"init-key":      {"--key"},
-		"import":        {"--key", "--out"},
-		"verify":        {"--key", "--in"},
-		"list":          {"--key", "--in"},
-		"find":          {"--key", "--in"},
-		"merge":         {"--key", "--in", "--with", "--out"},
-		"show":          {"--key", "--in", "--id"},
-		"drop":          {"--key", "--in", "--id", "--out"},
-		"import-dir":    {"--key", "--dir"},
-		"import-folder": {"--key", "--dir", "--from", "--source"},
-		"stats-dir":     {"--key", "--dir"},
-		"studio":        {"--key", "--dir"},
-		"start":         {},
-		"key-split":     {"--key"},
-		"key-recover":   {"--key", "--s1", "--s2"},
-		"mcp":           {"--key", "--dir"},
-	}
-	required, ok := fields[args[0]]
+	required, ok := commandFlags[args[0]]
 	if !ok {
 		return options{}, errUsage
 	}
@@ -244,6 +285,16 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 }
 
 func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) error {
+	if len(args) == 1 && args[0] == "version" {
+		args = []string{"--version"}
+	}
+	if text, ok := helpFor(args); ok {
+		if text == "" {
+			return errUsage
+		}
+		_, err := fmt.Fprintln(out, text)
+		return err
+	}
 	o, err := parse(args)
 	if err != nil {
 		return err
