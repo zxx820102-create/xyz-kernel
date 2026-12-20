@@ -120,6 +120,23 @@ func TestSnippetNoHitShowsHeadWithoutHighlight(t *testing.T) {
 	}
 }
 
+// 具名回归：一个字的词在长文里命中几十万次，也要在毫秒级出片段（Studio 搜索时握着全局锁，慢了整个 Studio 都卡）。
+func TestSnippetManyHitsStaysFast(t *testing.T) {
+	done := make(chan []searchSpan, 1)
+	go func() {
+		sp, _ := buildSnippet(strings.Repeat("番", 200000), "番", 200)
+		done <- sp
+	}()
+	select {
+	case sp := <-done:
+		if len(spansHits(sp)) != 401 {
+			t.Fatalf("window should hold 401 one-character hits, got %d", len(spansHits(sp)))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("buildSnippet is quadratic in the number of hits: no answer within 5s on a 200000-character note")
+	}
+}
+
 func TestVolumeTimeFromName(t *testing.T) {
 	got, ok := volumeTime("vol-20261220T182336Z-19027864.xyze")
 	if !ok || !got.Equal(time.Date(2026, 12, 20, 18, 23, 36, 0, time.UTC)) {

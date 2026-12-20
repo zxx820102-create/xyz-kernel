@@ -121,16 +121,14 @@ func buildSnippet(text, query string, ctx int) (spans []searchSpan, truncated bo
 		if len(hits) == 0 {
 			hi = min(n, 2*ctx)
 		} else {
+			// hits are sorted and do not overlap, so starts and ends both increase:
+			// the hits inside a window are those ending by whi minus those starting before wlo.
 			best, bestN := 0, -1
 			for i, h := range hits {
 				wlo, whi := max(0, h[0]-ctx), min(n, h[1]+ctx)
-				c := 0
-				for _, g := range hits {
-					if g[0] >= wlo && g[1] <= whi {
-						c++
-					}
-				}
-				if c > bestN {
+				endsBy := sort.Search(len(hits), func(j int) bool { return hits[j][1] > whi })
+				startsBefore := sort.Search(len(hits), func(j int) bool { return hits[j][0] >= wlo })
+				if c := endsBy - startsBefore; c > bestN {
 					best, bestN = i, c
 				}
 			}
