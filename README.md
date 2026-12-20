@@ -130,6 +130,8 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
+`xyz-memory remember "text"` (or `add`) saves one note into the vault that `start` uses, through the same path as the Studio note box, and prints its ID. Put `-` in place of the text to read it from stdin, which keeps it out of your shell history.
+
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
 Without `--yes` it only shows the entry and the warning, deletes nothing, and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.

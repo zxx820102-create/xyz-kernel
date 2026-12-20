@@ -21,7 +21,7 @@ var (
 )
 
 const usageText = `usage: xyz-memory COMMAND [options]
-  most commands also need --key FILE; start, forget and mcp can use the default vault without it
+  most commands also need --key FILE; start, forget, remember and mcp can use the default vault without it
   help [COMMAND], COMMAND --help  print this help, or the usage of one command
   --version, version             print build version and module without opening a vault
   init-key                       create a new 32-byte random key
@@ -33,6 +33,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
   forget ID [--yes [--no-receipt] | --verify-receipt] [--key FILE --dir DIR]
+  remember TEXT [--key FILE --dir DIR]   save one note like the Studio note box (alias: add; TEXT - reads stdin)
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
@@ -78,8 +79,11 @@ func helpFor(args []string) (text string, ok bool) {
 }
 
 func commandHelp(cmd string) string {
+	if cmd == "add" {
+		cmd = "remember"
+	}
 	needs, known := commandFlags[cmd]
-	if (!known && cmd != "forget" && cmd != "help") || strings.HasPrefix(cmd, "-") {
+	if (!known && cmd != "forget" && cmd != "remember" && cmd != "help") || strings.HasPrefix(cmd, "-") {
 		return ""
 	}
 	var lines []string
@@ -99,8 +103,8 @@ func commandHelp(cmd string) string {
 
 type options struct {
 	forgetOptions
-	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos string
-	noOpen, yes, verifyReceipt                                                 bool
+	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos, text string
+	noOpen, yes, verifyReceipt                                                       bool
 }
 
 func stripStartNoOpen(args []string) ([]string, bool) {
@@ -122,6 +126,9 @@ func stripStartNoOpen(args []string) ([]string, bool) {
 func parse(args []string) (options, error) {
 	if len(args) > 0 && args[0] == "forget" {
 		return parseForget(args[1:])
+	}
+	if len(args) > 0 && (args[0] == "remember" || args[0] == "add") {
+		return parseRemember(args[1:])
 	}
 	args, noOpen := stripStartNoOpen(args)
 	if len(args) == 0 || len(args)%2 != 1 {
@@ -322,6 +329,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 			return err
 		}
 		return writeRecoveredKey(o.key, recKey)
+	}
+	if o.command == "remember" {
+		return runRemember(o, stdin, out)
 	}
 	if o.command == "start" || (o.command == "mcp" && o.key == "" && o.dir == "") {
 		return runDefaultVault(o, stdin, out, outTTY)

@@ -134,6 +134,8 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
+`xyz-memory remember "一句话"`（也可写 `add`）把这句话记进 `start` 用的同一个库，和 Studio 里打字保存走同一条路，并打印这条的 ID。把文字换成 `-` 就从标准输入读，这样不会留在 shell 历史里。
+
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
 不带 `--yes` 只显示这条和下面的提醒，什么都不删，并以非 0 结束；带 `--yes` 才删，并写明删了几条。除非加 `--no-receipt`，会在库目录的 `forget-receipts.xyze` 里留一份删除回执（只有这条 ID 的校验值和时间，没有正文），用 `--verify-receipt` 核对。
