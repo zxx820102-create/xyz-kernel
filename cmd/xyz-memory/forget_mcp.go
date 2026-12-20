@@ -102,33 +102,27 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// mcpForgetCommand names the vault the person must target: a bare
-// "xyz-memory forget ID" opens the default vault, which may not be this one.
-func mcpForgetCommand(dir, recordID string) string {
-	cmd := "xyz-memory forget " + recordID
-	if base, err := defaultMemoryDir(); err == nil && filepath.Clean(dir) == filepath.Join(base, "vault") {
-		return cmd
-	}
-	keyArg := "<你的钥匙文件 / your key file>"
-	if kp := filepath.Join(filepath.Dir(filepath.Clean(dir)), "owner.key"); fileExists(kp) {
-		keyArg = shellQuote(kp)
-	}
-	return cmd + " --key " + keyArg + " --dir " + shellQuote(dir)
-}
-
-func fileExists(path string) bool {
-	_, err := os.Lstat(path)
-	return err == nil
+// mcpDefaultVault reports whether dir is the vault a bare "xyz-memory forget ID"
+// opens. The reply goes to the AI service, so it never carries local paths.
+func mcpDefaultVault(dir string) bool {
+	base, err := defaultMemoryDir()
+	return err == nil && filepath.Clean(dir) == filepath.Join(base, "vault")
 }
 
 // Candidate wording (候选措辞).
-func mcpForgetHandoff(command string) string {
+func mcpForgetHandoff(recordID string, defaultVault bool) string {
+	command := "xyz-memory forget " + recordID
+	zhVault, enVault := "", ""
+	if !defaultVault {
+		zhVault = "   这个库不在默认位置：请在命令后面加上你 MCP 配置里的那组 --key 和 --dir。\n"
+		enVault = "   This vault is not in the default place: add the --key and --dir from your MCP config.\n"
+	}
 	return "AI 不能替你删除，这次什么都没删。要删这条，请你本人在这台电脑上选一种做法：\n" +
-		"1. 在你自己的终端里运行：" + command + "\n   它会先给你看要删的是哪一条；确认后，在同一条命令后面加 --yes 再运行一次。\n" +
+		"1. 在你自己的终端里运行：" + command + "\n" + zhVault + "   它会先给你看要删的是哪一条；确认后，在同一条命令后面加 --yes 再运行一次。\n" +
 		"2. 在 Studio 里搜到这条，点删除。\n" +
 		"删除后会在库目录留一张删除回执（只有校验值和时间，没有正文）。\n" + forgetWarning + "\n\n" +
 		"The AI cannot delete for you; nothing was deleted. To delete this memory, do one of these yourself on this computer:\n" +
-		"1. In your own terminal run: " + command + "\n   It shows the entry first; to confirm, run the same command again with --yes.\n" +
+		"1. In your own terminal run: " + command + "\n" + enVault + "   It shows the entry first; to confirm, run the same command again with --yes.\n" +
 		"2. Find it in Studio and click delete.\n" +
 		"A deletion receipt (a check value and the time, no text) is kept in the vault folder.\n" + forgetWarningEN
 }
@@ -158,7 +152,7 @@ func handleMCPForget(dir string, key [32]byte, id any, raw json.RawMessage) mcpR
 	}
 	text := forgetAbsentPreview
 	if snap.byID[recordID] != nil {
-		text = mcpForgetHandoff(mcpForgetCommand(dir, recordID))
+		text = mcpForgetHandoff(recordID, mcpDefaultVault(dir))
 	}
 	return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": text}}}}
 }

@@ -52,13 +52,16 @@ func TestForgetMCP(t *testing.T) {
 	}
 	for _, req := range []string{forget, strings.Replace(forget, `,"confirm":true`, "", 1)} {
 		out := f.rpc(t, req, false)
-		for _, s := range []string{"xyz-memory forget " + id, "--yes", "Studio", "这条记忆会从本机删除，无法恢复", "这次什么都没删"} {
+		for _, s := range []string{"xyz-memory forget " + id, "--yes", "Studio", "这条记忆会从本机删除，无法恢复", "这次什么都没删", "MCP 配置里的那组 --key 和 --dir"} {
 			if !strings.Contains(out, s) {
 				t.Fatalf("handoff misses %q: %s", s, out)
 			}
 		}
 		if strings.Contains(out, f.rows[1]["text"]) || !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
 			t.Fatal("an AI request changed the vault or echoed the text")
+		}
+		if strings.Contains(out, f.dir) || strings.Contains(out, f.keyPath) || strings.Contains(out, filepath.Dir(f.dir)) {
+			t.Fatalf("handoff sends a local path to the AI service: %s", out)
 		}
 	}
 	if f.cli(t, "--yes") != forgetResultText(1, true) {
