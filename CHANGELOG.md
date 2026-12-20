@@ -5,7 +5,7 @@ All notable changes to `xyz-kernel` are documented here.
 ## [Unreleased]
 
 ### Added
-- **Search with context, date windows and neighbours (`cmd/xyz-memory/`)**: new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. Dates mean when a record entered the vault (the volume's sealed time in its name), not when it was first written; alpha.2/3 volumes have no time and are reported as left out of a date window, never guessed. MCP search is unchanged (limit 50, no new parameters).
+- **Search with context, date windows and neighbours (`cmd/xyz-memory/`)**: new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. Dates mean when a record entered the vault (the volume's sealed time in its name), not when it was first written; alpha.2/3 volumes have no time and are reported as left out of a date window, never guessed. MCP search is unchanged (mainline limits only: 10 per call, short queries refused; no new parameters).
 
 ## [1.0.0-alpha.5] - 2026-12-21
 
