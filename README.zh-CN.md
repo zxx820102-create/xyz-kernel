@@ -22,9 +22,11 @@
 <!-- cosmos-status:begin -->
 ## 一起恢复 138 亿年
 
-从起点走通 2287/3163 步（72.3%） · 弱连通分量 346 · 人步 A 37/67 · B 48/67 · 版本 70688e80cb0c · 2026-12-19 16:49:15 UTC+8
+截至 2026-12-19 16:49:15 UTC+8 的读数，不会自己更新：从起点走通 2287/3163 步（72.3%） · 弱连通分量 346 · 人步 A 37/67 · B 48/67 · 版本 70688e80cb0c
 
-走通的路里还有待核的部分。[读数怎么算](docs/cosmos-status.md) · [读宇宙卷](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [一起核一句原文](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ 官网](https://uvwxyz.cc.cd/)
+这个百分比只表示连通程度，不表示搞懂或证实了多少。走通的路里还有待核的部分。维护者用 `make cosmos-status` 刷新（[步骤](kernel/chain/README.md#cosmos-status)）。
+
+[读数怎么算](docs/cosmos-status.md) · [读宇宙卷](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [一起核一句原文](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ 官网](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
 
 ## 一眼看懂：今天的割裂 AI vs 用上 XYZ 之后
@@ -65,7 +67,7 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 
 | 你的角色与意图 | 30 秒直接做什么 | 你会立刻得到什么 |
 | :--- | :--- | :--- |
-| **普通人 / 不会写代码** | 只想验真：单独保存 [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) 这一个文件（在仓库的 `verifiers/web/` 文件夹里，不在根目录），双击即可离线打开。想留住记忆：到 [v1.0.0-alpha.3 发布页](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3)（或更新的版本）下载对应系统的 `xyz-memory` 文件，直接运行 `xyz-memory start`。alpha.2 及更早的包没有 `start` 和 `key-split`，请不要用 | 不用装 Go，本机打开网页就能拖入笔记、加密保存与验真 |
+| **普通人 / 不会写代码** | 只想验真：单独保存 [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) 这一个文件（在仓库的 `verifiers/web/` 文件夹里，不在根目录），双击即可离线打开。想留住记忆：按[下载现成程序](#下载现成程序)里的对照表下载一个文件，在终端里运行它，例如 `./xyz-memory-darwin-arm64 start`。alpha.2 及更早的包没有 `start` 和 `key-split`，请不要用 | 不用装 Go，本机打开网页就能拖入笔记、加密保存与验真 |
 | **会写代码的人** | 装好 [Go ≥ 1.22](https://go.dev/dl/)，运行 `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start`（程序会装到 `$(go env GOPATH)/bin`） | 用最新源码，同一个记忆室 |
 | **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory start` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
 | **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
@@ -113,7 +115,44 @@ flowchart LR
 
 > **请马上备份钥匙。** `start` 会自动生成私钥文件 `owner.key`；钥匙一旦丢失，这份记忆就再也打不开。第一次 `start` 之后请立刻在终端运行下面的 `key-split`，把 3 份恢复码分开放在 3 个不同的地方。钥匙位置：macOS `~/Library/Application Support/xyz-memory/owner.key`；Linux `${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key`；Windows `%AppData%\xyz-memory\owner.key`。
 
-如果你下载的是 Releases 里的现成程序，跳过第 1 步，直接运行 `xyz-memory start`（不用装 Go）。下面是从源码编译的步骤，请在克隆下来的 `xyz-kernel` 仓库根目录（含 `go.mod`，需要 Go ≥ 1.22）内执行：
+### 下载现成程序
+
+不用装 Go。这些是预发布（alpha）版本。到 [v1.0.0-alpha.3 发布页](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3)（或更新的版本）下方的 Assets 里，按下表只下载一个文件：
+
+| 你的电脑 | 怎么看 | 下载这个文件 |
+| :--- | :--- | :--- |
+| Mac，Apple 芯片（M1、M2、M3、M4 等） | 左上角苹果菜单 →「关于本机」，「芯片」一行写着 Apple | `xyz-memory-darwin-arm64` |
+| Mac，Intel 芯片 | 「关于本机」里「处理器」一行写着 Intel | `xyz-memory-darwin-amd64` |
+| Windows（64 位，常见的 Intel／AMD 电脑） | 设置 → 系统 →「系统信息」，「系统类型」写着 64 位、基于 x64 | `xyz-memory-windows-amd64.exe` |
+| Linux（x86_64） | 终端里运行 `uname -m`，显示 `x86_64` | `xyz-memory-linux-amd64` |
+
+以 `xyz-hyper` 开头的文件、`.wasm`、`.xyz` 和 `SHA256SUMS.txt` 是给开发者的，不用下。表里没有你的电脑（比如 ARM 芯片的 Windows 或 Linux），alpha.3 就没有现成程序，请按下面「从源码编译」的步骤装。
+
+**Mac**：打开「终端」（访达 → 应用程序 → 实用工具 → 终端），逐行输入（Intel 芯片把 `arm64` 换成 `amd64`）：
+
+```bash
+cd ~/Downloads
+chmod +x xyz-memory-darwin-arm64
+./xyz-memory-darwin-arm64 start
+```
+
+`chmod +x` 让下载的文件可以运行，少了这一步会提示 `permission denied`。这个程序没有经过苹果公证，第一次运行时 macOS 可能弹窗说无法验证、不让打开。先关掉弹窗（不要点「移到废纸篓」），打开「系统设置 → 隐私与安全性」，在下方找到这个文件，点「仍要打开」；回到终端再输入一次 `./xyz-memory-darwin-arm64 start`，弹窗里选「打开」或「仍要打开」。
+
+**Windows**：打开「下载」文件夹，在空白处点右键，选「在终端中打开」（Windows 10 按住 Shift 再点右键，选「在此处打开 PowerShell 窗口」），输入：
+
+```powershell
+.\xyz-memory-windows-amd64.exe start
+```
+
+如果弹出「Windows 已保护你的电脑」（SmartScreen），点「更多信息」，再点「仍要运行」。
+
+**Linux**：在下载目录运行 `chmod +x xyz-memory-linux-amd64 && ./xyz-memory-linux-amd64 start`。
+
+下载的文件名就是要敲的命令。本页写 `xyz-memory` 的地方，用现成程序时换成你下载的文件，例如 `./xyz-memory-darwin-arm64 key-split …`、`.\xyz-memory-windows-amd64.exe key-split …`。
+
+### 从源码编译
+
+下面的步骤需要 Go ≥ 1.22，请在克隆下来的 `xyz-kernel` 仓库根目录（含 `go.mod`）内执行：
 
 ```bash
 # 1. 编译零依赖本地记忆工具（纯 Go 标准库）
@@ -134,9 +173,15 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
+`xyz-memory remember "一句话"`（也可写 `add`）把这句话记进 `start` 用的同一个库，和 Studio 里打字保存走同一条路，并打印这条的 ID。把文字换成 `-` 就从标准输入读：运行 `xyz-memory remember -` 后再输入文字，按 Ctrl-D 结束（Windows 上按 Ctrl-Z 再回车）。这样文字不进命令行，也就不进 shell 历史和 `ps`；用 `echo` 或 `printf` 管道喂进去，文字仍会进历史。
+
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
+不带 `--yes` 什么都不删：库里有这个 ID 时，显示这条和下面的提醒，并以非 0 结束；带 `--yes` 才删，并写明删了几条。除非加 `--no-receipt`，会在库目录的 `forget-receipts.xyze` 里留一份删除回执（只有这条 ID 的校验值和时间，没有正文），用 `--verify-receipt` 核对。
+
 这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。
+
+注意：`forget` 是新加的命令。已发布的现成程序 v1.0.0-alpha.3 里没有它（运行只会打印用法），v1.0.0-alpha.4 标签里也没有。现在要用 `forget`，请从源码编译（上面的步骤，或「会写代码的人」那行的 `go install …@main`）。alpha.3 里的 `drop` 不是删除：原来那一卷里的这条记忆还在。
 
 批量导入整夹笔记或官方导出包：
 ```bash

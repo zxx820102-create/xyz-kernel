@@ -22,9 +22,11 @@
 <!-- cosmos-status:begin -->
 ## Tracing 13.8 billion years
 
-2287/3163 steps reachable (72.3%) · 346 weak components · Human steps A 37/67 · B 48/67 · Version 70688e80cb0c · 2026-12-19 16:49:15 UTC+8
+Reading as of 2026-12-19 16:49:15 UTC+8 (it does not update itself): 2287/3163 steps reachable (72.3%) · 346 weak components · Human steps A 37/67 · B 48/67 · Version 70688e80cb0c
 
-Some paths still need review. [How we count](docs/cosmos-status.md) · [Explore the story](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [Check one sentence](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ home](https://uvwxyz.cc.cd/)
+The percentage only measures connectivity, not how much is understood or proven. Some paths still need review. Maintainers refresh it with `make cosmos-status` ([steps](kernel/chain/README.md#cosmos-status)).
+
+[How we count](docs/cosmos-status.md) · [Explore the story](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [Check one sentence](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ home](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
 
 ## Why Now? (Today's Fragmented AI vs. With XYZ)
@@ -65,7 +67,7 @@ Your most valuable thoughts, decisions, and work are currently fragmented across
 
 | Who You Are | Start in 30 Seconds | What You Get Immediately |
 | :--- | :--- | :--- |
-| **Everyday User (No Coding)** | Verify only: save the single file [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) (it lives in the `verifiers/web/` folder, not the repo root) and double-click it; it works offline. To keep memory: download the `xyz-memory` file for your system from the [v1.0.0-alpha.3 Releases page](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3) (or any newer release), then run `xyz-memory start`. Builds up to alpha.2 have no `start` or `key-split`, so do not use them | Drag-and-drop encrypted local memory vault & offline verification, no Go install needed |
+| **Everyday User (No Coding)** | Verify only: save the single file [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) (it lives in the `verifiers/web/` folder, not the repo root) and double-click it; it works offline. To keep memory: pick one file from the table in [Download a ready-made program](#download-a-ready-made-program) and run it in a terminal, for example `./xyz-memory-darwin-arm64 start`. Builds up to alpha.2 have no `start` or `key-split`, so do not use them | Drag-and-drop encrypted local memory vault & offline verification, no Go install needed |
 | **Developer (can run Go)** | Install [Go ≥ 1.22](https://go.dev/dl/), then `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start` (the binary lands in `$(go env GOPATH)/bin`) | The newest code, same Studio |
 | **Daily AI User (ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok)** | Launch `xyz-memory start` or paste the 5-line local MCP config below | Search across all platforms locally, never lose continuity when switching AI apps |
 | **AI Coding Agent** | Read [llms.txt](llms.txt) + [AGENTS.md](AGENTS.md), then run `make next` and `./bin/xyz-hyper hotspot` | Claim a conflict-free isolated worktree task and self-certify via `make evidence` |
@@ -109,7 +111,44 @@ Join via GitHub **Discussions** or filter Issues by `good first issue`, `small-x
 
 > **Back up your key right away.** `start` auto-creates a private key, `owner.key`. If it is lost, this memory can never be opened again. Right after the first `start`, run `key-split` (below) in a terminal and keep the 3 recovery shares in 3 different places. Key location: macOS `~/Library/Application Support/xyz-memory/owner.key`; Linux `${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key`; Windows `%AppData%\xyz-memory\owner.key`.
 
-If you downloaded a Release binary, skip step 1 and just run `xyz-memory start` (no Go needed). The steps below are for building from source: run them from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`; needs Go ≥ 1.22).
+### Download a ready-made program
+
+No Go needed. These are pre-release (alpha) builds. Under Assets on the [v1.0.0-alpha.3 Releases page](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3) (or a newer release), download only one file:
+
+| Your computer | How to tell | Download this file |
+| :--- | :--- | :--- |
+| Mac with an Apple chip (M1, M2, M3, M4…) | Apple menu → About This Mac: the "Chip" line says Apple | `xyz-memory-darwin-arm64` |
+| Mac with an Intel chip | About This Mac: the "Processor" line says Intel | `xyz-memory-darwin-amd64` |
+| Windows (64-bit, a typical Intel/AMD PC) | Settings → System → About: "System type" says 64-bit, x64-based | `xyz-memory-windows-amd64.exe` |
+| Linux (x86_64) | Run `uname -m` in a terminal; it prints `x86_64` | `xyz-memory-linux-amd64` |
+
+Files starting with `xyz-hyper`, the `.wasm` and `.xyz` files and `SHA256SUMS.txt` are for developers; skip them. If your computer is not in the table (for example Windows or Linux on ARM), alpha.3 has no ready-made program for it; follow "Build from source" below.
+
+**Mac**: open Terminal (Finder → Applications → Utilities → Terminal) and type these lines (on an Intel Mac, replace `arm64` with `amd64`):
+
+```bash
+cd ~/Downloads
+chmod +x xyz-memory-darwin-arm64
+./xyz-memory-darwin-arm64 start
+```
+
+`chmod +x` lets the downloaded file run; without it you get `permission denied`. The program is not notarized by Apple, so the first run may show a dialog saying macOS cannot verify it. Close the dialog (do not choose Move to Trash), open System Settings → Privacy & Security, find the file near the bottom and click Open Anyway. Then type `./xyz-memory-darwin-arm64 start` again and choose Open or Open Anyway in the dialog.
+
+**Windows**: open your Downloads folder, right-click an empty spot and choose Open in Terminal (on Windows 10, hold Shift while right-clicking and choose Open PowerShell window here), then type:
+
+```powershell
+.\xyz-memory-windows-amd64.exe start
+```
+
+If "Windows protected your PC" (SmartScreen) appears, click More info, then Run anyway.
+
+**Linux**: in the download folder, run `chmod +x xyz-memory-linux-amd64 && ./xyz-memory-linux-amd64 start`.
+
+The downloaded file name is the command you type. Wherever this page says `xyz-memory`, use your downloaded file instead, for example `./xyz-memory-darwin-arm64 key-split …` or `.\xyz-memory-windows-amd64.exe key-split …`.
+
+### Build from source
+
+These steps need Go ≥ 1.22. Run them from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`):
 
 ```bash
 # 1. Build the zero-dependency personal memory tool (pure Go stdlib)
@@ -130,9 +169,15 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
+`xyz-memory remember "text"` (or `add`) saves one note into the vault that `start` uses, through the same path as the Studio note box, and prints its ID. Put `-` in place of the text to read it from stdin: run `xyz-memory remember -`, type the text, then press Ctrl-D (on Windows, Ctrl-Z then Enter). Typed this way, the text never appears on the command line, so it stays out of your shell history and `ps`. Piping it in with `echo` or `printf` still leaves it in your history.
+
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
+Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
+
 This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
+
+Note: `forget` is new. The published v1.0.0-alpha.3 binaries do not have it (running it only prints usage), and neither does the v1.0.0-alpha.4 tag. To use `forget` now, build from source (the steps above, or `go install …@main` from the Developer row). `drop` in alpha.3 is not deletion: the memory stays in its original volume.
 
 For batch folder import or structured ChatGPT/Claude ZIP exports:
 ```bash
