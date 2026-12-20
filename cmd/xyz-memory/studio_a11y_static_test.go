@@ -15,7 +15,7 @@ import (
 var (
 	a11yControlRe = regexp.MustCompile(`<(button|input|select|textarea)\b([^>]*)>`)
 	a11yIDRe      = regexp.MustCompile(`\bid="([^"]+)"`)
-	a11yCreateRe  = regexp.MustCompile(`const (\w+) = document\.createElement\('(button|input|select|textarea|label)'\)`)
+	a11yCreateRe  = regexp.MustCompile(`(?:const|let|var) (\w+) = document\.createElement\([\x27"](button|input|select|textarea|label)[\x27"]\)`)
 	a11yClickRe   = regexp.MustCompile(`\$\('(\w+)'\)\.(onclick|onkeydown) =`)
 	a11yVarClick  = regexp.MustCompile(`\b(\w+)\.onclick =`)
 )
@@ -86,7 +86,7 @@ func TestStudioNamesFollowLanguage(t *testing.T) {
 		if key == nil {
 			t.Fatalf("#%s aria-label is not updated by applyLang", id)
 		}
-		if n := strings.Count(studioScript, "\n    "+key[1]+": "); n != 2 {
+		if n := len(regexp.MustCompile(`(?m)^\s*`+regexp.QuoteMeta(key[1])+`:\s`).FindAllStringIndex(studioScript, -1)); n != 2 {
 			t.Fatalf("i18n key %s found %d times, want zh and en", key[1], n)
 		}
 	}

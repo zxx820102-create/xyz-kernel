@@ -6,12 +6,14 @@
 |---|---|---|
 | `alpha2/` | v1.0.0-alpha.2 | 那版没有 forget，用 `drop` 生成不含它的新卷 |
 | `alpha3/` | v1.0.0-alpha.3 | 同上（`drop`） |
+| `alpha4/` | v1.0.0-alpha.4 | 同上（`drop`）；卷名已是带时间戳的 `vol-<时间>-<哈希>.xyze` |
 | `main-e0c299f/` | main e0c299f（12-21） | `forget ID --yes`，带删除回执 |
 
 v1.0.0-alpha.1 里还没有 xyz-memory 这个命令，所以没有它的夹具。
 
 `vault_compat_test.go` 用当前代码读每一份：全部记录逐字节对上 `input-1.json`、`input-2.json`（以及 `notes.json`），
 被删的那条（含 `FORGET-ME-7f3a`）一处都不许出现。以后改格式读不出旧夹具，测试就红。
+另外还用当前代码对每份旧库真执行一次 forget（删"番茄"那条），逐卷明文里不许留下它，其余记录不少，回执能核对。
 
 ## 规矩
 

@@ -21,18 +21,24 @@ const (
 	compatForgetTag = "FORGET-ME-7f3a"
 )
 
+// 每份夹具的目录名，按版本先后；发新版时在末尾加一个。
+var compatFixtures = []string{"alpha2", "alpha3", "alpha4", "main-e0c299f"}
+
 // 夹具是那一版写下的原样字节；重生成会让测试失去意义，所以把哈希钉在这里。
 var compatFixtureSHA256 = map[string]string{
 	"alpha2/vault/vol-0001.xyze":                            "29307aec3fac1d97c08199784fea363a29e6756b59a32f89167589301a6abbbc",
 	"alpha2/vault/vol-0002.xyze":                            "6b78fbc11ff239bbaafa523a5a6daac3f8783b750ac0f4ab1bc4514d02c28089",
 	"alpha3/vault/vol-0001.xyze":                            "87cb4a4494ab365e26e2321ba1a1c15855c7fc5e36e38cd89c9a38ce8f2407b5",
 	"alpha3/vault/vol-0002.xyze":                            "d6458e7c1c800e9a3af4df26f0c4f741ab264a99027290bb4dcf0cbc95695ae8",
+	"alpha4/vault/vol-20261220T182336Z-19027864.xyze":       "3e8552828c9bfe02e4a5c1a1dadfa8e5ed418e943fe4c9dc1e6e75a73b454c78",
+	"alpha4/vault/vol-20261220T182336Z-dddcdcec.xyze":       "5e5ec32b97fd9cb13290d8ca20f2e22c81d6ba232d605fe153392dcdc6a524be",
 	"main-e0c299f/vault/forget-receipts.xyze":               "1eab47125b9257c2785da8fefad2773da2d0c19bef7ef5c90e8ae8d74049b6fe",
 	"main-e0c299f/vault/vol-20261220T173455Z-19027864.xyze": "6da93be60d869648e82705a93d757b39320e3b093c2d3f1b529f8d9be45f9f2b",
 	"main-e0c299f/vault/vol-20261220T173455Z-b4fe3bca.xyze": "a159395fe0cb4b02ade8d5928f7f551c80bf619c16cfb133e09847d62a41e8a6",
 	"main-e0c299f/vault/vol-20261220T173455Z-dddcdcec.xyze": "e86a26e4debfe6a36a2083797a55759f76ae1b9a882f5e5824279b9f34669e84",
 	"alpha2/TEST-ONLY-NOT-A-REAL-KEY.bin":                   "26d72347dbede0938ba8236f9636b68e3f93e858b0e6eb6d994fa2a45c0025c0",
 	"alpha3/TEST-ONLY-NOT-A-REAL-KEY.bin":                   "26d72347dbede0938ba8236f9636b68e3f93e858b0e6eb6d994fa2a45c0025c0",
+	"alpha4/TEST-ONLY-NOT-A-REAL-KEY.bin":                   "26d72347dbede0938ba8236f9636b68e3f93e858b0e6eb6d994fa2a45c0025c0",
 	"main-e0c299f/TEST-ONLY-NOT-A-REAL-KEY.bin":             "26d72347dbede0938ba8236f9636b68e3f93e858b0e6eb6d994fa2a45c0025c0",
 }
 
@@ -131,7 +137,7 @@ func TestVaultCompatFixturesPinned(t *testing.T) {
 
 func TestVaultCompatOldVaultsStayReadable(t *testing.T) {
 	want := compatInputs(t)
-	for _, name := range []string{"alpha2", "alpha3", "main-e0c299f"} {
+	for _, name := range compatFixtures {
 		t.Run(name, func(t *testing.T) {
 			dir, key, notes := stageCompatFixture(t, name)
 			checkCompatRecords(t, dir, key, want, notes)
@@ -203,5 +209,47 @@ func checkCompatForgotten(t *testing.T, dir string, key [32]byte, hasReceipt boo
 		if strings.Contains(string(raw), compatForgotten) {
 			t.Fatal("receipt holds the plain ID")
 		}
+	}
+}
+
+// 夹具里"被删那条不在"是固定数据的性质，当前 forget 坏了它也不会变；
+// 所以再用当前代码对每份旧库真执行一次 forget：删掉"番茄"那条，逐卷明文里一个字节都不许留，
+// 其余记录一条不少，回执能核对。
+func TestVaultCompatForgetOnOldVaults(t *testing.T) {
+	const victim = "753d4b7708d2bd69f5a1c57223cb2b5efd29ad2eb76039208444bacc801fd0d2" // 番茄那条
+	want := compatInputs(t)
+	if _, ok := want[victim]; !ok {
+		t.Fatal("input no longer contains the record this test forgets")
+	}
+	for _, name := range compatFixtures {
+		t.Run(name, func(t *testing.T) {
+			dir, key, notes := stageCompatFixture(t, name)
+			if n, err := forgetRecord(dir, key, victim); err != nil || n != 1 {
+				t.Fatalf("forget on old vault: n=%d err=%v", n, err)
+			}
+			paths, err := listVaultVolumes(dir)
+			if err != nil || len(paths) == 0 {
+				t.Fatalf("volumes: %v %v", paths, err)
+			}
+			for _, p := range paths {
+				raw, err := openMemory(p, key)
+				if err != nil {
+					t.Fatalf("open %s: %v", filepath.Base(p), err)
+				}
+				if bytes.Contains(raw, []byte(victim)) || bytes.Contains(raw, []byte("番茄")) {
+					t.Fatalf("forgotten record still inside %s after forget", filepath.Base(p))
+				}
+			}
+			byID, _, _, err := loadAllVolumeRecords(dir, key)
+			if err != nil || len(byID) != len(want)-1+len(notes) {
+				t.Fatalf("after forget read %d records (want %d): %v", len(byID), len(want)-1+len(notes), err)
+			}
+			if _, ok := byID[victim]; ok {
+				t.Fatal("forgotten record still readable")
+			}
+			if ok, err := verifyForgetReceipt(dir, key, victim); err != nil || !ok {
+				t.Fatalf("forget receipt not verifiable: %v %v", ok, err)
+			}
+		})
 	}
 }
