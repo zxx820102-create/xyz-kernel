@@ -1,6 +1,7 @@
 package atom
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -68,14 +69,18 @@ func encodeRecord(a Atom) ([]byte, error) {
 	if err := a.Validate(); err != nil {
 		return nil, fmt.Errorf("atom %q: %w", a.ID, err)
 	}
-	raw, err := json.Marshal(a)
-	if err != nil {
+	// No HTML escaping: json.Marshal would turn every <, > and & into 6 bytes and push a record that was
+	// read fine past the line limit. Encode already ends the record with exactly one '\n'.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(a); err != nil {
 		return nil, err
 	}
-	if len(raw)+1 > maxLogLineBytes {
-		return nil, fmt.Errorf("atom %q: record is %d bytes, over the %d-byte line limit", a.ID, len(raw)+1, maxLogLineBytes)
+	if buf.Len() > maxLogLineBytes {
+		return nil, fmt.Errorf("atom %q: record is %d bytes, over the %d-byte line limit", a.ID, buf.Len(), maxLogLineBytes)
 	}
-	return append(raw, '\n'), nil
+	return buf.Bytes(), nil
 }
 
 // AppendBatchAs appends all atoms or none. Under an exclusive lock (cross-process where the OS supports it)

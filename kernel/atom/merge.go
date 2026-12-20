@@ -24,7 +24,8 @@ type MergeOptions struct {
 // MergeAtomsFor merges remote atoms into local without a central server. A remote atom is taken only if
 // it is valid, carries explicit consent to pass (pass=allow), is public or names opts.Self as a recipient,
 // its retention is still open, it does not try to supersede anything (a peer cannot prove it is a party),
-// and its ID (exactly, no surrounding spaces) is new.
+// and its ID (exactly, no surrounding spaces) is new. Each remote atom is re-encoded exactly as the log would
+// write it, so one that would exceed the line limit is counted in SkippedInvalid instead of failing the batch.
 func MergeAtomsFor(local, remote []Atom, opts MergeOptions) ([]Atom, MergeReport) {
 	now := opts.Now
 	if now.IsZero() {
@@ -40,7 +41,7 @@ func MergeAtomsFor(local, remote []Atom, opts MergeOptions) ([]Atom, MergeReport
 	for _, r := range remote {
 		id := strings.TrimSpace(r.ID)
 		switch {
-		case id == "" || id != r.ID || r.Validate() != nil:
+		case !encodable(r):
 			rep.SkippedInvalid++
 		case seen[id]:
 			rep.SkippedDuplicate++
@@ -59,4 +60,9 @@ func MergeAtomsFor(local, remote []Atom, opts MergeOptions) ([]Atom, MergeReport
 		}
 	}
 	return out, rep
+}
+
+func encodable(a Atom) bool {
+	_, err := encodeRecord(a)
+	return err == nil
 }
