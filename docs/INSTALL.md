@@ -28,11 +28,12 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 2. 不指定版本时，从 GitHub 取最新的 release。目前所有 release 都标为预发布，脚本也会取到。
 3. 下载对应的程序和同一个 release 里的 `SHA256SUMS.txt`，核对 SHA-256。对不上就立即中止，什么都不装。
 4. 装到当前用户目录，不需要 sudo 或管理员：macOS / Linux 是 `~/.local/bin/xyz-memory`，Windows 是 `%LOCALAPPDATA%\Programs\xyz-memory\xyz-memory.exe`。
-5. 这个目录还不在 PATH 里时，打印一行加进 PATH 的命令（只打印，不替你改）。最后提示下一步 `xyz-memory start`。
+5. 只在 macOS / Linux：`xyz` 这个名字没被占用（安装目录里没有同名文件或链接、PATH 里没有叫 xyz 的程序或函数、常见 shell 配置里没有 xyz 的 alias 或函数）时，再建一个短名 `xyz`，它是指向 `xyz-memory` 的链接，同一个程序。被占了就说明是谁占的、不建，原样不动；设 `XYZ_NO_SHORT_NAME=1` 也不建。Windows 安装器不建短名（离线包里有同字节的 `xyz.exe`，自己复制要记得以后两个一起换）。
+6. 这个目录还不在 PATH 里时，打印一行加进 PATH 的命令（只打印，不替你改）。最后提示下一步 `xyz-memory start`（建了短名就提示 `xyz start`，两条一样）。
 
 那里已经有一个 `xyz-memory` 时：和要装的逐字节相同，就什么都不动、正常结束；不同（版本不同、认不出是什么程序都算），就停下、不下载程序、不动它，并打印已有和将装的版本。确定要换时加 `--force`（Windows 设 `XYZ_FORCE=1`），原文件会先改名成 `xyz-memory.bak-<UTC 时间>`（Windows 是 `xyz-memory.exe.bak-<UTC 时间>`）留在同一目录。
 
-安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件，加 `--force` 替换时多留一个上面说的备份；下载用的临时目录用完即删。它不读也不写你的记忆数据。
+安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件，加 `--force` 替换时多留一个上面说的备份，macOS / Linux 上 `xyz` 没被占用时多建一个 `xyz` 链接；下载用的临时目录用完即删。它不读也不写你的记忆数据。
 
 ### 现在能装到哪个版本
 
@@ -82,13 +83,14 @@ irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/i
 
 - **升级**：脚本分不出新旧，只看文件是否相同。已有的和要装的不同就停下，打印两边的版本（已有程序 5 秒内报不出 `--version` 时写「认不出版本」，alpha.3 及更早都是这样）。确认要换再加 `--force`（Windows 设 `XYZ_FORCE=1`）：校验通过后，原文件改名成 `xyz-memory.bak-<UTC 时间>` 留在同一目录，再装新的；想换回去，把备份改回原名即可（脚本会打印这条命令）。链接和文件夹一律不替换。
 - **镜像**：设 `XYZ_BASE_URL`（两边同名）。镜像根目录的结构要和 GitHub 的 `releases/download` 一样（`<根>/<版本>/xyz-memory-…` 和 `<根>/<版本>/SHA256SUMS.txt`）。只收 https、file:// 或本机 http。目前还没有官方镜像。
-- **卸载**：删掉安装目录里的那一个程序文件（用过 `--force` 的话，还有同目录的 `xyz-memory.bak-…` 备份）。
+- **卸载**：删掉安装目录里的那一个程序文件（用过 `--force` 的话，还有同目录的 `xyz-memory.bak-…` 备份；建过短名的话，还有同目录的 `xyz` 链接）。
+- **短名 xyz**：只看安装器自己能看到的地方：安装器进程的 PATH、`~/.zshrc` 等常见 shell 配置文件（不跟进 `source` 进来的文件）。打 `xyz` 跑的不是它时，删掉安装目录里的 `xyz` 链接即可，`xyz-memory` 不受影响。
 
 ## 校验能挡住什么
 
 SHA-256 校验能发现下载不完整、文件被换成别的、或被改了哪怕一个字节（测试里专门改一个字节验证会中止）。它挡不住能同时改掉程序和 `SHA256SUMS.txt` 的人：两者来自同一个 release。v1.0.0-alpha.3 的 release 由 GitHub Actions 的发布流程按该标签里的 `.github/workflows/release.yml` 构建并上传（上传者 github-actions[bot]）。想多一道核对，可以把 GitHub release 页面上的 `SHA256SUMS.txt` 和镜像里的比一比，或者自己从源码构建。
 
-测试：`cmd/xyz-memory/install_oneliner_test.go`（macOS / Linux，脚本经管道交给 sh，假 release 走 file:// 和只绑 127.0.0.1 的本地服务）、`cmd/xyz-memory/install_ps1_test.go`（Windows）、`cmd/xyz-memory/day1_test.go` 的 `TestInstallGuard`（已有文件：相同不动、不同就停、`--force` 先备份）。
+测试：`cmd/xyz-memory/install_oneliner_test.go`（macOS / Linux，脚本经管道交给 sh，假 release 走 file:// 和只绑 127.0.0.1 的本地服务）、`cmd/xyz-memory/install_ps1_test.go`（Windows）、`cmd/xyz-memory/day1_test.go` 的 `TestInstallGuard`（已有文件：相同不动、不同就停、`--force` 先备份）、`cmd/xyz-memory/install_shortname_test.go`（短名 xyz：被占就不建，sh 与 dash 各跑）。
 
 ---
 
@@ -100,7 +102,7 @@ xyz-memory is the local memory program of the XYZ kernel. After installing, run 
 - **Windows (PowerShell):** `irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex`
 - **Developers (Go 1.22+):** `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest` (builds tag v1.0.0-alpha.4 today; use `@main` for the newest source)
 
-The scripts detect OS and CPU, fetch the newest GitHub release (all current releases are pre-releases) or `XYZ_VERSION`, verify the binary against `SHA256SUMS.txt` from the same release, abort on any mismatch, and install into a per-user directory without sudo/admin (`~/.local/bin` or `%LOCALAPPDATA%\Programs\xyz-memory`). They print a PATH hint instead of editing your shell profile.
+The scripts detect OS and CPU, fetch the newest GitHub release (all current releases are pre-releases) or `XYZ_VERSION`, verify the binary against `SHA256SUMS.txt` from the same release, abort on any mismatch, and install into a per-user directory without sudo/admin (`~/.local/bin` or `%LOCALAPPDATA%\Programs\xyz-memory`). They print a PATH hint instead of editing your shell profile. On macOS / Linux the script also adds the short name `xyz` (a link to `xyz-memory`, same program) only when nothing already uses `xyz`: no file or link of that name in the install directory, no `xyz` on its PATH, no `xyz` alias or function in the usual shell config files. Otherwise it says what uses `xyz` and leaves it alone; `XYZ_NO_SHORT_NAME=1` skips it. The Windows script does not add a short name (the offline bundle ships a byte-identical `xyz.exe`; if you copy it yourself, replace both files on every upgrade).
 
 The newest published release is v1.0.0-alpha.3 (macOS arm64/amd64, Linux amd64, Windows amd64). It has no Linux arm64 or Windows arm64 binary: on Linux arm64 use `go install`; on Windows arm64 the script installs the amd64 build, which Windows 11 on Arm runs under emulation. Neither alpha.3 nor the alpha.4 tag has `--version` or `forget`; build from source (`@main`) for those. If an `xyz-memory` already exists and is byte-identical to the download, nothing changes. If it differs (any version, recognized or not), the script stops without touching it and shows both versions; it cannot tell newer from older, so a source build is never silently replaced by an older release. Pass `--force` (`XYZ_FORCE=1` on Windows) to replace it; the old file is first renamed to `xyz-memory.bak-<UTC time>` in the same directory.
 

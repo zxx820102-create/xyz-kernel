@@ -108,7 +108,6 @@ xyz_taken_by() {
 # 建短名（XYZ_NO_SHORT_NAME=1 跳过），再打印下一步。
 next_steps() {
   run=xyz-memory
-  runpath="$TARGET"
   if [ "${XYZ_NO_SHORT_NAME:-}" != 1 ]; then
     taken=$(xyz_taken_by)
     if [ "$taken" = ours ]; then
@@ -125,9 +124,9 @@ next_steps() {
       say "未建短名 xyz（建不了链接）；请用 xyz-memory。 / Short name xyz not created (could not make the link); use xyz-memory."
     fi
   fi
+  # 「现在就用」那行一直给 xyz-memory 的完整路径：不依赖 PATH 和短名，也和 README、llms.txt 写的一致。
   next="$run start"
   if [ "$run" = xyz ]; then
-    runpath="$INSTALL_DIR/xyz"
     next="xyz start（和 xyz-memory start 一样 / same as xyz-memory start）"
   fi
   case ":${PATH:-}:" in
@@ -142,7 +141,7 @@ next_steps() {
       say "$INSTALL_DIR 还不在 PATH 里。加进去（之后新开的终端生效）： / Add it to PATH:"
       say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc"
       say "下一步 / Next: $next"
-      say "（现在就用 / Or right now: \"$runpath\" start）" ;;
+      say "（现在就用 / Or right now: \"$TARGET\" start）" ;;
   esac
 }
 

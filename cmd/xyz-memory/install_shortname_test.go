@@ -98,8 +98,8 @@ func TestInstallShortName(t *testing.T) {
 			if dest, ok := linkTarget(home); err != nil || !ok || dest != "xyz-memory" {
 				t.Fatalf("want xyz -> xyz-memory: %q %v, %v, %s", dest, ok, err, out)
 			}
-			if read(t, filepath.Join(bin(home), "xyz")) != release || !strings.Contains(out, "\""+filepath.Join(bin(home), "xyz")+"\" start") ||
-				!strings.Contains(out, "xyz-memory start") || !strings.Contains(out, "rm \""+filepath.Join(bin(home), "xyz")+"\"") {
+			if read(t, filepath.Join(bin(home), "xyz")) != release || !strings.Contains(out, "Next: xyz start") ||
+				!strings.Contains(out, "\""+filepath.Join(bin(home), "xyz-memory")+"\" start") || !strings.Contains(out, "rm \""+filepath.Join(bin(home), "xyz")+"\"") {
 				t.Fatalf("xyz must run the installed program and be the suggested command: %s", out)
 			}
 			out, err = installIn(t, shell, home, "", false)
