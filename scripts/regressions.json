@@ -117,5 +117,8 @@
   {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioLauncherStdoutNoToken"},
   {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioCopyNoOverclaim"},
   {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioHomeNoInternalWords"},
-  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioBetaNoticeBeforeGate"}
+  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioBetaNoticeBeforeGate"},
+  {"area": "vault-v2-spec", "package": "cmd/xyz-memory", "test": "TestVaultAnchorsStdlib"},
+  {"area": "vault-v2-spec", "package": "cmd/xyz-memory", "test": "TestVaultVectorsJSON"},
+  {"area": "vault-v2-spec", "package": "cmd/xyz-memory", "test": "TestVaultV1FixedSamplesReadable"}
 ]
