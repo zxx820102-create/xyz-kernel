@@ -102,8 +102,14 @@ func TestForgetResurrectedVolumeStaysForgotten(t *testing.T) {
 	if err != nil || len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != base || len(res.StaleVolumes[0].IDs) != 1 || res.StaleVolumes[0].IDs[0] != gone["id"] {
 		t.Fatalf("search notice: %+v %v", res.StaleVolumes, err)
 	}
-	if !strings.Contains(mcpSearchText(t, f, "violet"), base) {
-		t.Fatal("mcp search lacks the notice")
+	// MCP text lands in an AI transcript that forget cannot clean, so it names
+	// the volume only: never the ID, which fingerprints the forgotten text.
+	sum := sha256.Sum256([]byte(gone["id"]))
+	stats := dispatchMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, "xyz_memory_stats", "", "", 0, "", "", "")
+	for _, text := range []string{mcpSearchText(t, f, "violet"), fmt.Sprint(stats.Result)} {
+		if !strings.Contains(text, base) || strings.Contains(text, gone["id"]) || strings.Contains(text, hex.EncodeToString(sum[:])) {
+			t.Fatalf("mcp notice: %q", text)
+		}
 	}
 	// show/list on the stale file itself, inside the vault folder.
 	var out bytes.Buffer
