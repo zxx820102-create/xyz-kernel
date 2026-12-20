@@ -4,17 +4,17 @@ Welcome to `xyz-kernel`. Whether you are **Claude, Codex, Gemini, OpenCode, Curs
 
 > **Run everything from inside the repo folder** (`cd` into the clone that holds `go.mod` and `TASKS.json` first); the binary is `./bin/xyz-hyper` after `make build`. See [docs/START-HERE.md](docs/START-HERE.md).
 
-## 1. Live Architecture Map (58 Go Files · 0 External Dependencies · 0 Warnings)
+## 1. Architecture Map (0 External Dependencies · run `make onboard` for live file counts)
 - **`cmd/xyz-hyper/`**: Unified CLI & runnable interfaces
   - `app` (`warm_app.go`, `warm_app_ui.go`): Installable Warm PWA (Two-Step Gratitude Wishes, Multi-Winner Bounties, 13.8Ga Guilds, Burn-After-Read DM, P2P Sync, `.xyz` Pocket Backup)
   - `atlas-live` (`atlas_live.go`, `lhi_live.go`, `atlas_gen.go`): Zero-fake real-time SSE Code Flow Atlas + live LHI OHLCV K-Line
   - `domino`, `nervous`, `doctor`, `sig`, `host-pulse`, `workspace`, `pack/verify/unpack`
 - **`kernel/`** (Zero-dependency Go core — 7 Permanent Modules):
   1. **Genome (`.xyz` v2.0)**: `portable_capsule.go`, `capsule_wire_sync.go`, `cow_agent_layer.go`, `xyz_lang.go`, `durable_runtime.go`
-  2. **Memory**: `sharded_mmap_wal.go`, `mmap_index.go`, `lsm_mmap_engine.go`, `unified_ultimate_store.go`, `predictive_hebbian_cache.go`, `compressed_dag_mesh.go`, `entropy_oracle.go`, `nano_bloom_lookup.go`, `group_commit.go`
+  2. **Memory**: `sharded_mmap_wal.go`, `mmap_index.go`, `lsm_mmap_engine.go`, `unified_ultimate_store.go`, `predictive_hebbian_cache.go`, `compressed_dag_mesh.go`, `entropy_oracle.go`, `nano_bloom_lookup.go`
   3. **Sovereignty & Messaging**: `pfs_handshake.go`, `consent_capability.go`, `hygiene_auditor.go`, `immune_upgrade.go`, `dialectic_sybil_guard.go`, `fast_core.go`, `sovereign_messaging.go` (E2EE 1-on-1 DM, Burn-After-Read/TTL, Group Epoch Key Rotation)
   4. **Connect & Federation**: `reed_solomon_gf256.go`, `stream_fec_transport.go`, `xyz_transport.go`, `merkle_delta_sync.go`, `cosmic_navigator.go`, `socks5_bridge.go`
-  5. **Evolution**: `jepa_world_model.go`, `living_organism_dna.go`, `open_ended_evolution.go` (4D MAP-Elites), `nsga2_pareto_evo.go`, `online_pareto_tuner.go`, `spacetime_pareto.go`, `homeostasis_pid.go`, `limit_cone.go`, `meta_test_guardian.go`
+  5. **Evolution**: `jepa_world_model.go`, `living_organism_dna.go`, `nsga2_pareto_evo.go`, `online_pareto_tuner.go`, `spacetime_pareto.go`, `homeostasis_pid.go`, `limit_cone.go`, `meta_test_guardian.go`
   6. **Love Economy & Commons**: `wish_commons.go`, `distributed_wish_sea.go`, `wisdom_evidence_graph.go`, `love_index_ledger.go` (LHI OHLCV K-Line), `care_flow_economy.go` (Quadratic Funding + Demurrage + 13.8Ga Cosmic DAG), `care_bounty_escrow.go` (Multi-winner split + anti-ghosting), `humane_commons_exchange.go` (0%-cut 3-party escrow + safe-speed courier + group-buy), `exploration_guild.go` (Human+AI Guilds)
   7. **Reality & Apex**: `reality_bridge.go`, `workspace_bridge.go`, `p2p_care_node.go` (Persistent Ed25519 P2P Node + Two-Step Gratitude + 3-Share Social Recovery), `civilization_nervous_system.go`, `nervous_mesh_sync.go`
 - **`verifiers/`**: Bit-for-bit `.xyz` v2.0 verifiers in `python/`, zero-crate `rust/`, and `web/`
