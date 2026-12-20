@@ -40,7 +40,7 @@ func decodeStrictJSON(raw []byte, dst any) error {
 	return nil
 }
 
-// ValidateBytes validates a bounded JSON contract payload (seed, proof, or claim)
+// ValidateBytes validates a bounded JSON contract payload (seed, proof, claim, or retention)
 // with strict field decoding and returns its lowercase SHA-256 hex receipt.
 // It only validates; it never writes, deletes, or executes anything.
 func ValidateBytes(kind string, raw []byte) (string, error) {
@@ -72,8 +72,16 @@ func ValidateBytes(kind string, raw []byte) (string, error) {
 		if err := c.Validate(); err != nil {
 			return "", err
 		}
+	case "retention":
+		var r RetentionRecord
+		if err := decodeStrictJSON(raw, &r); err != nil {
+			return "", err
+		}
+		if err := r.Validate(); err != nil {
+			return "", err
+		}
 	default:
-		return "", fmt.Errorf("unknown contract kind %q (expected seed, proof, or claim)", kind)
+		return "", fmt.Errorf("unknown contract kind %q (expected seed, proof, claim, or retention)", kind)
 	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:]), nil
