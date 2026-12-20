@@ -123,9 +123,10 @@ func renderSnippet(spans []searchSpan, keepNL bool) string {
 }
 
 func execSearch(o options, out io.Writer) error {
+	var newKey bool
 	if o.dir == "" {
 		var err error
-		if o.key, o.dir, err = prepareStartPaths(""); err != nil {
+		if o.key, o.dir, newKey, err = prepareStartPaths(""); err != nil {
 			return err
 		}
 	}
@@ -172,6 +173,9 @@ func execSearch(o options, out io.Writer) error {
 	}
 	if res.Undated > 0 {
 		fmt.Fprintf(&b, "另有 %d 条旧记录没有时间，没列入日期窗 / %d older records have no time and were left out of the date window\n", res.Undated, res.Undated)
+	}
+	if newKey {
+		b.WriteString(newKeyNotice(o.key))
 	}
 	_, err = io.WriteString(out, b.String())
 	return err

@@ -49,7 +49,7 @@ func datedVault(t *testing.T) (dir string, key [32]byte, ids map[string]string) 
 
 func mcpToolsListJSON(t *testing.T) string {
 	t.Helper()
-	resp := handleMCPRequest(t.TempDir(), [32]byte{}, "", mcpRequest{JSONRPC: "2.0", ID: 1, Method: "tools/list"})
+	resp := handleMCPRequest(newMCPSession(), t.TempDir(), [32]byte{}, "", mcpRequest{JSONRPC: "2.0", ID: 1, Method: "tools/list"})
 	raw, err := json.Marshal(resp)
 	if err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func TestOldVaultWithoutTimeIsReportedNotGuessed(t *testing.T) {
 	}
 }
 
-// 具名回归：MCP 那条路不变——上限仍是 50、空查询仍照旧只给默认的十条、输出里没有片段标记，
+// 具名回归：MCP 那条路不变——单次上限仍是主线的 10 条（不是搜索新加的 50/100）、空查询仍被拦、输出里没有片段标记，
 // 工具说明里也没有新参数（日期窗、前后相邻只给命令行和 Studio）。
 func TestMCPSearchStaysAsItWas(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vault")
@@ -273,15 +273,15 @@ func TestMCPSearchStaysAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := func(limit int, query string) string {
-		resp := dispatchMCPToolCall(dir, key, "", 1, "xyz_memory_search", query, "", limit, "", "", "")
+		resp := dispatchMCPToolCall(newMCPSession(), dir, key, "", 1, "xyz_memory_search", query, "", limit, "", "", "")
 		raw, _ := json.Marshal(resp)
 		return string(raw)
 	}
-	if out := text(999, "番茄"); !strings.Contains(out, "Found 50 match") || strings.Contains(out, "【") {
+	if out := text(999, "番茄"); !strings.Contains(out, "Found 10 match") || strings.Contains(out, "【") {
 		t.Fatalf("limit 999: %.200s", out)
 	}
-	if out := text(0, ""); !strings.Contains(out, "Found 10 match") {
-		t.Fatalf("empty query/default limit changed: %.200s", out)
+	if out := text(0, ""); strings.Contains(out, "Found") || !strings.Contains(out, "搜索词太短") {
+		t.Fatalf("empty query must stay refused: %.200s", out)
 	}
 	for _, bad := range []string{"around", "context", "\"from\"", "month"} {
 		resp := mcpToolsListJSON(t)
