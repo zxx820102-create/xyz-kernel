@@ -25,15 +25,16 @@ func looksNonText(raw []byte) bool {
 // Each prefix is checked together with the structure that follows it.
 func mediaMagic(raw []byte) bool {
 	at := func(off int, s string) bool { return len(raw) >= off+len(s) && string(raw[off:off+len(s)]) == s }
-	ctrl := func(off int) bool { return len(raw) > off && (raw[off] < 0x20 || raw[off] >= 0x80) }
+	// Only C0 controls: bytes >= 0x80 also start ordinary Chinese characters.
+	ctrl := func(off int) bool { return len(raw) > off && raw[off] < 0x20 }
 	switch {
 	case at(0, "RIFF") && (at(8, "WAVE") || at(8, "AVI ") || at(8, "WEBP")):
 		return true
-	case at(4, "ftyp"), at(0, "#!AMR\n"), at(0, "#!AMR-WB\n"), at(0, "#!SILK_V3"), at(1, "#!SILK_V3"):
+	case len(raw) > 0 && raw[0] == 0 && at(4, "ftyp"), at(0, "#!AMR\n"), at(0, "#!AMR-WB\n"), at(0, "#!SILK_V3"), at(1, "#!SILK_V3"):
 		return true
 	case at(0, "GIF87a"), at(0, "GIF89a"), at(0, "\x89PNG\r\n"):
 		return true
-	case at(0, "ID3") && ctrl(3), at(0, "OggS") && ctrl(4), at(0, "fLaC") && ctrl(4):
+	case at(0, "ID3") && ctrl(3), at(0, "OggS") && ctrl(4), at(0, "fLaC") && len(raw) > 4 && (raw[4] == 0 || raw[4] == 0x80):
 		return true
 	}
 	return false

@@ -16,12 +16,12 @@ func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write fa
 // Each prefix only counts together with its structure; NUL-free inputs reach
 // every branch here, unlike real files, which usually carry NUL bytes first.
 func TestMediaMagicNeedsStructure(t *testing.T) {
-	for _, s := range []string{"RIFF\x7f\x7f\x7f\x7fWAVE", "RIFF\x01\x01\x01\x01AVI ", "GIF89a\x01", "\x89PNG\r\n", "ID3\x04", "OggS\x01", "fLaC\x80", "#!AMR\n\x3c", "\x02#!SILK_V3", "\x01\x01\x01\x01ftypM4A "} {
+	for _, s := range []string{"RIFF\x7f\x7f\x7f\x7fWAVE", "RIFF\x01\x01\x01\x01AVI ", "GIF89a\x01", "\x89PNG\r\n", "ID3\x04", "OggS\x01", "fLaC\x80", "#!AMR\n\x3c", "\x02#!SILK_V3", "\x00\x00\x00\x20ftypM4A ", "fLaC\x00"} {
 		if !mediaMagic([]byte(s)) {
 			t.Errorf("%q: want media", s)
 		}
 	}
-	for _, s := range []string{"RIFF 是一种容器", "ID3 标签", "OggS 页", "fLaC 是无损格式", "GIF 动图很好玩", "#!AMR 是什么", ""} {
+	for _, s := range []string{"RIFF 是一种容器", "ID3 标签", "OggS 页", "fLaC 是无损格式", "GIF 动图很好玩", "#!AMR 是什么", "ID3标签", "OggS页头", "fLaC格式", "fLaC\x01", "MP4 ftyp 盒子", ""} {
 		if mediaMagic([]byte(s)) {
 			t.Errorf("%q: want text", s)
 		}

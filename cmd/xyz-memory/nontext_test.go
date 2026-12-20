@@ -81,6 +81,10 @@ func TestParseDirectInputKeepsRealText(t *testing.T) {
 		"ID3 标签是 MP3 文件里存歌名的地方。",
 		"RIFF 是一种容器格式，WAV 用的就是它。",
 		"OggS is the page marker of an Ogg stream.",
+		"ID3标签是 MP3 里存歌名的地方。",
+		"OggS页头",
+		"fLaC格式",
+		"MP4 ftyp 盒子",
 	} {
 		if rows, err := parseDirectInput("text", "note.md", []byte(text)); err != nil || len(rows) != 1 {
 			t.Errorf("%q: want one row, got %d, %v", text, len(rows), err)
