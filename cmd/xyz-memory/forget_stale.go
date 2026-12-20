@@ -18,8 +18,8 @@ var warnOut io.Writer = os.Stderr
 type staleVolume struct {
 	Volume string   `json:"volume"`
 	IDs    []string `json:"ids"`
-	// Unverified: an ID forgotten by an older build, which may also be a
-	// note saved again on purpose; forget would delete it for good.
+	// Unverified: forget may also delete a note saved again on purpose, as
+	// for an ID forgotten by an older build, or one still readable elsewhere.
 	Unverified bool `json:"unverified,omitempty"`
 }
 
@@ -40,7 +40,7 @@ func (s *vaultSnapshot) staleVolumes() []staleVolume {
 }
 
 // 候选措辞，待 Zack 定。
-const resavedCaveat = "如果这是你在旧版里 forget 之后自己重新记回的，再运行 forget 会把它永久删掉。 / If you saved it again yourself after forgetting it in an older version, running forget will delete it for good.\n"
+const resavedCaveat = "如果这是你 forget 之后自己重新记回的，再运行 forget 会把它永久删掉。 / If you saved it again yourself after forgetting it, running forget will delete it for good.\n"
 
 // 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
@@ -88,6 +88,12 @@ func forgottenCopyPreview(id string, vols []string, unverified bool) string {
 	return fmt.Sprintf("id=%s\n这条已经忘记过，但旧卷 %s 里还留着一份（读的时候不会显示）。 / This memory was already forgotten, but an old volume (%s) still holds a copy (it is not shown).\n%s%s\n", id, names, names, caveat, forgetWarning)
 }
 
+// readableIn reports whether the vault in dir still returns id.
+func readableIn(dir string, key [32]byte, id string) bool {
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	return err == nil && snap.byID[id] != nil
+}
+
 // dropForgotten applies the receipts of the folder holding a capsule file, so
 // show/list/find on an old volume inside the vault folder agree with the vault.
 func dropForgotten(path string, key [32]byte, rows []record) []record {
@@ -107,7 +113,7 @@ func dropForgotten(path string, key [32]byte, rows []record) []record {
 		hit := forgotten.hides(r["id"], fileHash)
 		if hit {
 			ids = append(ids, r["id"])
-			unverified = unverified || !forgotten.covers(r["id"])
+			unverified = unverified || !forgotten.covers(r["id"]) || readableIn(dir, key, r["id"])
 		}
 		return hit
 	})

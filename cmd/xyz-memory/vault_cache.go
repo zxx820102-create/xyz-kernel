@@ -31,7 +31,7 @@ type vaultSnapshot struct {
 	// found in a volume (say, a restored old copy) to those volume names.
 	forgotten  *forgottenSet
 	hidden     map[string][]string
-	unverified map[string]bool // hidden IDs forgotten by an older build
+	unverified map[string]bool // hidden IDs whose hint needs resavedCaveat
 	receiptErr bool
 	byID       map[string]record
 	volOf      map[string]string
@@ -190,6 +190,13 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 			for t := range toks {
 				snap.docFreq[t]++
 			}
+		}
+	}
+	// A readable copy elsewhere (say, the note saved again) would be deleted
+	// too by a forget aimed at the hidden one.
+	for id := range snap.hidden {
+		if snap.byID[id] != nil {
+			snap.unverified[id] = true
 		}
 	}
 	if len(snap.byID) > 0 {
