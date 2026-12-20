@@ -50,12 +50,12 @@ func TestForgetEncryptedReceipt(t *testing.T) {
 	if bytes.Contains(plain, []byte(id)) || bytes.Contains(plain, []byte(hex.EncodeToString(hash[:]))) {
 		t.Fatal("unkeyed ID inside receipt")
 	}
-	if f.cli(t, "--verify-receipt") != "1\n" {
+	if f.cli(t, "--verify-receipt") != receiptResultText(true) {
 		t.Fatal("owner could not match receipt")
 	}
 	other := f
 	other.rows = []record{nil, f.rows[0]}
-	if other.cli(t, "--verify-receipt") != "0\n" || !reflect.DeepEqual(files, forgetFiles(t, f.dir)) {
+	if other.cli(t, "--verify-receipt") != receiptResultText(false) || !reflect.DeepEqual(files, forgetFiles(t, f.dir)) {
 		t.Fatal("verification wrote or returned a false match")
 	}
 }
@@ -73,7 +73,7 @@ func TestForgetLegacyReceipt(t *testing.T) {
 	previous := f
 	previous.rows = []record{nil, old}
 	before := forgetFiles(t, f.dir)
-	if previous.cli(t, "--verify-receipt") != "1\n" || !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
+	if previous.cli(t, "--verify-receipt") != receiptResultText(true) || !reflect.DeepEqual(before, forgetFiles(t, f.dir)) {
 		t.Fatal("legacy verification must be read-only")
 	}
 	f.cli(t, "--yes")
@@ -85,7 +85,7 @@ func TestForgetLegacyReceipt(t *testing.T) {
 	if err != nil || bytes.Count(b, []byte("\n")) != 2 || bytes.Contains(b, []byte(oldHash)) || !bytes.Contains(b, []byte(testReceiptMAC(f.key, "legacy", oldHash))) || !bytes.Contains(b, []byte("2026-01-01T00:00:00Z")) {
 		t.Fatal("failed to migrate old event with a keyed tag and its original time")
 	}
-	if previous.cli(t, "--verify-receipt") != "1\n" || f.cli(t, "--verify-receipt") != "1\n" {
+	if previous.cli(t, "--verify-receipt") != receiptResultText(true) || f.cli(t, "--verify-receipt") != receiptResultText(true) {
 		t.Fatal("old and new formats must both match")
 	}
 	after := forgetFiles(t, f.dir)
@@ -121,7 +121,7 @@ func TestForgetResumeMigration(t *testing.T) {
 				}
 			}
 			f.cli(t, "--yes")
-			if f.cli(t, "--verify-receipt") != "1\n" {
+			if f.cli(t, "--verify-receipt") != receiptResultText(true) {
 				t.Fatal("new entry lost")
 			}
 			if ok, err := verifyForgetReceipt(f.dir, f.key, old["id"]); err != nil || !ok {
@@ -143,7 +143,7 @@ func TestForgetResumeMigration(t *testing.T) {
 
 func TestForgetInvalidReceiptStopsBeforeWriting(t *testing.T) {
 	f := newForgetFixture(t)
-	if f.cli(t, "--verify-receipt") != "0\n" {
+	if f.cli(t, "--verify-receipt") != receiptResultText(false) {
 		t.Fatal("unexpected match without receipts")
 	}
 	f.cli(t, "--yes")

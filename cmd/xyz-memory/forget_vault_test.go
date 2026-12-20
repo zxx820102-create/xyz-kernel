@@ -35,7 +35,7 @@ func TestForgetAcrossVolumes(t *testing.T) {
 	if err != nil || len(snap.byID) != 3 || snap.byID[id] == nil {
 		t.Fatalf("duplicate ID not coalesced: %v", err)
 	}
-	if f.cli(t, "--yes") != "1\n" {
+	if f.cli(t, "--yes") != forgetResultText(1, true) {
 		t.Fatal("expected one logical deletion across two volumes")
 	}
 	after := forgetFiles(t, f.dir)
@@ -157,7 +157,7 @@ func TestForgetDefaultAndInvalid(t *testing.T) {
 	}
 	var out bytes.Buffer
 	args := []string{"forget", row["id"]}
-	if err := run(args, nil, &out, false, false); err != nil || !strings.Contains(out.String(), row["id"]) {
+	if err := run(args, nil, &out, false, false); !errors.Is(err, errForgetPending) || !strings.Contains(out.String(), row["id"]) {
 		t.Fatalf("default preview: %v", err)
 	}
 	if err := run(append(args, "--yes"), nil, io.Discard, false, false); err != nil {

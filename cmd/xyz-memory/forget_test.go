@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +45,8 @@ func (f forgetFixture) cli(t *testing.T, flags ...string) string {
 	t.Helper()
 	var out bytes.Buffer
 	args := []string{"forget", f.rows[1]["id"], "--key", f.keyPath, "--dir", f.dir}
-	if err := run(append(args, flags...), strings.NewReader(""), &out, false, false); err != nil {
+	err := run(append(args, flags...), strings.NewReader(""), &out, false, false)
+	if err != nil && !(errors.Is(err, errForgetPending) && !slices.Contains(flags, "--yes")) {
 		t.Fatalf("forget %v: %v", flags, err)
 	}
 	return out.String()
@@ -98,7 +101,7 @@ func TestForgetVolumeAndReceipt(t *testing.T) {
 		t.Fatal("preview wrote to the vault")
 	}
 	f.checkViews(t, true)
-	if f.cli(t, "--yes") != "1\n" {
+	if f.cli(t, "--yes") != forgetResultText(1, true) {
 		t.Fatal("expected one logical deletion")
 	}
 	after := forgetFiles(t, f.dir)
@@ -109,7 +112,7 @@ func TestForgetVolumeAndReceipt(t *testing.T) {
 	f.checkViews(t, false)
 	f.checkDisk(t, old[vol], after)
 	f.checkReceipt(t)
-	if f.cli(t, "--yes") != "0\n" || f.cli(t) != "0\n" {
+	if f.cli(t, "--yes") != forgetResultText(0, true) || f.cli(t) != forgetAbsentPreview+"\n" {
 		t.Fatal("a forgotten ID should be absent on repeat and preview")
 	}
 	if !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
