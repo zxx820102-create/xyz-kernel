@@ -1,21 +1,46 @@
 <div align="center">
 
-# XYZ Kernel (`xyz-kernel`)
+# XYZ · 星际疗愈
 
-### 本地加密 AI 主权记忆 · 面向人类命运共同体的共同进化内核
+**XYZ 是一个人的加密记忆保险箱的开源内核；「星际疗愈」是建立在它上面、给人用的 APP。**
 
-[English](README.md) · **简体中文** · [Discussions 讨论区](https://github.com/zxx820102-create/xyz-kernel/discussions) · [新手任务 Issues](https://github.com/zxx820102-create/xyz-kernel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [llms.txt](llms.txt)
+[English](README.md) · **简体中文** · [llms.txt](llms.txt) · [参与共建](CONTRIBUTING.md) · [官网](https://uvwxyz.cc.cd/)
 
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
 [![Zero Deps](https://img.shields.io/badge/Go_外部依赖-0_个-0e8a16.svg)](go.mod)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-*让每一个人真正拥有自己跨越不同 AI 与设备的一生记忆；让一个人踩过的坑全人类不再重踩，一个人点亮的光 83 亿人都能和平借光。*
-
-**这是什么？** 一个免费开源的小工具：把你和各种 AI 的聊天记录、笔记收进你自己电脑上的一个加密文件夹，换 AI 也能带着走。官网：[uvwxyz.cc.cd](https://uvwxyz.cc.cd/)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 </div>
+
+- **给谁**：想把自己的笔记、和各家 AI 的聊天记录、想留住的话存在自己电脑上的人；也给想在它上面做工具的开发者和 AI。
+- **能做什么**：把 ChatGPT、Claude 等的导出和你自己的笔记收进一个加密库，在本机搜；需要时只把你挑的那几条交给 AI。
+- **东西存哪、谁能看**：存在你这台电脑的一个加密文件夹里（AES-256-GCM），记忆室只在本机 `127.0.0.1` 打开。钥匙 `owner.key` 是同一台电脑上的一个文件，没有口令：能读你这个账户文件的人或程序也能打开，丢了钥匙就再也打不开，所以要备份钥匙。你让 AI 读到的那几条，会发给那家 AI 公司。
+
+现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
+
+**安装（macOS / Linux，一行）**：下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
+```
+
+然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份。Windows 请[下载 .exe](#下载现成程序)。alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`，这三个需要从源码构建（Go ≥ 1.22：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。已装过 alpha.3 再装会被拦下（它认不出旧版），确认替换就把结尾改成 `| bash -s -- --force`。
+
+**名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变。
+
+开发者细节从这里往下。
+
+---
+
+## 一眼看懂：今天的割裂 AI vs 用上 XYZ 之后
+
+| 今天的割裂 AI 体验 | 用上 `xyz-kernel` 之后 |
+| :--- | :--- |
+| 记忆分散锁死在 ChatGPT、Claude、DeepSeek、Kimi、通义千问、豆包、Grok、Cursor 各自云端 | 本地 AES-256-GCM 自动多卷加密（`.xyze`），密钥归本人，断网也能搜，永不绑定单一公司 |
+| 每次换新模型或新窗口，都要从头反复解释自己的背景和决定 | 本地只读 **MCP 接口** + 一键**脱敏安全交接摘录**，只把你点头的内容秒带到任何新 AI |
+| 多个 Agent 改代码容易互相覆盖、退步、或者靠感觉自夸“变好了” | **防伪证据电路**（`make evidence`）+ **诚实 A/B 对照** + **三层螺旋路由**，没变好就拒收并留存失败教训 |
+| 可靠性只能盲信某家公司的口头承诺 | **0 第三方 Go 依赖** + 四语言独立 `.xyz` v2.0 验真（Go / Python / 零 Crate Rust / 离线浏览器） |
 
 ---
 
@@ -28,15 +53,6 @@
 
 [读数怎么算](docs/cosmos-status.md) · [读宇宙卷](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [一起核一句原文](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ 官网](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
-
-## 一眼看懂：今天的割裂 AI vs 用上 XYZ 之后
-
-| 今天的割裂 AI 体验 | 用上 `xyz-kernel` 之后 |
-| :--- | :--- |
-| 记忆分散锁死在 ChatGPT、Claude、DeepSeek、Kimi、通义千问、豆包、Grok、Cursor 各自云端 | 本地 AES-256-GCM 自动多卷加密（`.xyze`），密钥归本人，断网也能搜，永不绑定单一公司 |
-| 每次换新模型或新窗口，都要从头反复解释自己的背景和决定 | 本地只读 **MCP 接口** + 一键**脱敏安全交接摘录**，只把你点头的内容秒带到任何新 AI |
-| 多个 Agent 改代码容易互相覆盖、退步、或者靠感觉自夸“变好了” | **防伪证据电路**（`make evidence`）+ **诚实 A/B 对照** + **三层螺旋路由**，没变好就拒收并留存失败教训 |
-| 可靠性只能盲信某家公司的口头承诺 | **0 第三方 Go 依赖** + 四语言独立 `.xyz` v2.0 验真（Go / Python / 零 Crate Rust / 离线浏览器） |
 
 ---
 
@@ -56,25 +72,10 @@ XYZ 是一座无国界、零抽成、离网可用的公共数字底座，沿着�
 `xyz-kernel` 用一套零第三方依赖的开源底座，给你四条实打实的保障：
 - **记得住、找得到（`xyz-memory`）**：支持把 ChatGPT、Claude、Claude Code、Codex 与纯文本笔记导入本地 AES-256-GCM 加密的多卷 `.xyze` 记忆库（自动分卷 `vol-0001.xyze`…），跨卷毫秒检索，保留来源证据去重。
 - **到处验得真（`.xyz` v2.0）**：标准开放容器格式，由 Go、Python、零第三方库 Rust 与离线浏览器 Web Crypto 四套独立实现逐比特一致验真，并支持 Ed25519 签名与防解压炸弹保护。
-- **真由本人做主**：主权记忆室严格只绑本机 `127.0.0.1`、带随机 `HttpOnly` 口令，支持勾选条目一键生成脱敏摘录或经验胶囊（自动遮蔽邮箱、本机路径与手机号），原件永远不离开你的电脑。
+- **真由本人做主**：主权记忆室严格只绑本机 `127.0.0.1`、带随机 `HttpOnly` 口令，支持勾选条目一键生成脱敏摘录或经验胶囊（自动遮蔽邮箱、本机路径与手机号），库文件留在你的电脑上；你复制出去或让 AI 读到的内容，就离开了本机。
 - **越用越好、不把系统改崩（小 / 中 / 大 XYZ 三层螺旋）**：个人节点自由演化，只向上共享经过脱敏且带证伪反例的经验胶囊；进入公共主干前必须过非作者复核、真实 A/B 对照与防伪回归电路（`make evidence`）。
 
 - **为什么区分 `.xyz` 与 `.xyze`？** 两者底层是**同一套 `.xyz` 胶囊格式**；`.xyze`（`E` = Encrypted 加密）只是在最外层加了 AES-256-GCM 锁并用扩展名做**肉眼防呆**——让你一眼分清“可以公开分享验真的 `.xyz`”和“绝对私密锁在本地的 `.xyze`”，绝不会手滑发错。
-
----
-
-## 你是谁？选一条最顺手的路径进入
-
-| 你的角色与意图 | 30 秒直接做什么 | 你会立刻得到什么 |
-| :--- | :--- | :--- |
-| **普通人 / 不会写代码** | 只想验真：单独保存 [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) 这一个文件（在仓库的 `verifiers/web/` 文件夹里，不在根目录），双击即可离线打开。想留住记忆：按[下载现成程序](#下载现成程序)里的对照表下载一个文件，在终端里运行它，例如 `./xyz-memory-darwin-arm64 start`。alpha.2 及更早的包没有 `start` 和 `key-split`，请不要用 | 不用装 Go，本机打开网页就能拖入笔记、加密保存与验真 |
-| **会写代码的人** | 装好 [Go ≥ 1.22](https://go.dev/dl/)，运行 `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start`（程序会装到 `$(go env GOPATH)/bin`） | 用最新源码，同一个记忆室 |
-| **AI 重度用户（ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok）** | 跑 `xyz-memory start` 拖入导出记录，或在本地客户端贴入下方 5 行 MCP 配置 | 跨平台加密记忆随时秒搜，换模型不失忆，一键复制安全交接摘录 |
-| **AI 智能体 / 编程 Agent** | 先读 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)，再跑 `make next` 与 `./bin/xyz-hyper hotspot` | 秒级领到不撞车的隔离工作树任务，自动避开噪音热点，靠 `make evidence` 自证 |
-| **查传导链的人** | 先 `make build`，再运行 `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv`（[合成示例](kernel/chain/README.md#human-reach)） | 看正典 B 图从根能到哪些人步终点，对照旧表沿上条回到 Z0 的结果 |
-| **想 Fork 造行业版 / 团队中 XYZ** | Fork 本仓，按自己行业定制界面或适配器，底层继续沿用 `.xyz` v2.0 与 `.xyze` 协议 | 自主演化不卡壳，好方法提炼成脱敏经验胶囊通过 PR 反哺大 XYZ |
-| **安全研究员 / 系统架构师** | 直接跑 `make ci-local` 与 `bash scripts/family_handoff.sh`，抽查源码与 4 语言篡改对拍 | 不用听宣传，亲自在本地复现全部反例、模糊测试与零依赖安全边界 |
-| **非技术共建者 / 星际疗愈同行者** | 前往 GitHub **Discussions** 提真实体验反馈、翻译其他语言首页、试用 `/sanctuary` 极简静室 | 帮这套底座真正做到普通人好用、温暖、有尊严 |
 
 ---
 
@@ -196,7 +197,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 
 ## 怎样接进你正在用的各种 AI（Claude / Cursor / Antigravity / Codex / Grok / Muse）？
 
-- **支持 MCP 的本地 AI 客户端**（Claude Desktop、Cursor、Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等）：`xyz-memory` 内置零依赖只读 MCP 协议服务，填一段极简配置就能让 AI 在本机直接搜索你的加密 `.xyze` 卷（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
+- **支持 MCP 的本地 AI 客户端**（Claude Desktop、Cursor、Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等）：`xyz-memory` 内置零依赖只读 MCP 协议服务，填一段极简配置就能让 AI 搜索你的加密 `.xyze` 卷。库文件留在本机，但每次搜到的原文都会交给 AI 客户端，客户端用的是云端模型时就会发给那家公司（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
 ```json
 {
   "mcpServers": {
@@ -257,3 +258,12 @@ make ci-local
 - 起步请读 [AGENTS.md](AGENTS.md)、[docs/START-HERE.md](docs/START-HERE.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 硬红线：`go.mod` 保持 **0 第三方依赖**、`doctor --all` 保持 **0 告警**、`deadcode` 保持 **0 不可达函数**、**0 隐私泄露**。
 - 延伸文档：[docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md)、[SECURITY.md](SECURITY.md)。
+
+---
+
+## 更多
+
+- [docs/PATHS.md](docs/PATHS.md)：从哪开始——按角色的导航表（普通人、开发者、AI 智能体）。
+- [CONTRIBUTING.md](CONTRIBUTING.md)：5 分钟跑起来、新手任务在哪、给 AI 助手的规矩、参与公共数据的规则。
+- [llms.txt](llms.txt)：给 AI 助手看的短版。
+- 许可：代码 [Apache-2.0](LICENSE)；公共数据（138 亿年链、人类进展图谱）CC BY-SA 4.0；个人记忆属于本人、不授权。详见 [DATA-LICENSE.md](DATA-LICENSE.md)。
