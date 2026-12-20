@@ -9,7 +9,7 @@
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
 [![Zero Deps](https://img.shields.io/badge/Go_外部依赖-0_个-0e8a16.svg)](go.mod)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 *让每一个人真正拥有自己跨越不同 AI 与设备的一生记忆；让一个人踩过的坑全人类不再重踩，一个人点亮的光 83 亿人都能和平借光。*
 

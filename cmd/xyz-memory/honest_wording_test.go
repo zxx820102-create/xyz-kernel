@@ -66,3 +66,24 @@ func TestCapabilityCardHonest(t *testing.T) {
 		t.Errorf("card does not match behavior: %v", c)
 	}
 }
+
+// LICENSE is the source of truth; the README badges must name the same license.
+func TestReadmeLicenseBadgeMatchesLicense(t *testing.T) {
+	lic, err := os.ReadFile("../../LICENSE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(strings.TrimSpace(string(lic)), "Apache License\nVersion 2.0") {
+		t.Fatal("LICENSE is no longer Apache-2.0; update this test and the badges together")
+	}
+	const badge = "[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)"
+	for _, name := range []string{"../../README.md", "../../README.zh-CN.md"} {
+		raw, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), badge) || strings.Contains(string(raw), "License-MIT") {
+			t.Errorf("%s license badge does not match LICENSE", name)
+		}
+	}
+}
