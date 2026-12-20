@@ -22,6 +22,8 @@ const (
 	studioCookieName = "xyz_memory_studio"
 	maxStudioImport  = 8 << 20
 	maxStudioForget  = 1 << 10
+	// 候选措辞
+	studioUnauthorized = "没有登录：请双击桌面上的图标重新打开；用命令行的，请用终端里打印的那个链接。\nNot signed in: double-click the desktop icon again; on the command line, use the link printed in the terminal."
 )
 
 func isLoopbackAddr(addr string) bool {
@@ -65,7 +67,7 @@ func handleStudioRoot(token string) http.HandlerFunc {
 			return
 		}
 		if !studioAuthed(r, token) {
-			http.Error(w, "请使用终端打印的带口令链接打开主权记忆室", http.StatusUnauthorized)
+			http.Error(w, studioUnauthorized, http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -342,16 +344,30 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	if defaultPort {
 		writeStudioSession(dir, url, tok)
 	}
-	fmt.Fprintf(out, "XYZ 主权记忆室已就绪（仅本机）：%s\n", url)
-	if autoOpen {
-		_ = openBrowserFn(url)
-	}
+	announceStudio(out, url, "XYZ 主权记忆室已就绪（仅本机）：%s\n", launcherReady, autoOpen)
 	srv := &http.Server{
 		Handler:                      newStudioHandler(dir, key, tok),
 		ReadHeaderTimeout:            10 * time.Second,
 		DisableGeneralOptionsHandler: true, // route OPTIONS * through the Host check
 	}
 	return srv, ln, nil
+}
+
+// announceStudio keeps the token URL off the screen in launch mode (RED P1-4).
+// In launch mode it opens first, then prints exactly one line that matches the result.
+func announceStudio(out io.Writer, url, cliLine, launchLine string, autoOpen bool) {
+	if !launchMode() {
+		fmt.Fprintf(out, cliLine, url)
+		if autoOpen {
+			_ = openBrowserFn(url)
+		}
+		return
+	}
+	if autoOpen && openBrowserFn(url) == nil {
+		fmt.Fprintln(out, launchLine)
+	} else {
+		fmt.Fprintln(out, launcherOpenFailed)
+	}
 }
 
 func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) error {
