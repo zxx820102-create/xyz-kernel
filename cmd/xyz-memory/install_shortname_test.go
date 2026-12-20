@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// 短名 xyz：装好 xyz-memory 后，只有在 xyz 没被任何东西占用时才建 xyz -> xyz-memory 链接；
+// 短名 xyz：装好 xyz-memory 后，只有在 xyz 没被占用时才建 xyz -> xyz-memory 链接（rc 扫描只是提示用）；
 // 绝不覆盖已有程序，绝不改 shell 配置。每个夹具一个假 HOME，PATH 只放系统目录，
 // 免得本机已有的 xyz（例如 ~/bin/xyz）让结果因机器而异。
 func TestInstallShortName(t *testing.T) {
@@ -140,6 +140,12 @@ func TestInstallShortName(t *testing.T) {
 		{".config/fish/conf.d/my.fish", "alias xyz foo\n"},
 		{".zshrc", "\\alias xyz=foo\n"},
 		{".zshrc", "abbr xyz=\"git status\"\n"},
+		// REVIEW-name-r3-2：bash 自己读的 .bash_login、fish 3.0–3.5 存通用缩写的 fish_variables、
+		// 带参数选项的 fish abbr、zsh-abbr 存档里名字带引号。
+		{".bash_login", "alias xyz=foo\n"},
+		{".config/fish/fish_variables", "# This file contains fish universal variable definitions.\n# VERSION: 3.0\nSETUVAR _fish_abbr_xyz:git\\x20status\n"},
+		{".config/fish/config.fish", "abbr --add --position anywhere xyz ls\n"},
+		{".zshrc", "abbr \"xyz\"=\"git status\"\n"},
 	}
 	for i, c := range rcCases {
 		rc, body := c.rc, c.body
@@ -179,6 +185,7 @@ func TestInstallShortName(t *testing.T) {
 		home := newHome(t)
 		write(t, filepath.Join(home, ".zshrc"), "alias xyz-memory=true\nalias xyzw=true\n# alias xyz=old\nalias 'xyzw=1'\nalias xyz-dash=\"bash x\"\n"+
 			"  # alias xyz=old\n# [ -x x ] && alias xyz=foo\n\t# if true; then alias xyz=foo; fi\nunalias xyz\nalias foo=xyz\nmy_xyz() { :; }\n")
+		write(t, filepath.Join(home, ".config", "fish", "fish_variables"), "SETUVAR _fish_abbr_xyzz:x\nSETUVAR fish_greeting:xyz\n")
 		if out, err := install(t, home, "", false); err != nil {
 			t.Fatalf("%v, %s", err, out)
 		}
@@ -207,6 +214,23 @@ func TestInstallShortName(t *testing.T) {
 		out, err := install(t, home, "", false)
 		noXYZ(t, home)
 		if err != nil || !strings.Contains(out, filepath.Join(xdg, "fish", "conf.d", "a.fish")) {
+			t.Fatalf("%v, %s", err, out)
+		}
+	})
+
+	// fish 的 functions/xyz.fish 是悬空链接（dotfiles 盘没挂上）：挂上后 fish 就有 xyz 函数。
+	t.Run("dangling fish functions/xyz.fish keeps xyz", func(t *testing.T) {
+		home := newHome(t)
+		fn := filepath.Join(home, ".config", "fish", "functions", "xyz.fish")
+		if err := os.MkdirAll(filepath.Dir(fn), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(home, "unmounted", "xyz.fish"), fn); err != nil {
+			t.Fatal(err)
+		}
+		out, err := install(t, home, "", false)
+		noXYZ(t, home)
+		if err != nil || !strings.Contains(out, fn) {
 			t.Fatalf("%v, %s", err, out)
 		}
 	})

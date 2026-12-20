@@ -77,13 +77,15 @@ fetch() {
 
 # 短名 xyz：装好后，只在没有任何东西已经叫 xyz 时才建 xyz -> xyz-memory（相对链接，不加 -f）。
 # 打印 ours（已是指向 xyz-memory 的链接）、第一个占用者，或什么都不打印。
+# 安全只靠两条：ln -s 不加 -f（绝不覆盖已有文件）；PATH 里已有 xyz（含悬空链接）就不建。
+# 读 shell 配置只是提示用：alias/函数在交互 shell 里本来就压过 PATH，认漏了也劫持不了它们。
 # shell 配置文件只用 grep 读，不执行、不修改；那里的 alias 用 command -v 看不到。
 # Short name xyz, made only when nothing else answers to xyz; rc files are only grepped.
 # 认得出的 alias 写法 / Alias forms caught: alias xyz=…, alias 'xyz=…', alias "xyz=…", alias a=b xyz=…, fish alias xyz '…'，
 # 不在行首也算（[ -x … ] && alias xyz=…、then alias xyz=…、A=1; alias xyz=…）；# 开头的注释行不算。
 # 名字带引号（alias "xyz"=…、alias 'xyz'='…'）、\alias xyz=…、zsh-abbr 的 abbr xyz=… 也算。
 # 宽一点不要紧：认错只会少建一个短名，不碰用户的任何东西。读不了的配置文件也当作已占用。
-XYZ_RC_RE='(^|[\\;&|({[:space:]])(alias[[:space:]](.*[[:space:]])?["'"'"']?xyz["'"'"']?=|alias([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+["'"'"']?xyz([[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{(]|$)|abbr([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([=[:space:]]|$))'
+XYZ_RC_RE='(^|[\\;&|({[:space:]])(alias[[:space:]](.*[[:space:]])?["'"'"']?xyz["'"'"']?=|alias([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+["'"'"']?xyz([[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{(]|$)|abbr([[:space:]]+[^[:space:]]+)*[[:space:]]+["'"'"']?xyz["'"'"']?([=[:space:]]|$)|SETUVAR([[:space:]]+--export)?[[:space:]]+_fish_abbr_xyz:)'
 xyz_taken_by() {
   xl="$INSTALL_DIR/xyz"
   if [ -L "$xl" ]; then
@@ -100,15 +102,15 @@ xyz_taken_by() {
   done
   if xf=$(command -v xyz 2>/dev/null); then say "$xf (a command or shell function named xyz)"; return 0; fi
   xz="${ZDOTDIR:-$HOME}"; xc="${XDG_CONFIG_HOME:-$HOME/.config}"
-  for xr in "$xz/.zshrc" "$xz/.zprofile" "$xz/.zshenv" "$xz/.zlogin" "$HOME/.bashrc" "$HOME/.bash_profile" \
-    "$HOME/.bash_aliases" "$HOME/.profile" "$xc/fish/config.fish" "$xc"/fish/conf.d/*.fish; do
+  for xr in "$xz/.zshrc" "$xz/.zprofile" "$xz/.zshenv" "$xz/.zlogin" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" \
+    "$HOME/.bash_aliases" "$HOME/.profile" "$xc/fish/config.fish" "$xc/fish/fish_variables" "$xc"/fish/conf.d/*.fish; do
     [ -f "$xr" ] || continue
     if [ ! -r "$xr" ]; then say "$xr (could not read it)"; return 0; fi
     # 先滤掉注释行再数；grep -c 数到 0 时退出码是 1，set -e 下用 || 兜住。
     xn=$(grep -Ev '^[[:space:]]*#' "$xr" 2>/dev/null | grep -Ec "$XYZ_RC_RE") || xn=0
     if [ "$xn" != 0 ]; then say "$xr (alias or function)"; return 0; fi
   done
-  if [ -e "$xc/fish/functions/xyz.fish" ]; then say "$xc/fish/functions/xyz.fish"; fi
+  if [ -e "$xc/fish/functions/xyz.fish" ] || [ -L "$xc/fish/functions/xyz.fish" ]; then say "$xc/fish/functions/xyz.fish"; fi
   return 0
 }
 
