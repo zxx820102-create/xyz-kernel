@@ -53,7 +53,7 @@ func merge(o options, key [32]byte, a []record) ([]record, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := combine(a, b)
+	rows, err := combine(a, dropForgotten(o.with, key, b))
 	if err != nil {
 		return nil, err
 	}

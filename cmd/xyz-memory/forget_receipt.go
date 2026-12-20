@@ -24,12 +24,62 @@ type forgetReceipt struct {
 
 // Use independent domains for current IDs and legacy digests. Neither
 // child key is used for volume encryption or stored on disk.
-func receiptTag(key [32]byte, purpose, input string) string {
+func receiptChild(key [32]byte, purpose string) []byte {
 	derive := hmac.New(sha256.New, key[:])
 	derive.Write([]byte("xyz-memory/forget/" + purpose + "/v1"))
-	mac := hmac.New(sha256.New, derive.Sum(nil))
+	return derive.Sum(nil)
+}
+
+func childTag(child []byte, input string) string {
+	mac := hmac.New(sha256.New, child)
 	mac.Write([]byte(input))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func receiptTag(key [32]byte, purpose, input string) string {
+	return childTag(receiptChild(key, purpose), input)
+}
+
+// forgottenSet matches IDs against receipt rows. Like the receipt, it holds
+// only keyed tags (and the two child keys in memory), never an ID or text.
+type forgottenSet struct {
+	idKey, legacyKey []byte
+	tags             map[string]bool
+}
+
+func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
+	if len(rows) == 0 {
+		return nil
+	}
+	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), tags: map[string]bool{}}
+	for _, r := range rows {
+		if r.IDMAC != "" {
+			s.tags["id:"+r.IDMAC] = true
+		} else {
+			s.tags["legacy:"+r.LegacyMAC] = true
+		}
+	}
+	return s
+}
+
+// loadForgotten returns nil, nil when the vault has no receipt.
+func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
+	rows, err := readForgetReceipts(dir, key)
+	if err != nil {
+		return nil, err
+	}
+	return newForgottenSet(key, rows), nil
+}
+
+func (s *forgottenSet) has(id string) bool {
+	if s == nil {
+		return false
+	}
+	if s.tags["id:"+childTag(s.idKey, id)] {
+		return true
+	}
+	sum := sha256.Sum256([]byte(id))
+	return s.tags["legacy:"+childTag(s.legacyKey, hex.EncodeToString(sum[:]))]
 }
 
 func decodeReceipt(line []byte, key [32]byte, legacy bool) (forgetReceipt, error) {

@@ -1,0 +1,85 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// warnOut receives notices that must not change parseable stdout lines.
+var warnOut io.Writer = os.Stderr
+
+// staleVolume names a volume that still holds forgotten records, such as an
+// old copy put back after forget. Its records are never returned.
+type staleVolume struct {
+	Volume string   `json:"volume"`
+	IDs    []string `json:"ids"`
+}
+
+func (s *vaultSnapshot) staleVolumes() []staleVolume {
+	byVol := map[string][]string{}
+	for id, vols := range s.hidden {
+		for _, v := range vols {
+			byVol[v] = append(byVol[v], id)
+		}
+	}
+	out := make([]staleVolume, 0, len(byVol))
+	for v, ids := range byVol {
+		slices.Sort(ids)
+		out = append(out, staleVolume{Volume: v, IDs: ids})
+	}
+	slices.SortFunc(out, func(a, b staleVolume) int { return strings.Compare(a.Volume, b.Volume) })
+	return out
+}
+
+// 候选措辞，待 Zack 定。
+const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
+
+func staleNotice(vols []staleVolume, receiptErr bool) string {
+	var b strings.Builder
+	if receiptErr {
+		b.WriteString(receiptUnreadableNotice)
+	}
+	for _, v := range vols {
+		for _, id := range v.IDs {
+			// 候选措辞，待 Zack 定。
+			fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉（xyz-memory forget %s）。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it (xyz-memory forget %s). That content is not shown.\n", v.Volume, id, v.Volume, id)
+		}
+	}
+	return b.String()
+}
+
+// 候选措辞，待 Zack 定。
+func forgottenCopyPreview(id string, vols []string) string {
+	names := strings.Join(vols, "、")
+	return fmt.Sprintf("id=%s\n这条已经忘记过，但旧卷 %s 里还留着一份（读的时候不会显示）。 / This memory was already forgotten, but an old volume (%s) still holds a copy (it is not shown).\n%s\n", id, names, names, forgetWarning)
+}
+
+// dropForgotten applies the receipts of the folder holding a capsule file, so
+// show/list/find on an old volume inside the vault folder agree with the vault.
+func dropForgotten(path string, key [32]byte, rows []record) []record {
+	dir := filepath.Dir(path)
+	if receiptStamp(dir) == [2]os.FileInfo{} {
+		return rows
+	}
+	forgotten, err := loadForgotten(dir, key)
+	if err != nil {
+		fmt.Fprint(warnOut, receiptUnreadableNotice)
+		return rows
+	}
+	var ids []string
+	kept := slices.DeleteFunc(rows, func(r record) bool {
+		hit := forgotten.has(r["id"])
+		if hit {
+			ids = append(ids, r["id"])
+		}
+		return hit
+	})
+	if len(ids) > 0 {
+		fmt.Fprint(warnOut, staleNotice([]staleVolume{{Volume: filepath.Base(path), IDs: ids}}, false))
+	}
+	return kept
+}

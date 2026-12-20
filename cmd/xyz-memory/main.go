@@ -180,6 +180,9 @@ func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.command != "import" {
+		rows = dropForgotten(o.in, key, rows)
+	}
 	if o.command == "import" {
 		if len(rows) == 0 {
 			return nil, errFormat

@@ -45,6 +45,10 @@ type vaultSearchResult struct {
 	Matches  []vaultSearchItem `json:"matches"`
 	Matched  int               `json:"matched,omitempty"` // matches before the limit cut
 	Undated  int               `json:"undated,omitempty"` // matches left out of a date window: volume has no time
+	// Only present when an old volume holds forgotten content or the receipt
+	// could not be checked; forgotten records are never in Matches or Total.
+	StaleVolumes       []staleVolume `json:"stale_volumes,omitempty"`
+	ReceiptsUnreadable bool          `json:"receipts_unreadable,omitempty"`
 }
 
 func listVaultVolumes(dir string) ([]string, error) {
@@ -102,14 +106,20 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 	if err = core.MkdirPrivate(dir); err != nil {
 		return 0, 0, 0, errPublish
 	}
-	existing, _, _, err := loadAllVolumeRecords(dir, key)
+	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		return 0, 0, 0, err
 	}
+	existing := maps.Clone(snap.byID)
 	var fresh []record
 	for _, r := range incoming {
 		if !r.valid() {
 			return 0, 0, 0, errFormat
+		}
+		// Writing a forgotten ID would add a record no read path returns.
+		if snap.forgotten.has(r["id"]) {
+			skipped++
+			continue
 		}
 		if prev, exists := existing[r["id"]]; exists {
 			if !sameRecord(prev, r) {
@@ -156,10 +166,12 @@ func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
 	bySource := make(map[string]int, len(snap.bySource))
 	maps.Copy(bySource, snap.bySource)
 	return vaultSearchResult{
-		Volumes:  snap.volCount,
-		Total:    len(snap.byID),
-		BySource: bySource,
-		Matches:  []vaultSearchItem{},
+		Volumes:            snap.volCount,
+		Total:              len(snap.byID),
+		BySource:           bySource,
+		Matches:            []vaultSearchItem{},
+		StaleVolumes:       snap.staleVolumes(),
+		ReceiptsUnreadable: snap.receiptErr,
 	}, nil
 }
 
@@ -174,10 +186,12 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 	bySource := make(map[string]int, len(snap.bySource))
 	maps.Copy(bySource, snap.bySource)
 	res := vaultSearchResult{
-		Volumes:  snap.volCount,
-		Total:    len(snap.byID),
-		BySource: bySource,
-		Matches:  []vaultSearchItem{},
+		Volumes:            snap.volCount,
+		Total:              len(snap.byID),
+		BySource:           bySource,
+		Matches:            []vaultSearchItem{},
+		StaleVolumes:       snap.staleVolumes(),
+		ReceiptsUnreadable: snap.receiptErr,
 	}
 	q := strings.ToLower(strings.TrimSpace(query))
 	sf := strings.TrimSpace(sourceFilter)
@@ -342,6 +356,8 @@ func runStatsDir(dir string, key [32]byte, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total)
+	if _, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total); err == nil {
+		fmt.Fprint(warnOut, staleNotice(res.StaleVolumes, res.ReceiptsUnreadable))
+	}
 	return err
 }

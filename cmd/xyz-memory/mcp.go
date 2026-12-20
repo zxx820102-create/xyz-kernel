@@ -181,7 +181,11 @@ func dispatchMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath 
 		if err != nil {
 			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
-		summary, _ := json.Marshal(map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource})
+		stats := map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource}
+		if n := staleNotice(res.StaleVolumes, res.ReceiptsUnreadable); n != "" {
+			stats["notice"] = n
+		}
+		summary, _ := json.Marshal(stats)
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
 	case "xyz_memory_search":
 		if mcpQueryTooShort(query) {
@@ -208,6 +212,7 @@ func dispatchMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath 
 			}
 			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, recordID, m.Text)
 		}
+		b.WriteString(staleNotice(res.StaleVolumes, res.ReceiptsUnreadable))
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": b.String()}}}}
 	case "xyz_cosmos_reach":
 		if cosmosPath == "" {

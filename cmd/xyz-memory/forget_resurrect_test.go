@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -64,6 +65,25 @@ func assertStaysForgotten(t *testing.T, f forgetFixture, gone record) {
 	}
 }
 
+// captureWarn swaps the notice writer for the duration of a test.
+func captureWarn(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	prev := warnOut
+	warnOut = &buf
+	t.Cleanup(func() { warnOut = prev })
+	return &buf
+}
+
+func statsCLI(t *testing.T, f forgetFixture) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := run([]string{"stats-dir", "--key", f.keyPath, "--dir", f.dir}, nil, &out, false, false); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
 func TestForgetResurrectedVolumeStaysForgotten(t *testing.T) {
 	f := newForgetFixture(t)
 	gone := f.rows[1]
@@ -72,9 +92,22 @@ func TestForgetResurrectedVolumeStaysForgotten(t *testing.T) {
 		t.Fatal("receipt lost")
 	}
 	assertStaysForgotten(t, f, gone)
+	// The hint names the file and the ID to clear; stdout stays parseable.
+	warn := captureWarn(t)
+	base := filepath.Base(stale)
+	if out := statsCLI(t, f); out != "volumes=2 records=2\n" || !strings.Contains(warn.String(), "发现含已忘记内容的旧卷："+base) || !strings.Contains(warn.String(), gone["id"]) {
+		t.Fatalf("stats-dir out=%q warn=%q", out, warn.String())
+	}
+	res, err := searchVaultDir(f.dir, f.key, "", "", 50)
+	if err != nil || len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != base || len(res.StaleVolumes[0].IDs) != 1 || res.StaleVolumes[0].IDs[0] != gone["id"] {
+		t.Fatalf("search notice: %+v %v", res.StaleVolumes, err)
+	}
+	if !strings.Contains(mcpSearchText(t, f, "violet"), base) {
+		t.Fatal("mcp search lacks the notice")
+	}
 	// show/list on the stale file itself, inside the vault folder.
 	var out bytes.Buffer
-	err := run([]string{"show", "--key", f.keyPath, "--in", stale, "--id", gone["id"]}, nil, &out, false, true)
+	err = run([]string{"show", "--key", f.keyPath, "--in", stale, "--id", gone["id"]}, nil, &out, false, true)
 	if !errors.Is(err, errUnknown) || strings.Contains(out.String(), gone["text"]) {
 		t.Fatalf("show --in resurrected the forgotten record: %v %q", err, out.String())
 	}
@@ -95,6 +128,56 @@ func TestForgetResurrectedVolumeStaysForgotten(t *testing.T) {
 		t.Fatal("second forget must not add a duplicate receipt")
 	}
 	assertStaysForgotten(t, f, gone)
+	warn.Reset()
+	if res, _ = searchVaultDir(f.dir, f.key, "", "", 50); len(res.StaleVolumes) != 0 || statsCLI(t, f) != "volumes=2 records=2\n" || warn.Len() != 0 {
+		t.Fatalf("notice stayed after clearing: %q", warn.String())
+	}
+	raw, _ = json.Marshal(res)
+	if bytes.Contains(raw, []byte("stale_volumes")) || bytes.Contains(raw, []byte("receipts_unreadable")) {
+		t.Fatal("search JSON changed for a clean vault")
+	}
+}
+
+// A damaged receipt must not lock the owner out of their vault: reads go on,
+// unfiltered, with a notice. forget itself still refuses (see
+// TestForgetInvalidReceiptStopsBeforeWriting).
+func TestForgetDamagedReceiptStillReadable(t *testing.T) {
+	f := newForgetFixture(t)
+	resurrect(t, f, func() { f.cli(t, "--yes") })
+	path := filepath.Join(f.dir, forgetReceiptFile)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b[len(b)-1] ^= 1
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	warn := captureWarn(t)
+	res, err := searchVaultDir(f.dir, f.key, "", "", 50)
+	if err != nil || !res.ReceiptsUnreadable || res.Total != 3 || statsCLI(t, f) != "volumes=2 records=3\n" || !strings.Contains(warn.String(), receiptUnreadableNotice) {
+		t.Fatalf("damaged receipt: %+v %v %q", res, err, warn.String())
+	}
+}
+
+func TestForgetThenRememberSaysForgotten(t *testing.T) {
+	f := newForgetFixture(t)
+	var out bytes.Buffer
+	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
+	if err := run(args, nil, &out, false, false); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimPrefix(strings.TrimSpace(out.String()[strings.LastIndex(out.String(), "id="):]), "id=")
+	if _, err := forgetRecord(f.dir, f.key, id); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := run(args, nil, &out, false, false); err != nil || !strings.Contains(out.String(), "forget 删过") {
+		t.Fatalf("remember after forget: %v %q", err, out.String())
+	}
+	if s, _ := vaultStatsDir(f.dir, f.key); s.Total != 3 {
+		t.Fatalf("total=%d", s.Total)
+	}
 }
 
 func TestForgetResurrectedVolumeLegacyReceipt(t *testing.T) {

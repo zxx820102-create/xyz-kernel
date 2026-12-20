@@ -116,10 +116,18 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 		return 0, err
 	}
 	if len(opt) == 0 || !opt[0].noReceipt {
-		if err := stageForgetReceipt(dir, stage, key, id); err != nil {
+		// Clearing a restored old copy of a forgotten record keeps the one
+		// existing receipt instead of logging a second time.
+		known, err := loadForgotten(dir, key)
+		if err != nil {
 			return 0, err
 		}
-		changed = append(changed, filepath.Join(dir, forgetReceiptFile))
+		if !known.has(id) {
+			if err := stageForgetReceipt(dir, stage, key, id); err != nil {
+				return 0, err
+			}
+			changed = append(changed, filepath.Join(dir, forgetReceiptFile))
+		}
 	}
 	moves, err := prepareForgetPlan(stage, key, changed)
 	if err != nil {
