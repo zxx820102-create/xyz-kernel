@@ -21,15 +21,15 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
-**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行）**：下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行；Linux ARM64 从 v1.0.0-alpha.5 起）**：下载 GitHub 上最新发布的版本（含预发布），核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
 ```
 
-然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份。Windows 请[下载 .exe](#download-a-ready-made-program)。alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`，这三个需要从源码构建（Go ≥ 1.22：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份。Windows 请[下载 .exe](#download-a-ready-made-program)。安装时会打印 `Downloading … (版本号)`。从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建（Go ≥ 1.26：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。不论装的是哪个版本，`xyz` 这个名字没被别的程序、链接或别名占用时，安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`，两个名字都能用；占用了就不建，请照旧用 `xyz-memory`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
 
-**名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变。
+**名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变；从 v1.0.0-alpha.5 起另有短名 `xyz`，是同一个程序。
 
 ### In English
 
@@ -39,9 +39,9 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 This is a pre-release (alpha). Do not keep your only copy here. It is not a medical product.
 
-**Install (macOS on Apple silicon or Intel / Linux x86_64, one line)**: the command above downloads the published v1.0.0-alpha.3, checks its SHA-256 and installs `~/.local/bin/xyz-memory`. Run the command it prints (`~/.local/bin/xyz-memory start`) and back up your key with `key-split` right away. On Windows, download the .exe below. alpha.3 has `start`, `key-split`, `import-folder` and `mcp`; `remember`, `forget` and `--version` need a source build (Go ≥ 1.22, `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`). It is installed only when you see `Verified & installed` (if `curl` fails, the line can still exit without an error). If a different file already exists at `~/.local/bin/xyz-memory` (any version, including a newer source build), the installer stops and leaves it untouched; an identical one is left as is. Find out what that file is first. To keep it, install elsewhere with `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash` (the variable goes before `bash`), or move it somewhere safe yourself and rerun the plain line. Only if you are sure you do not need it, end the line with `| bash -s -- --force`: it first keeps the old file as `xyz-memory.bak-<UTC time>`, then installs the new one (regular files only).
+**Install (macOS on Apple silicon or Intel / Linux x86_64, one line; Linux ARM64 from v1.0.0-alpha.5)**: the command above downloads the newest release published on GitHub (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. Run the command it prints (`~/.local/bin/xyz-memory start`) and back up your key with `key-split` right away. On Windows, download the .exe below. The installer prints `Downloading … (version)`. From v1.0.0-alpha.5 the ready-made program has `start`, `remember`, `forget`, `--version`, `key-split`, `import-folder` and `mcp`. If it prints v1.0.0-alpha.3, that release has no `remember`, `forget` or `--version`; for those, build from source (Go ≥ 1.26, `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`). Whichever version it installs, if nothing on your machine (program, link or alias) already uses the name `xyz`, the installer also adds the short name `xyz` in the same directory (a link to `xyz-memory`; both names work; if `xyz` is taken it is left alone, keep using `xyz-memory`). It is installed only when you see `Verified & installed` (if `curl` fails, the line can still exit without an error). If a different file already exists at `~/.local/bin/xyz-memory` (any version, including a newer source build), the installer stops and leaves it untouched; an identical one is left as is. Find out what that file is first. To keep it, install elsewhere with `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash` (the variable goes before `bash`), or move it somewhere safe yourself and rerun the plain line. Only if you are sure you do not need it, end the line with `| bash -s -- --force`: it first keeps the old file as `xyz-memory.bak-<UTC time>`, then installs the new one (regular files only).
 
-**Names**: XYZ is the open-source kernel and file format, for developers and AI agents; 星际疗愈 is the app and website for people. The repository `xyz-kernel` and the command `xyz-memory` keep their names.
+**Names**: XYZ is the open-source kernel and file format, for developers and AI agents; 星际疗愈 is the app and website for people. The repository `xyz-kernel` and the command `xyz-memory` keep their names; from v1.0.0-alpha.5 there is also the short name `xyz` for the same program.
 
 Developer details start below. 开发者细节从这里往下。
 
@@ -128,7 +128,7 @@ Join via GitHub **Discussions** or filter Issues by `good first issue`, `small-x
 
 ### Download a ready-made program
 
-No Go needed. These are pre-release (alpha) builds. Under Assets on the [v1.0.0-alpha.3 Releases page](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3) (or a newer release), download only one file:
+No Go needed. These are pre-release (alpha) builds. On the [Releases page](https://github.com/zxx820102-create/xyz-kernel/releases), under Assets of the newest release, download only one file:
 
 | Your computer | How to tell | Download this file |
 | :--- | :--- | :--- |
@@ -137,7 +137,7 @@ No Go needed. These are pre-release (alpha) builds. Under Assets on the [v1.0.0-
 | Windows (64-bit, a typical Intel/AMD PC) | Settings → System → About: "System type" says 64-bit, x64-based | `xyz-memory-windows-amd64.exe` |
 | Linux (x86_64) | Run `uname -m` in a terminal; it prints `x86_64` | `xyz-memory-linux-amd64` |
 
-Files starting with `xyz-hyper`, the `.wasm` and `.xyz` files and `SHA256SUMS.txt` are for developers; skip them. If your computer is not in the table (for example Windows or Linux on ARM), alpha.3 has no ready-made program for it; follow "Build from source" below.
+Files starting with `xyz-hyper`, the `.wasm` and `.xyz` files and `SHA256SUMS.txt` are for developers; skip them. From v1.0.0-alpha.5 each `xyz-memory-…` file also comes as `xyz-…` (for example `xyz-darwin-arm64`): the same bytes under the short name, so one of the two is enough. From v1.0.0-alpha.5 there are also files for ARM: `xyz-memory-linux-arm64` (Linux, `uname -m` prints `aarch64`) and `xyz-memory-windows-arm64.exe` (Windows on ARM). v1.0.0-alpha.3 has neither ARM file; if your computer is not covered by the release you see, follow "Build from source" below.
 
 **Mac**: open Terminal (Finder → Applications → Utilities → Terminal) and type these lines (on an Intel Mac, replace `arm64` with `amd64`):
 
@@ -163,7 +163,7 @@ The downloaded file name is the command you type. Wherever this page says `xyz-m
 
 ### Build from source
 
-These steps need Go ≥ 1.22. Run them from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`):
+These steps need Go ≥ 1.26 (`go.mod` says `go 1.26`). Run them from inside the cloned `xyz-kernel` directory (the folder containing `go.mod`):
 
 ```bash
 # 1. Build the zero-dependency personal memory tool (pure Go stdlib)
@@ -192,7 +192,7 @@ Confirm a deletion yourself, in your own terminal or in Studio; through MCP an A
 
 This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
 
-Note: `forget` is new. The published v1.0.0-alpha.3 binaries do not have it (running it only prints usage), and neither does the v1.0.0-alpha.4 tag. To use `forget` now, build from source (the steps above, or `go install …@main` from the Developer row). `drop` in alpha.3 is not deletion: the memory stays in its original volume.
+Note: `forget` is in the ready-made programs from v1.0.0-alpha.5. The v1.0.0-alpha.3 binaries do not have it (running it only prints usage), and neither does the v1.0.0-alpha.4 tag (which has no ready-made programs). On those, build from source (the steps above, or `go install …@main` from the Developer row). `drop` in alpha.3 is not deletion (nor in any later version): it writes a copy without the entry, and the memory stays in its original volume.
 
 For batch folder import or structured ChatGPT/Claude ZIP exports:
 ```bash

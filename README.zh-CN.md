@@ -19,15 +19,15 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
-**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行）**：下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行；Linux ARM64 从 v1.0.0-alpha.5 起）**：下载 GitHub 上最新发布的版本（含预发布），核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
 ```
 
-然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份。Windows 请[下载 .exe](#下载现成程序)。alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`，这三个需要从源码构建（Go ≥ 1.22：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份。Windows 请[下载 .exe](#下载现成程序)。安装时会打印 `Downloading … (版本号)`。从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建（Go ≥ 1.26：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。不论装的是哪个版本，`xyz` 这个名字没被别的程序、链接或别名占用时，安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`，两个名字都能用；占用了就不建，请照旧用 `xyz-memory`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
 
-**名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变。
+**名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变；从 v1.0.0-alpha.5 起另有短名 `xyz`，是同一个程序。
 
 开发者细节从这里往下。
 
@@ -118,7 +118,7 @@ flowchart LR
 
 ### 下载现成程序
 
-不用装 Go。这些是预发布（alpha）版本。到 [v1.0.0-alpha.3 发布页](https://github.com/zxx820102-create/xyz-kernel/releases/tag/v1.0.0-alpha.3)（或更新的版本）下方的 Assets 里，按下表只下载一个文件：
+不用装 Go。这些是预发布（alpha）版本。到 [发布页](https://github.com/zxx820102-create/xyz-kernel/releases) 最新那个版本下方的 Assets 里，按下表只下载一个文件：
 
 | 你的电脑 | 怎么看 | 下载这个文件 |
 | :--- | :--- | :--- |
@@ -127,7 +127,7 @@ flowchart LR
 | Windows（64 位，常见的 Intel／AMD 电脑） | 设置 → 系统 →「系统信息」，「系统类型」写着 64 位、基于 x64 | `xyz-memory-windows-amd64.exe` |
 | Linux（x86_64） | 终端里运行 `uname -m`，显示 `x86_64` | `xyz-memory-linux-amd64` |
 
-以 `xyz-hyper` 开头的文件、`.wasm`、`.xyz` 和 `SHA256SUMS.txt` 是给开发者的，不用下。表里没有你的电脑（比如 ARM 芯片的 Windows 或 Linux），alpha.3 就没有现成程序，请按下面「从源码编译」的步骤装。
+以 `xyz-hyper` 开头的文件、`.wasm`、`.xyz` 和 `SHA256SUMS.txt` 是给开发者的，不用下。从 v1.0.0-alpha.5 起，每个 `xyz-memory-…` 文件还有一份同字节的短名 `xyz-…`（比如 `xyz-darwin-arm64`），两个下一个就够；也从 v1.0.0-alpha.5 起有 ARM 芯片的文件：`xyz-memory-linux-arm64`（Linux，`uname -m` 显示 `aarch64`）和 `xyz-memory-windows-arm64.exe`（ARM 芯片的 Windows）。v1.0.0-alpha.3 没有这两个 ARM 文件；你看到的版本里没有你的电脑，请按下面「从源码编译」的步骤装。
 
 **Mac**：打开「终端」（访达 → 应用程序 → 实用工具 → 终端），逐行输入（Intel 芯片把 `arm64` 换成 `amd64`）：
 
@@ -153,7 +153,7 @@ chmod +x xyz-memory-darwin-arm64
 
 ### 从源码编译
 
-下面的步骤需要 Go ≥ 1.22，请在克隆下来的 `xyz-kernel` 仓库根目录（含 `go.mod`）内执行：
+下面的步骤需要 Go ≥ 1.26（`go.mod` 写的是 `go 1.26`），请在克隆下来的 `xyz-kernel` 仓库根目录（含 `go.mod`）内执行：
 
 ```bash
 # 1. 编译零依赖本地记忆工具（纯 Go 标准库）
@@ -182,7 +182,7 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。
 
-注意：`forget` 是新加的命令。已发布的现成程序 v1.0.0-alpha.3 里没有它（运行只会打印用法），v1.0.0-alpha.4 标签里也没有。现在要用 `forget`，请从源码编译（上面的步骤，或「会写代码的人」那行的 `go install …@main`）。alpha.3 里的 `drop` 不是删除：原来那一卷里的这条记忆还在。
+注意：现成程序从 v1.0.0-alpha.5 起才有 `forget`。v1.0.0-alpha.3 里没有它（运行只会打印用法），v1.0.0-alpha.4 标签里也没有（这个标签没有现成程序）。用的是这两个版本，请从源码编译（上面的步骤，或「会写代码的人」那行的 `go install …@main`）。`drop` 不是删除：它另写一份不含这条的副本，原来那一卷里的这条记忆还在。
 
 批量导入整夹笔记或官方导出包：
 ```bash
