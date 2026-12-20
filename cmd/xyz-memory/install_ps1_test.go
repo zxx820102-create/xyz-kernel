@@ -57,7 +57,7 @@ func TestInstallPS1(t *testing.T) {
 		t.Helper()
 		cmd := exec.Command(ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
 			"Get-Content -Raw -Encoding UTF8 -LiteralPath '"+script+"' | Invoke-Expression")
-		cmd.Env = append(os.Environ(), append([]string{"LOCALAPPDATA=" + local, "XYZ_INSTALL_DIR=",
+		cmd.Env = append(envWithoutPSModulePath(), append([]string{"LOCALAPPDATA=" + local, "XYZ_INSTALL_DIR=",
 			"XYZ_VERSION=", "XYZ_FORCE=", "XYZ_API_URL=" + fileURL(filepath.Join(root, "releases.json"))}, env...)...)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
@@ -114,4 +114,17 @@ func TestInstallPS1(t *testing.T) {
 	if _, serr := os.Stat(filepath.Join(local, "Programs", "xyz-memory", "xyz-memory.exe")); !os.IsNotExist(serr) {
 		t.Fatalf("tampered download left a file behind: %v", serr)
 	}
+}
+
+// envWithoutPSModulePath drops PSModulePath: when go test is started from
+// PowerShell 7, the inherited path makes Windows PowerShell 5.1 miss its own
+// built-in modules, which no real "powershell" window has.
+func envWithoutPSModulePath() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(strings.ToUpper(kv), "PSMODULEPATH=") {
+			env = append(env, kv)
+		}
+	}
+	return env
 }

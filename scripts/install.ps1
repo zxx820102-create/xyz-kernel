@@ -4,7 +4,7 @@
 #   irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex
 #
 # 做什么：识别芯片 → 从 GitHub Release 下载对应 xyz-memory.exe 和 SHA256SUMS.txt
-# → 用 Get-FileHash 校验 SHA-256，对不上立即中止 → 装到当前用户目录（不需要管理员）。
+# → 用 .NET 自带的 SHA256 校验 SHA-256（不依赖 Get-FileHash，模块路径被别的 PowerShell 改过时也能用），对不上立即中止 → 装到当前用户目录（不需要管理员）。
 # 环境变量 / Environment（irm | iex 不能带参数，所以全用环境变量）:
 #   XYZ_VERSION      指定版本，如 v1.0.0-alpha.3；不设则用 GitHub 上最新的 release（含预发布）
 #   XYZ_INSTALL_DIR  安装目录，默认 %LOCALAPPDATA%\Programs\xyz-memory
@@ -44,7 +44,9 @@ function Install-XyzMemory {
         }
     }
     function Get-Digest([string]$Path) {
-        (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        $s = [IO.File]::OpenRead($Path)
+        try { -join ([Security.Cryptography.SHA256]::Create().ComputeHash($s) | ForEach-Object { $_.ToString('x2') }) }
+        finally { $s.Dispose() }
     }
     # 已有文件：只接受普通文件，记下摘要（XYZ_FORCE 也记：下载期间它变了就不装）。
     function Get-TargetDigest {
