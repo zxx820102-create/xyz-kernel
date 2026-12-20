@@ -1,0 +1,64 @@
+// Package contract implements Ring-0 pure, zero-I/O truth-boundary contracts:
+// recovery seeds, proof-gate entries, evidence claims, and advisory-only
+// retention records. Other kernel commands may reuse it; at the time of
+// writing only cmd/xyz-hyper calls it.
+package contract
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+)
+
+// MaxBytes bounds any single contract payload to 1 MiB to fail closed against
+// oversized or DoS inputs.
+const MaxBytes = 1 << 20
+
+// IsLowerHex64 reports whether s is a lowercase 64-character hexadecimal string.
+func IsLowerHex64(s string) bool {
+	if len(s) != 64 || strings.ToLower(s) != s {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+func decodeStrictJSON(raw []byte, dst any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return errors.New("unexpected trailing JSON data")
+	}
+	return nil
+}
+
+// ValidateBytes validates a bounded JSON contract payload (seed)
+// with strict field decoding and returns its lowercase SHA-256 hex receipt.
+// It only validates; it never writes, deletes, or executes anything.
+func ValidateBytes(kind string, raw []byte) (string, error) {
+	if len(raw) > MaxBytes {
+		return "", errors.New("contract payload exceeds 1 MiB limit")
+	}
+	switch kind {
+	case "seed":
+		var s XYZSeedV1
+		if err := decodeStrictJSON(raw, &s); err != nil {
+			return "", err
+		}
+		if err := s.Validate(); err != nil {
+			return "", err
+		}
+	default:
+		return "", fmt.Errorf("unknown contract kind %q (expected seed)", kind)
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
