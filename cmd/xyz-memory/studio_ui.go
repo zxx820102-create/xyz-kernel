@@ -19,7 +19,8 @@ const studioMarkup = `<!doctype html>
   .hdr-right { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .pill { background:var(--soft); color:var(--ink); padding:6px 12px; border-radius:999px; font-size:12px; font-weight:500; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 8px 28px rgba(60,45,30,.04); }
-  .drop { border:1.5px dashed #d6c8b6; border-radius:14px; padding:16px; text-align:center; cursor:pointer; background:#fcf9f4; transition:.15s; }
+  .drop { display:block; width:100%; border:1.5px dashed #d6c8b6; border-radius:14px; padding:16px; text-align:center; cursor:pointer; background:#fcf9f4; color:var(--ink); font-size:14px; font-weight:400; transition:.15s; }
+  .drop:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .drop.over { border-color:var(--accent); background:#fdf1ea; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
   select, input[type=text], textarea { font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
@@ -90,11 +91,11 @@ const studioMarkup = `<!doctype html>
   </section>
 
   <section class="card">
-    <div class="drop" id="drop">拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）</div>
+    <button type="button" class="drop" id="drop">拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）</button>
     <input type="file" id="file" hidden />
-    <textarea id="note" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
+    <textarea id="note" aria-label="要记下的内容" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
     <div class="row">
-      <select id="src">
+      <select id="src" aria-label="这段内容来自哪里">
         <option value="text">Notes / 笔记摘录</option>
         <option value="chatgpt">ChatGPT</option>
         <option value="claude">Claude</option>
@@ -111,7 +112,7 @@ const studioMarkup = `<!doctype html>
       </select>
       <button class="primary" id="saveBtn">加密收入本地记忆库</button>
     </div>
-    <div class="msg" id="msg"></div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
   </section>
 
   <section class="card" id="cosmosCard">
@@ -145,7 +146,7 @@ const studioMarkup = `<!doctype html>
 
   <section class="card">
     <div class="row" style="margin-top:0">
-      <input type="text" id="q" placeholder="跨所有加密卷即时搜索关键词…" />
+      <input type="text" id="q" aria-label="搜索记忆" placeholder="跨所有加密卷即时搜索关键词…" />
       <button class="primary" id="searchBtn">搜索</button>
     </div>
     <div class="row" id="filters"></div>

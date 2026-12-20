@@ -16,6 +16,11 @@ const I18N = {
     dismiss: '知道了',
     drop: '拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）',
     notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
+    noteLabel: '要记下的内容',
+    srcLabel: '这段内容来自哪里',
+    searchLabel: '搜索记忆',
+    emptyNote: '框里还是空的，先写点内容再保存。',
+    pick: s => '选中这条：' + s,
     save: '加密收入本地记忆库',
     cosmosTitle: '因果卡带尺（公开只读 · .xyz 已验真）',
     cosmosNone: '尚未挂载因果卡带（点右侧即可一键装载示范卡带或安装 .xyz）',
@@ -56,6 +61,11 @@ const I18N = {
     dismiss: 'Got it',
     drop: 'Drop ChatGPT / Claude conversations.json, .jsonl, .md, or .txt here, or click to pick (deduplicated & encrypted)',
     notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
+    noteLabel: 'Text to remember',
+    srcLabel: 'Where this text comes from',
+    searchLabel: 'Search memories',
+    emptyNote: 'The box is empty. Write something first, then save.',
+    pick: s => 'Select: ' + s,
     save: 'Encrypt into Local Vault',
     cosmosTitle: 'Causal Cartridge Ruler (Public Read-Only · .xyz Verified)',
     cosmosNone: 'No cartridge mounted yet (load Starter Cartridge or install .xyz)',
@@ -90,6 +100,7 @@ let lang = (function() {
 let activeSrc = '', selected = new Set(), forgetVersion = 0;
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
+const brief = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 30 ? s.slice(0, 30) + '…' : s; };
 
 function applyLang() {
   const t = T();
@@ -107,6 +118,9 @@ function applyLang() {
   $('dismissTip').textContent = t.dismiss;
   $('drop').textContent = t.drop;
   $('note').placeholder = t.notePh;
+  $('note').setAttribute('aria-label', t.noteLabel);
+  $('src').setAttribute('aria-label', t.srcLabel);
+  $('q').setAttribute('aria-label', t.searchLabel);
   $('saveBtn').textContent = t.save;
   $('tCosmosTitle').textContent = t.cosmosTitle;
   $('starterCartBtn').textContent = t.starterCart;
@@ -170,6 +184,7 @@ async function doSearch() {
   d.matches.forEach(m => {
     const el = document.createElement('div'); el.className = 'item';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(m.id);
+    cb.setAttribute('aria-label', T().pick(brief(m.text)));
     cb.onchange = () => { if (cb.checked) selected.add(m.id); else selected.delete(m.id); updateBar(); };
     const body = document.createElement('div'); body.className = 'item-body';
     const meta = document.createElement('div'); meta.className = 'meta';
@@ -194,6 +209,7 @@ function updateBar() {
 }
 
 async function importPayload(filename, content) {
+  $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({source: $('src').value, filename, content})
@@ -218,7 +234,7 @@ async function copyEndpoint(url, okZh, okEn) {
 }
 
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
-$('saveBtn').onclick = () => { if ($('note').value.trim()) importPayload('note.md', $('note').value); };
+$('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value); };
 $('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
 $('searchBtn').onclick = doSearch;
 $('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
@@ -226,7 +242,7 @@ $('drop').onclick = () => $('file').click();
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = async e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importPayload(f.name, await f.text()); };
-$('file').onchange = async e => { const f = e.target.files[0]; if (f) importPayload(f.name, await f.text()); };
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPayload(f.name, await f.text()); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制安全交接摘录到剪贴板', 'Copied safe handoff excerpt to clipboard');
 $('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制脱敏经验胶囊（邮箱/路径/电话/密钥已自动遮蔽）', 'Copied privacy-redacted Wisdom Capsule');
