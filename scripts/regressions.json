@@ -112,5 +112,8 @@
   {"area": "studio-barrow-efficiency", "package": "cmd/xyz-memory", "test": "TestStudioBarrowEfficiencyEndpoint"},
   {"area": "studio-sphere-ux-hardening", "package": "cmd/xyz-memory", "test": "TestStudioDefaultPortFallbackOnDoubleLaunch"},
   {"area": "studio-adversarial-multilingual-concurrency", "package": "cmd/xyz-memory", "test": "TestAdversarialMultilingualAndConcurrency"},
-  {"area": "studio-single-instance-reuse", "package": "cmd/xyz-memory", "test": "TestStudioSingleInstanceReuseAndStaleCleanup"}
+  {"area": "studio-single-instance-reuse", "package": "cmd/xyz-memory", "test": "TestStudioSingleInstanceReuseAndStaleCleanup"},
+  {"area": "vault-v2-spec", "package": "cmd/xyz-memory", "test": "TestVaultAnchorsStdlib"},
+  {"area": "vault-v2-spec", "package": "cmd/xyz-memory", "test": "TestVaultVectorsJSON"},
+  {"area": "vault-v2-spec", "package": "cmd/xyz-memory", "test": "TestVaultV1FixedSamplesReadable"}
 ]
