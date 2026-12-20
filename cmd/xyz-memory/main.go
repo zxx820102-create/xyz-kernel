@@ -137,20 +137,8 @@ func stripStartNoOpen(args []string) ([]string, bool) {
 }
 
 func parse(args []string) (options, error) {
-	if len(args) > 0 && args[0] == "forget" {
-		return parseForget(args[1:])
-	}
-	if len(args) > 0 && (args[0] == "remember" || args[0] == "add") {
-		return parseRemember(args[1:])
-	}
-	if len(args) > 0 && args[0] == "install-launcher" {
-		if len(args) == 1 {
-			return options{}, errLauncherBeta
-		}
-		if len(args) != 2 || args[1] != "--beta" {
-			return options{}, errUsage
-		}
-		return options{command: "install-launcher"}, nil
+	if o, handled, err := parseSubcommand(args); handled {
+		return o, err
 	}
 	args, noOpen := stripStartNoOpen(args)
 	if len(args) == 0 || len(args)%2 != 1 {
@@ -160,41 +148,101 @@ func parse(args []string) (options, error) {
 	if !ok {
 		return options{}, errUsage
 	}
-	maxLen := 1 + 2*len(required)
-	if (args[0] == "studio" || args[0] == "start") && len(args) == maxLen+2 {
-		required = append(append([]string(nil), required...), "--listen")
-	} else if args[0] == "key-recover" && len(args) == maxLen+2 {
-		required = append(append([]string(nil), required...), "--dir")
-	} else if args[0] == "mcp" && len(args) == 1 {
-		required = nil
-	} else if args[0] == "mcp" && len(args) == 3 && args[1] == "--cosmos" {
-		required = []string{"--cosmos"}
-	} else if args[0] == "mcp" && len(args) == maxLen+2 {
-		required = []string{"--key", "--dir", "--cosmos"}
-	} else if len(args) != maxLen {
+	required, ok = flagsForArity(args, required)
+	if !ok {
 		return options{}, errUsage
 	}
+	flags, ok := parseFlagPairs(args, required)
+	if !ok {
+		return options{}, errUsage
+	}
+	o := options{command: args[0], key: flags["--key"], in: flags["--in"], out: flags["--out"], id: flags["--id"], with: flags["--with"], dir: flags["--dir"], listen: flags["--listen"], from: flags["--from"], source: flags["--source"], s1: flags["--s1"], s2: flags["--s2"], cosmos: flags["--cosmos"], noOpen: noOpen}
+	if !optionsValid(o) {
+		return options{}, errUsage
+	}
+	return o, nil
+}
+
+// parseSubcommand handles the commands that own their flag grammar. handled=false means the
+// generic key/value grammar applies.
+func parseSubcommand(args []string) (options, bool, error) {
+	if len(args) == 0 {
+		return options{}, false, nil
+	}
+	switch args[0] {
+	case "forget":
+		o, err := parseForget(args[1:])
+		return o, true, err
+	case "remember", "add":
+		o, err := parseRemember(args[1:])
+		return o, true, err
+	case "install-launcher":
+		o, err := parseInstallLauncher(args)
+		return o, true, err
+	}
+	return options{}, false, nil
+}
+
+func parseInstallLauncher(args []string) (options, error) {
+	if len(args) == 1 {
+		return options{}, errLauncherBeta
+	}
+	if len(args) != 2 || args[1] != "--beta" {
+		return options{}, errUsage
+	}
+	return options{command: "install-launcher"}, nil
+}
+
+// flagsForArity picks the allowed flag set for args from the argument count: commands with an
+// optional trailing flag take one extra pair, and mcp has three shapes. ok=false is a usage error.
+func flagsForArity(args, required []string) ([]string, bool) {
+	cmd := args[0]
+	maxLen := 1 + 2*len(required)
+	extra := len(args) == maxLen+2
+	switch {
+	case (cmd == "studio" || cmd == "start") && extra:
+		return append(append([]string(nil), required...), "--listen"), true
+	case cmd == "key-recover" && extra:
+		return append(append([]string(nil), required...), "--dir"), true
+	case cmd == "mcp" && len(args) == 1:
+		return nil, true
+	case cmd == "mcp" && len(args) == 3 && args[1] == "--cosmos":
+		return []string{"--cosmos"}, true
+	case cmd == "mcp" && extra:
+		return []string{"--key", "--dir", "--cosmos"}, true
+	case len(args) != maxLen:
+		return nil, false
+	}
+	return required, true
+}
+
+// parseFlagPairs reads "--name value" pairs: every name must be allowed, values non-empty, no repeats.
+func parseFlagPairs(args, allowed []string) (map[string]string, bool) {
 	flags := make(map[string]string)
 	for i := 1; i < len(args); i += 2 {
 		name, value := args[i], args[i+1]
-		if !slices.Contains(required, name) || value == "" || flags[name] != "" {
-			return options{}, errUsage
+		if !slices.Contains(allowed, name) || value == "" || flags[name] != "" {
+			return nil, false
 		}
 		flags[name] = value
 	}
-	o := options{command: args[0], key: flags["--key"], in: flags["--in"], out: flags["--out"], id: flags["--id"], with: flags["--with"], dir: flags["--dir"], listen: flags["--listen"], from: flags["--from"], source: flags["--source"], s1: flags["--s1"], s2: flags["--s2"], cosmos: flags["--cosmos"], noOpen: noOpen}
+	return flags, true
+}
+
+// optionsValid checks the shape of --id, --cosmos and the .xyze paths.
+func optionsValid(o options) bool {
 	if o.id != "" && !digest.MatchString(o.id) {
-		return options{}, errUsage
+		return false
 	}
 	if o.cosmos != "" && filepath.Ext(o.cosmos) != ".xyz" {
-		return options{}, errUsage
+		return false
 	}
 	for _, path := range []string{o.in, o.out, o.with} {
 		if path != "" && filepath.Ext(path) != ".xyze" {
-			return options{}, errUsage
+			return false
 		}
 	}
-	return o, nil
+	return true
 }
 
 func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
