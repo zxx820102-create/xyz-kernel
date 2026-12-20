@@ -13,7 +13,10 @@
 #   XYZ_BASE_URL     镜像根目录，结构同 GitHub 的 releases/download：<根>/<版本>/文件；
 #                    只收 https、file 或本机 http。镜像里的 SHA256SUMS.txt 只和镜像一样可信。
 #   XYZ_API_URL      查“最新版本”的地址，默认 GitHub API（测试用）
-# 参数：--force 替换一个不是本项目的同名普通文件（管道运行时写 sh -s -- --force）。
+# 参数：--force 替换已有的、和要装的不一样的 xyz-memory（管道运行时写 sh -s -- --force）。
+#   已有文件和要装的逐字节相同：什么都不动，退出 0。
+#   不同（版本不同、认不出是什么程序都算）：不加 --force 就停下，不下载程序、不动原文件；
+#   加了 --force：校验通过后先把原文件改名成 xyz-memory.bak-<UTC 时间>，再装新的。
 #
 # 整个脚本包在 main 里、最后一行才调用：管道下载中途断了，不会执行半截脚本。
 set -eu
@@ -31,15 +34,15 @@ sha256() {
   fi | awk '{print $1}'
 }
 
-# 已有文件：只接受普通文件；--force 之外先记下它的摘要。
+# 已有文件：只接受普通文件，记下它的摘要（--force 也记：下载期间它变了就不装）。
 target_digest() {
   if [ -L "$TARGET" ] || { [ -e "$TARGET" ] && [ ! -f "$TARGET" ]; }; then
     say "Refusing to replace a link or special file at $TARGET. Choose another XYZ_INSTALL_DIR." >&2
     return 1
   fi
-  if [ -f "$TARGET" ] && [ "$FORCE" != 1 ]; then
+  if [ -f "$TARGET" ]; then
     sha256 "$TARGET" || {
-      say "Cannot read $TARGET. Choose another XYZ_INSTALL_DIR or pass --force to replace it." >&2
+      say "Cannot read $TARGET, so it cannot be compared or backed up. Choose another XYZ_INSTALL_DIR." >&2
       return 1
     }
   fi
@@ -60,7 +63,8 @@ probe_version() {
     ticks=$((ticks - 1))
   done
   wait "$probe_pid" 2>/dev/null || return 1
-  cat "$TMP/version"
+  # 只给人看：第一行、去掉控制字符、最多 120 字节。
+  head -n 1 "$TMP/version" | tr -d '\000-\037\177' | cut -c 1-120
 }
 
 # fetch URL FILE：https 地址只走 https；file:// 与本机 http 只在显式给出时才放行。
@@ -92,18 +96,8 @@ main() {
   trap 'rm -rf "$TMP"' EXIT
   trap 'exit 130' INT TERM
 
-  # 先查再下载。只有文件名或用法提示，说明不了它是什么程序。
+  # 先记下已有文件；拿到 SHA256SUMS.txt 后再和要装的比。
   before=$(target_digest) || exit 1
-  if [ -n "$before" ]; then
-    if ! current=$(probe_version) ||
-      [ "$(printf '%s\n' "$current" | wc -l | tr -d ' ')" != 1 ] ||
-      ! printf '%s\n' "$current" | grep -Eq '^xyz-memory [^[:space:]]+ \(github\.com/zxx820102-create/xyz-kernel\)$'; then
-      say "Refusing to overwrite $TARGET: --version did not identify an xyz-kernel build." >&2
-      say "Set XYZ_INSTALL_DIR to a different directory or run the installer with --force to replace it." >&2
-      say "已有的 $TARGET 认不出是本项目的程序（v1.0.0-alpha.3 及更早的版本还不会报 --version），没有动它。换目录用 XYZ_INSTALL_DIR，确定要替换用 --force。" >&2
-      exit 1
-    fi
-  fi
 
   OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
   ARCH="$(uname -m)"
@@ -149,6 +143,24 @@ main() {
     say "ERROR: $ASSET not found in SHA256SUMS.txt" >&2
     die "这个版本没有 $OS/$ARCH 的现成程序。可换版本（XYZ_VERSION），或装 Go 后从源码构建：go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest"
   fi
+  if [ -n "$before" ]; then
+    if [ "$before" = "$EXPECTED" ]; then
+      say "已是 $VERSION：$TARGET 和要装的文件逐字节相同，没有改动。 / Already installed: $TARGET is identical to $ASSET ($VERSION)."
+      say "下一步 / Next: xyz-memory start"
+      exit 0
+    fi
+    if [ "$FORCE" != 1 ]; then
+      current=$(probe_version) || current=
+      [ -n "$current" ] || current="认不出版本 / unknown（v1.0.0-alpha.3 及更早的版本还不会报 --version）"
+      say "Refusing to replace $TARGET: it differs from $ASSET ($VERSION). Nothing was changed." >&2
+      say "  已有 / existing: $current  sha256 $(printf '%.12s' "$before")…" >&2
+      say "  将装 / new:      $VERSION  sha256 $(printf '%.12s' "$EXPECTED")…" >&2
+      say "已有的 $TARGET 和要装的不一样，没有动它（新的可能比它旧）。" >&2
+      say "确定要换：加 --force（管道运行写 sh -s -- --force），原文件会先改名成 xyz-memory.bak-<时间> 留在同一目录。" >&2
+      say "两份都留：用 XYZ_INSTALL_DIR 换一个目录。 / Pass --force to replace it (the old file is kept as .bak-<time>), or set XYZ_INSTALL_DIR." >&2
+      exit 1
+    fi
+  fi
   fetch "$BASE_URL/$ASSET" "$TMP/$ASSET" || die "下载 $ASSET 失败，已中止。 / Failed to download $ASSET."
 
   ACTUAL="$(sha256 "$TMP/$ASSET")"
@@ -166,8 +178,25 @@ main() {
   # 先写同目录临时文件再改名，避免留下半个程序。
   cp "$TMP/$ASSET" "$TARGET.tmp.$$"
   chmod 0755 "$TARGET.tmp.$$"
-  mv -f "$TARGET.tmp.$$" "$TARGET"
+  BACKUP=
+  if [ -n "$before" ]; then
+    # 走到这里一定是 --force：原文件改名留作备份，不覆盖已有的备份。
+    BACKUP="$TARGET.bak-$(date -u +%Y%m%dT%H%M%SZ)"
+    if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then BACKUP="$BACKUP.$$"; fi
+    if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then
+      die "备份文件名 $BACKUP 已被占用，没有动原文件。 / Backup name taken; nothing was changed."
+    fi
+    mv "$TARGET" "$BACKUP" || die "无法备份 $TARGET，没有动它。 / Could not back up $TARGET; nothing was changed."
+  fi
+  if ! mv "$TARGET.tmp.$$" "$TARGET"; then
+    if [ -n "$BACKUP" ]; then mv "$BACKUP" "$TARGET" || say "原文件在 $BACKUP / The old file is at $BACKUP" >&2; fi
+    die "无法装到 $TARGET。 / Could not install to $TARGET."
+  fi
   say "已校验并安装 / Verified & installed: $TARGET"
+  if [ -n "$BACKUP" ]; then
+    say "原文件已备份 / Previous file kept at: $BACKUP"
+    say "  想换回去 / To restore: mv \"$BACKUP\" \"$TARGET\""
+  fi
 
   case ":${PATH:-}:" in
     *":$INSTALL_DIR:"*)

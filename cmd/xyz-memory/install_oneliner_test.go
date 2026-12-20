@@ -84,8 +84,17 @@ func TestInstallOneLiner(t *testing.T) {
 		}
 	}
 
+	// Running the one-liner again changes nothing and still succeeds.
+	home := filepath.Join(root, "home-0-0")
+	if out, err := run("sh", home, "XYZ_BASE_URL=file://"+mirror); err != nil || !strings.Contains(out, "Already installed") {
+		t.Fatalf("second run: %v\n%s", err, out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(home, ".local", "bin", "xyz-memory.bak-*")); len(m) != 0 {
+		t.Fatalf("second run left backups %v", m)
+	}
+
 	// XYZ_VERSION wins over the latest-release lookup, which must not be consulted.
-	home := filepath.Join(root, "home-pinned")
+	home = filepath.Join(root, "home-pinned")
 	if out, err := run("sh", home, "XYZ_BASE_URL=file://"+mirror, "XYZ_VERSION="+tag, "XYZ_API_URL=file:///nonexistent"); err != nil {
 		t.Fatalf("pinned version: %v\n%s", err, out)
 	}
