@@ -42,7 +42,31 @@ const usageText = `usage: xyz-memory COMMAND [options]
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)`
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)
+xyz and xyz-memory are the same program: type xyz for short; if xyz runs something else on your machine, keep using xyz-memory (scripts and MCP configs use xyz-memory)`
+
+// progName is the name shown in help and usage hints. main sets it from argv[0]:
+// the same binary runs as xyz (short name) or xyz-memory (permanent name).
+// --version, MCP serverInfo and on-disk names stay xyz-memory on purpose.
+var progName = "xyz-memory"
+
+// programName maps argv[0] to xyz or xyz-memory. macOS file systems are
+// case-insensitive by default, so XYZ reaches us too; anything else keeps the long name.
+func programName(argv0 string) string {
+	base := strings.ToLower(argv0[strings.LastIndexAny(argv0, `/\`)+1:])
+	if strings.TrimSuffix(base, ".exe") == "xyz" {
+		return "xyz"
+	}
+	return "xyz-memory"
+}
+
+// branded rewrites usage hints to the name the user actually typed.
+func branded(s string) string {
+	if progName == "xyz-memory" {
+		return s
+	}
+	return strings.NewReplacer("usage: xyz-memory ", "usage: "+progName+" ", "用法：xyz-memory ", "用法："+progName+" ", "Usage: xyz-memory ", "Usage: "+progName+" ").Replace(s)
+}
 
 // commandFlags lists the flags each fixed-arity command requires.
 var commandFlags = map[string][]string{
@@ -321,7 +345,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		if text == "" {
 			return errUsage
 		}
-		_, err := fmt.Fprintln(out, text)
+		_, err := fmt.Fprintln(out, branded(text))
 		return err
 	}
 	o, err := parse(args)
@@ -362,8 +386,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 }
 
 func main() {
+	progName = programName(os.Args[0])
 	if err := run(os.Args[1:], os.Stdin, os.Stdout, terminal(os.Stdin), terminal(os.Stdout)); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, branded(err.Error()))
 		os.Exit(1)
 	}
 }
