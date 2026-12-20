@@ -22,9 +22,11 @@
 <!-- cosmos-status:begin -->
 ## Tracing 13.8 billion years
 
-2287/3163 steps reachable (72.3%) · 346 weak components · Human steps A 37/67 · B 48/67 · Version 70688e80cb0c · 2026-12-19 16:49:15 UTC+8
+Reading as of 2026-12-19 16:49:15 UTC+8 (it does not update itself): 2287/3163 steps reachable (72.3%) · 346 weak components · Human steps A 37/67 · B 48/67 · Version 70688e80cb0c
 
-Some paths still need review. [How we count](docs/cosmos-status.md) · [Explore the story](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [Check one sentence](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ home](https://uvwxyz.cc.cd/)
+The percentage only measures connectivity, not how much is understood or proven. Some paths still need review. Maintainers refresh it with `make cosmos-status` ([steps](kernel/chain/README.md#cosmos-status)).
+
+[How we count](docs/cosmos-status.md) · [Explore the story](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [Check one sentence](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ home](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
 
 ## Why Now? (Today's Fragmented AI vs. With XYZ)

@@ -17,9 +17,12 @@ const (
 	cosmosIssue  = "https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml"
 	cosmosPortal = "https://zxx820102-create.github.io/xyz-portal/cosmos.html"
 	cosmosHome   = "https://uvwxyz.cc.cd/"
+	// Backticks cannot sit inside the raw-string templates below.
+	cosmosRefresh = "`make cosmos-status`"
 )
 
-func (s cosmosStatus) summary(english bool) string {
+// reading is the summary without its time, so the README can lead with the time.
+func (s cosmosStatus) reading(english bool) string {
 	human := "人步数据本版未提供"
 	if english {
 		human = "Human step counts unavailable"
@@ -31,26 +34,36 @@ func (s cosmosStatus) summary(english bool) string {
 		}
 		human = fmt.Sprintf("%s A %d/%d · B %d/%d", title, h.A, h.Total, h.B, h.Total)
 	}
-	format := "从起点走通 %d/%d 步（%s） · 弱连通分量 %d · %s · 版本 %s · %s UTC+8"
+	format := "从起点走通 %d/%d 步（%s） · 弱连通分量 %d · %s · 版本 %s"
 	if english {
-		format = "%d/%d steps reachable (%s) · %d weak components · %s · Version %s · %s UTC+8"
+		format = "%d/%d steps reachable (%s) · %d weak components · %s · Version %s"
 	}
-	return fmt.Sprintf(format, s.Reachable, s.Total, s.Percent, s.Weak, human, s.SHA12, s.AsOf.Format(time.DateTime))
+	return fmt.Sprintf(format, s.Reachable, s.Total, s.Percent, s.Weak, human, s.SHA12)
+}
+
+func (s cosmosStatus) stamp() string { return s.AsOf.Format(time.DateTime) + " UTC+8" }
+
+func (s cosmosStatus) summary(english bool) string {
+	return s.reading(english) + " · " + s.stamp()
 }
 
 func (s cosmosStatus) readme(english bool) string {
 	if english {
 		return fmt.Sprintf(`## Tracing 13.8 billion years
 
-%s
+Reading as of %s (it does not update itself): %s
 
-Some paths still need review. [How we count](docs/cosmos-status.md) · [Explore the story](%s) · [Check one sentence](%s) · [XYZ home](%s)`, s.summary(true), cosmosPortal, cosmosIssue, cosmosHome)
+The percentage only measures connectivity, not how much is understood or proven. Some paths still need review. Maintainers refresh it with %s ([steps](kernel/chain/README.md#cosmos-status)).
+
+[How we count](docs/cosmos-status.md) · [Explore the story](%s) · [Check one sentence](%s) · [XYZ home](%s)`, s.stamp(), s.reading(true), cosmosRefresh, cosmosPortal, cosmosIssue, cosmosHome)
 	}
 	return fmt.Sprintf(`## 一起恢复 138 亿年
 
-%s
+截至 %s 的读数，不会自己更新：%s
 
-走通的路里还有待核的部分。[读数怎么算](docs/cosmos-status.md) · [读宇宙卷](%s) · [一起核一句原文](%s) · [XYZ 官网](%s)`, s.summary(false), cosmosPortal, cosmosIssue, cosmosHome)
+这个百分比只表示连通程度，不表示搞懂或证实了多少。走通的路里还有待核的部分。维护者用 %s 刷新（[步骤](kernel/chain/README.md#cosmos-status)）。
+
+[读数怎么算](docs/cosmos-status.md) · [读宇宙卷](%s) · [一起核一句原文](%s) · [XYZ 官网](%s)`, s.stamp(), s.reading(false), cosmosRefresh, cosmosPortal, cosmosIssue, cosmosHome)
 }
 
 func (s cosmosStatus) markdown() string {

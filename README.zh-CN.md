@@ -22,9 +22,11 @@
 <!-- cosmos-status:begin -->
 ## 一起恢复 138 亿年
 
-从起点走通 2287/3163 步（72.3%） · 弱连通分量 346 · 人步 A 37/67 · B 48/67 · 版本 70688e80cb0c · 2026-12-19 16:49:15 UTC+8
+截至 2026-12-19 16:49:15 UTC+8 的读数，不会自己更新：从起点走通 2287/3163 步（72.3%） · 弱连通分量 346 · 人步 A 37/67 · B 48/67 · 版本 70688e80cb0c
 
-走通的路里还有待核的部分。[读数怎么算](docs/cosmos-status.md) · [读宇宙卷](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [一起核一句原文](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ 官网](https://uvwxyz.cc.cd/)
+这个百分比只表示连通程度，不表示搞懂或证实了多少。走通的路里还有待核的部分。维护者用 `make cosmos-status` 刷新（[步骤](kernel/chain/README.md#cosmos-status)）。
+
+[读数怎么算](docs/cosmos-status.md) · [读宇宙卷](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [一起核一句原文](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ 官网](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
 
 ## 一眼看懂：今天的割裂 AI vs 用上 XYZ 之后
