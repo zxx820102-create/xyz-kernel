@@ -103,7 +103,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 			return errForgetPending
 		}
 		if vols := snap.hidden[o.id]; len(vols) > 0 {
-			if _, err = fmt.Fprint(out, forgottenCopyPreview(o.id, vols)); err != nil {
+			if _, err = fmt.Fprint(out, forgottenCopyPreview(o.id, vols, snap.unverified[o.id])); err != nil {
 				return err
 			}
 			return errForgetPending

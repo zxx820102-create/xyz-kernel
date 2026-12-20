@@ -33,11 +33,14 @@ func (s *vaultSnapshot) staleVolumes() []staleVolume {
 	out := make([]staleVolume, 0, len(byVol))
 	for v, ids := range byVol {
 		slices.Sort(ids)
-		out = append(out, staleVolume{Volume: v, IDs: ids})
+		out = append(out, staleVolume{Volume: v, IDs: ids, Unverified: slices.ContainsFunc(ids, func(id string) bool { return s.unverified[id] })})
 	}
 	slices.SortFunc(out, func(a, b staleVolume) int { return strings.Compare(a.Volume, b.Volume) })
 	return out
 }
+
+// 候选措辞，待 Zack 定。
+const resavedCaveat = "如果这是你在旧版里 forget 之后自己重新记回的，再运行 forget 会把它永久删掉。 / If you saved it again yourself after forgetting it in an older version, running forget will delete it for good.\n"
 
 // 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
@@ -61,20 +64,28 @@ func staleNoticeText(vols []staleVolume, receiptErr, withIDs bool) string {
 		if !withIDs {
 			// 候选措辞，待 Zack 定。
 			fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it. That content is not shown.\n", v.Volume, v.Volume)
-			continue
 		}
 		for _, id := range v.IDs {
-			// 候选措辞，待 Zack 定。
-			fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉（xyz-memory forget %s）。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it (xyz-memory forget %s). That content is not shown.\n", v.Volume, id, v.Volume, id)
+			if withIDs {
+				// 候选措辞，待 Zack 定。
+				fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉（xyz-memory forget %s）。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it (xyz-memory forget %s). That content is not shown.\n", v.Volume, id, v.Volume, id)
+			}
+		}
+		if v.Unverified {
+			b.WriteString(resavedCaveat)
 		}
 	}
 	return b.String()
 }
 
 // 候选措辞，待 Zack 定。
-func forgottenCopyPreview(id string, vols []string) string {
+func forgottenCopyPreview(id string, vols []string, unverified bool) string {
 	names := strings.Join(vols, "、")
-	return fmt.Sprintf("id=%s\n这条已经忘记过，但旧卷 %s 里还留着一份（读的时候不会显示）。 / This memory was already forgotten, but an old volume (%s) still holds a copy (it is not shown).\n%s\n", id, names, names, forgetWarning)
+	caveat := ""
+	if unverified {
+		caveat = resavedCaveat
+	}
+	return fmt.Sprintf("id=%s\n这条已经忘记过，但旧卷 %s 里还留着一份（读的时候不会显示）。 / This memory was already forgotten, but an old volume (%s) still holds a copy (it is not shown).\n%s%s\n", id, names, names, caveat, forgetWarning)
 }
 
 // dropForgotten applies the receipts of the folder holding a capsule file, so
@@ -90,16 +101,18 @@ func dropForgotten(path string, key [32]byte, rows []record) []record {
 		return rows
 	}
 	var ids []string
+	unverified := false
 	fileHash := sync.OnceValues(func() (string, error) { return forgetFileHash(path) })
 	kept := slices.DeleteFunc(rows, func(r record) bool {
 		hit := forgotten.hides(r["id"], fileHash)
 		if hit {
 			ids = append(ids, r["id"])
+			unverified = unverified || !forgotten.covers(r["id"])
 		}
 		return hit
 	})
 	if len(ids) > 0 {
-		fmt.Fprint(warnOut, staleNotice([]staleVolume{{Volume: filepath.Base(path), IDs: ids}}, false))
+		fmt.Fprint(warnOut, staleNotice([]staleVolume{{Volume: filepath.Base(path), IDs: ids, Unverified: unverified}}, false))
 	}
 	return kept
 }

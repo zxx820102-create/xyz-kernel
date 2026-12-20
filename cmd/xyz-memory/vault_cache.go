@@ -31,6 +31,7 @@ type vaultSnapshot struct {
 	// found in a volume (say, a restored old copy) to those volume names.
 	forgotten  *forgottenSet
 	hidden     map[string][]string
+	unverified map[string]bool // hidden IDs forgotten by an older build
 	receiptErr bool
 	byID       map[string]record
 	volOf      map[string]string
@@ -147,15 +148,16 @@ func (e *cachedVaultEntry) matchesDisk(vols []string) bool {
 
 func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *forgottenSet) (*vaultSnapshot, error) {
 	snap := &vaultSnapshot{
-		forgotten: forgotten,
-		hidden:    make(map[string][]string),
-		volCount:  len(vols),
-		byID:      make(map[string]record),
-		volOf:     make(map[string]string),
-		bySource:  make(map[string]int),
-		docFreq:   make(map[string]int),
-		docToks:   make(map[string]map[string]bool),
-		seq:       make(map[string]int),
+		forgotten:  forgotten,
+		hidden:     make(map[string][]string),
+		unverified: make(map[string]bool),
+		volCount:   len(vols),
+		byID:       make(map[string]record),
+		volOf:      make(map[string]string),
+		bySource:   make(map[string]int),
+		docFreq:    make(map[string]int),
+		docToks:    make(map[string]map[string]bool),
+		seq:        make(map[string]int),
 	}
 	totalToks := 0
 	for _, vp := range vols {
@@ -168,6 +170,7 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 				if !slices.Contains(snap.hidden[id], base) {
 					snap.hidden[id] = append(snap.hidden[id], base)
 				}
+				snap.unverified[id] = !forgotten.covers(id)
 				continue
 			}
 			if prev, exists := snap.byID[id]; exists {
