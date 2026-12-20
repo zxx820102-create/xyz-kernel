@@ -1,0 +1,197 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// 短名 xyz：装好 xyz-memory 后，只有在 xyz 没被任何东西占用时才建 xyz -> xyz-memory 链接；
+// 绝不覆盖已有程序，绝不改 shell 配置。每个夹具一个假 HOME，PATH 只放系统目录，
+// 免得本机已有的 xyz（例如 ~/bin/xyz）让结果因机器而异。
+func TestInstallShortName(t *testing.T) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		t.Skip("install.sh supports macOS and Linux")
+	}
+	const release = "#!/bin/sh\necho 'xyz-memory v0.0.0-test (github.com/zxx820102-create/xyz-kernel)'\n"
+	asset := "xyz-memory-" + runtime.GOOS + "-" + runtime.GOARCH
+	write := func(t *testing.T, path, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(t *testing.T, path string) string {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	newHome := func(t *testing.T) string {
+		home := t.TempDir()
+		write(t, filepath.Join(home, "fake", "curl"), "#!/bin/sh\nset -eu\nwhile [ \"$1\" != -o ]; do shift; done\ncp \"$HOME/fake/${2##*/}\" \"$2\"\n")
+		write(t, filepath.Join(home, "fake", asset), release)
+		write(t, filepath.Join(home, "fake", "SHA256SUMS.txt"), fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(release)), asset))
+		return home
+	}
+	// 安装器是 POSIX sh（curl … | sh）；有 dash 时另跑一遍，抓 bash 专属写法。
+	installIn := func(t *testing.T, shell, home, extraPath string, viaStdin bool, flags ...string) (string, error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
+		defer cancel()
+		script := filepath.Join("..", "..", "scripts", "install.sh")
+		cmd := exec.CommandContext(ctx, shell, append([]string{script}, flags...)...)
+		if viaStdin { // curl … | sh：脚本本身占着 stdin，不能提问
+			cmd = exec.CommandContext(ctx, shell, append([]string{"-s", "--"}, flags...)...)
+			f, err := os.Open(script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			cmd.Stdin = f
+		}
+		cmd.WaitDelay = time.Second
+		path := filepath.Join(home, "fake") + ":" + extraPath + "/usr/bin:/bin:/usr/sbin:/sbin"
+		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + path, "XYZ_VERSION=v0.0.0-test"}
+		out, err := cmd.CombinedOutput()
+		if ctx.Err() != nil {
+			t.Fatalf("installer hung: %v, %s", ctx.Err(), out)
+		}
+		return string(out), err
+	}
+	install := func(t *testing.T, home, extraPath string, viaStdin bool, flags ...string) (string, error) {
+		t.Helper()
+		return installIn(t, "sh", home, extraPath, viaStdin, flags...)
+	}
+	bin := func(home string) string { return filepath.Join(home, ".local", "bin") }
+	linkTarget := func(home string) (string, bool) {
+		dest, err := os.Readlink(filepath.Join(bin(home), "xyz"))
+		return dest, err == nil
+	}
+	noXYZ := func(t *testing.T, home string) {
+		t.Helper()
+		if _, err := os.Lstat(filepath.Join(bin(home), "xyz")); !os.IsNotExist(err) {
+			t.Fatalf("xyz must not be created: %v", err)
+		}
+	}
+
+	shells := []string{"sh"}
+	if _, err := exec.LookPath("dash"); err == nil {
+		shells = append(shells, "dash")
+	}
+	for _, shell := range shells {
+		t.Run(shell+" clean home gets both names via stdin and rerun keeps them", func(t *testing.T) {
+			home := newHome(t)
+			out, err := installIn(t, shell, home, "", true)
+			if dest, ok := linkTarget(home); err != nil || !ok || dest != "xyz-memory" {
+				t.Fatalf("want xyz -> xyz-memory: %q %v, %v, %s", dest, ok, err, out)
+			}
+			if read(t, filepath.Join(bin(home), "xyz")) != release || !strings.Contains(out, "\""+filepath.Join(bin(home), "xyz")+"\" start") ||
+				!strings.Contains(out, "xyz-memory start") {
+				t.Fatalf("xyz must run the installed program and be the suggested command: %s", out)
+			}
+			out, err = installIn(t, shell, home, "", false)
+			if err != nil || !strings.Contains(out, "Already installed") || !strings.Contains(out, "already points to xyz-memory") {
+				t.Fatalf("rerun: %v, %s", err, out)
+			}
+		})
+	}
+
+	t.Run("identical rerun adds the short name an older installer did not", func(t *testing.T) {
+		home := newHome(t)
+		write(t, filepath.Join(bin(home), "xyz-memory"), release)
+		out, err := install(t, home, "", false)
+		if dest, ok := linkTarget(home); err != nil || !ok || dest != "xyz-memory" || !strings.Contains(out, "Already installed") {
+			t.Fatalf("want xyz -> xyz-memory after identical rerun: %q %v, %v, %s", dest, ok, err, out)
+		}
+	})
+	rcCases := map[string]string{
+		".zshrc":                          "alias xyz='bash ~/XYZ/scripts/xyz-start.sh'\n",
+		".zprofile":                       "  alias -g xyz=ls\n",
+		".bashrc":                         "xyz() { echo hi; }\n",
+		".bash_profile":                   "function xyz {\n echo hi\n}\n",
+		".config/fish/config.fish":        "alias xyz 'echo hi'\n",
+		".config/fish/functions/xyz.fish": "function xyz\nend\n",
+	}
+	for rc, body := range rcCases {
+		t.Run("shell config "+rc+" keeps xyz", func(t *testing.T) {
+			home := newHome(t)
+			write(t, filepath.Join(home, rc), body)
+			out, err := install(t, home, "", false)
+			if err != nil || read(t, filepath.Join(bin(home), "xyz-memory")) != release {
+				t.Fatalf("xyz-memory should still install: %v, %s", err, out)
+			}
+			noXYZ(t, home)
+			if read(t, filepath.Join(home, rc)) != body || !strings.Contains(out, rc) || !strings.Contains(out, "use xyz-memory") {
+				t.Fatalf("rc must be named and left byte-identical: %s", out)
+			}
+		})
+	}
+
+	t.Run("lookalike aliases and comments do not block", func(t *testing.T) {
+		home := newHome(t)
+		write(t, filepath.Join(home, ".zshrc"), "alias xyz-memory=true\nalias xyzw=true\n# alias xyz=old\n")
+		if out, err := install(t, home, "", false); err != nil {
+			t.Fatalf("%v, %s", err, out)
+		}
+		if dest, ok := linkTarget(home); !ok || dest != "xyz-memory" {
+			t.Fatalf("want link, got %q %v", dest, ok)
+		}
+	})
+
+	t.Run("another xyz on PATH is never shadowed", func(t *testing.T) {
+		home := newHome(t)
+		other := filepath.Join(home, "otherbin", "xyz")
+		write(t, other, "#!/bin/sh\necho other\n")
+		out, err := install(t, home, filepath.Dir(other)+":", false)
+		noXYZ(t, home)
+		if err != nil || !strings.Contains(out, other) || read(t, other) != "#!/bin/sh\necho other\n" {
+			t.Fatalf("%v, %s", err, out)
+		}
+	})
+
+	t.Run("existing file or dangling link named xyz is untouched even with --force", func(t *testing.T) {
+		home := newHome(t)
+		write(t, filepath.Join(bin(home), "xyz"), "#!/bin/sh\necho mine\n")
+		if out, err := install(t, home, "", false, "--force"); err != nil || read(t, filepath.Join(bin(home), "xyz")) != "#!/bin/sh\necho mine\n" {
+			t.Fatalf("regular xyz replaced: %v, %s", err, out)
+		}
+		home = newHome(t)
+		if err := os.MkdirAll(bin(home), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("nowhere", filepath.Join(bin(home), "xyz")); err != nil {
+			t.Fatal(err)
+		}
+		out, err := install(t, home, "", false, "--force")
+		if dest, _ := linkTarget(home); err != nil || dest != "nowhere" {
+			t.Fatalf("dangling xyz replaced: %q %v, %s", dest, err, out)
+		}
+	})
+
+	// Zack 本机：.zshrc 里有 alias xyz，~/.local/bin/xyz-memory 是认不出的别的版本 → 什么都不改。
+	t.Run("owner machine fixture changes nothing", func(t *testing.T) {
+		home := newHome(t)
+		const zshrc = "alias xyz='bash ~/XYZ/scripts/xyz-start.sh'\n"
+		const daily = "#!/bin/sh\necho 'xyz 12.27.0'\n"
+		write(t, filepath.Join(home, ".zshrc"), zshrc)
+		write(t, filepath.Join(bin(home), "xyz-memory"), daily)
+		out, err := install(t, home, "", true)
+		if err == nil || read(t, filepath.Join(bin(home), "xyz-memory")) != daily || read(t, filepath.Join(home, ".zshrc")) != zshrc {
+			t.Fatalf("must refuse and leave everything: %v, %s", err, out)
+		}
+		noXYZ(t, home)
+	})
+}

@@ -13,6 +13,7 @@
 #   XYZ_BASE_URL     镜像根目录，结构同 GitHub 的 releases/download：<根>/<版本>/文件；
 #                    只收 https、file 或本机 http。镜像里的 SHA256SUMS.txt 只和镜像一样可信。
 #   XYZ_API_URL      查“最新版本”的地址，默认 GitHub API（测试用）
+#   XYZ_NO_SHORT_NAME=1  不建短名 xyz（默认：xyz 没被占用时建 xyz -> xyz-memory 链接）
 # 参数：--force 替换已有的、和要装的不一样的 xyz-memory（管道运行时写 sh -s -- --force）。
 #   已有文件和要装的逐字节相同：什么都不动，退出 0。
 #   不同（版本不同、认不出是什么程序都算）：不加 --force 就停下，不下载程序、不动原文件；
@@ -72,6 +73,69 @@ fetch() {
   case "$1" in https://*) proto='=https' ;; *) proto='=http,file' ;; esac
   # --proto-redir：GitHub 下载会跳转到别的主机，跳转后也只许 https。
   curl -fsSL --proto "$proto" --proto-redir "$proto" --retry 2 -o "$2" "$1"
+}
+
+# 短名 xyz：装好后，只在没有任何东西已经叫 xyz 时才建 xyz -> xyz-memory（相对链接，不加 -f）。
+# 打印 ours（已是指向 xyz-memory 的链接）、第一个占用者，或什么都不打印。
+# shell 配置文件只用 grep 读，不执行、不修改；那里的 alias 用 command -v 看不到。
+# Short name xyz, made only when nothing else answers to xyz; rc files are only grepped.
+XYZ_RC_RE='^[[:space:]]*(alias([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([=[:space:]]|$)|(function[[:space:]]+)?xyz[[:space:]]*\(\)|function[[:space:]]+xyz([[:space:]{]|$)|abbr([[:space:]]+-[[:alnum:]-]+)*[[:space:]]+xyz([[:space:]]|$))'
+xyz_taken_by() {
+  xl="$INSTALL_DIR/xyz"
+  if [ -L "$xl" ]; then
+    xd=$(readlink "$xl" 2>/dev/null) || xd='?'
+    if [ "$xd" = xyz-memory ] || [ "$xd" = "$TARGET" ]; then say ours; else say "$xl (a link to $xd)"; fi
+    return 0
+  fi
+  if [ -e "$xl" ]; then say "$xl (an existing file or folder)"; return 0; fi
+  if xf=$(command -v xyz 2>/dev/null); then say "$xf (a command or shell function named xyz)"; return 0; fi
+  xz="${ZDOTDIR:-$HOME}"
+  for xr in "$xz/.zshrc" "$xz/.zprofile" "$xz/.zshenv" "$xz/.zlogin" "$HOME/.bashrc" "$HOME/.bash_profile" \
+    "$HOME/.bash_aliases" "$HOME/.profile" "$HOME/.config/fish/config.fish"; do
+    if [ -f "$xr" ] && grep -Eq "$XYZ_RC_RE" "$xr" 2>/dev/null; then say "$xr (alias or function)"; return 0; fi
+  done
+  if [ -e "$HOME/.config/fish/functions/xyz.fish" ]; then say "$HOME/.config/fish/functions/xyz.fish"; fi
+  return 0
+}
+
+# 建短名（XYZ_NO_SHORT_NAME=1 跳过），再打印下一步。
+next_steps() {
+  run=xyz-memory
+  runpath="$TARGET"
+  if [ "${XYZ_NO_SHORT_NAME:-}" != 1 ]; then
+    taken=$(xyz_taken_by)
+    if [ "$taken" = ours ]; then
+      say "短名 / Short name: $INSTALL_DIR/xyz 已指向 xyz-memory / already points to xyz-memory."
+      run=xyz
+    elif [ -n "$taken" ]; then
+      say "未建短名 xyz：它已被 $taken 占用，原样没动；请用 xyz-memory。"
+      say "Short name xyz not created: xyz is already used by $taken. Nothing there was changed; use xyz-memory."
+    elif ln -s xyz-memory "$INSTALL_DIR/xyz" 2>/dev/null; then
+      say "短名 / Short name: $INSTALL_DIR/xyz -> xyz-memory（同一个程序，xyz-memory 照样能用 / same program; xyz-memory keeps working）"
+      run=xyz
+    else
+      say "未建短名 xyz（建不了链接）；请用 xyz-memory。 / Short name xyz not created (could not make the link); use xyz-memory."
+    fi
+  fi
+  next="$run start"
+  if [ "$run" = xyz ]; then
+    runpath="$INSTALL_DIR/xyz"
+    next="xyz start（和 xyz-memory start 一样 / same as xyz-memory start）"
+  fi
+  case ":${PATH:-}:" in
+    *":$INSTALL_DIR:"*)
+      say "下一步 / Next: $next" ;;
+    *)
+      case "${SHELL:-}" in
+        */zsh) rc="$HOME/.zshrc" ;;
+        */bash) rc="$HOME/.bashrc" ;;
+        *) rc="$HOME/.profile" ;;
+      esac
+      say "$INSTALL_DIR 还不在 PATH 里。加进去（之后新开的终端生效）： / Add it to PATH:"
+      say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc"
+      say "下一步 / Next: $next"
+      say "（现在就用 / Or right now: \"$runpath\" start）" ;;
+  esac
 }
 
 main() {
@@ -144,8 +208,8 @@ main() {
   fi
   if [ -n "$before" ]; then
     if [ "$before" = "$EXPECTED" ]; then
-      say "已是 $VERSION：$TARGET 和要装的文件逐字节相同，没有改动。 / Already installed: $TARGET is identical to $ASSET ($VERSION)."
-      say "下一步 / Next: xyz-memory start"
+      say "已是 $VERSION：$TARGET 和要装的文件逐字节相同，没有改动它。 / Already installed: $TARGET is identical to $ASSET ($VERSION)."
+      next_steps
       exit 0
     fi
     if [ "$FORCE" != 1 ]; then
@@ -198,20 +262,7 @@ main() {
     say "  想换回去 / To restore: mv \"$BACKUP\" \"$TARGET\""
   fi
 
-  case ":${PATH:-}:" in
-    *":$INSTALL_DIR:"*)
-      say "下一步 / Next: xyz-memory start" ;;
-    *)
-      case "${SHELL:-}" in
-        */zsh) rc="$HOME/.zshrc" ;;
-        */bash) rc="$HOME/.bashrc" ;;
-        *) rc="$HOME/.profile" ;;
-      esac
-      say "$INSTALL_DIR 还不在 PATH 里。加进去（之后新开的终端生效）： / Add it to PATH:"
-      say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc"
-      say "下一步 / Next: xyz-memory start"
-      say "（现在就用 / Or right now: \"$TARGET\" start）" ;;
-  esac
+  next_steps
 }
 
 main "$@"
