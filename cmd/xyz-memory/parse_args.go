@@ -44,6 +44,9 @@ func parseSubcommand(args []string) (options, bool, error) {
 	case "forget":
 		o, err := parseForget(args[1:])
 		return o, true, err
+	case "search":
+		o, err := parseSearch(args[1:])
+		return o, true, err
 	case "remember", "add":
 		o, err := parseRemember(args[1:])
 		return o, true, err
