@@ -40,6 +40,25 @@ func decodeStrictJSON(raw []byte, dst any) error {
 	return nil
 }
 
+// ParseRetentionRecords strictly decodes a JSON array of RetentionRecord for
+// planners such as "xyz-hyper contract retention". It applies the same rules
+// as ValidateBytes: at most MaxBytes, no unknown fields (a misspelled "pinned"
+// must not be silently dropped), no trailing data, and a JSON array rather
+// than null. It does not validate the records themselves; EvaluateRetention does.
+func ParseRetentionRecords(raw []byte) ([]RetentionRecord, error) {
+	if len(raw) > MaxBytes {
+		return nil, errors.New("retention records exceed 1 MiB limit")
+	}
+	var recs []RetentionRecord
+	if err := decodeStrictJSON(raw, &recs); err != nil {
+		return nil, err
+	}
+	if recs == nil {
+		return nil, errors.New("retention records must be a JSON array")
+	}
+	return recs, nil
+}
+
 // ValidateBytes validates a bounded JSON contract payload (seed, proof, claim, or retention)
 // with strict field decoding and returns its lowercase SHA-256 hex receipt.
 // It only validates; it never writes, deletes, or executes anything.

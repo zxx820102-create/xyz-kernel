@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -17,7 +18,7 @@ func cmdContract(args []string) {
 			fmt.Fprintln(os.Stderr, "usage: xyz-hyper contract check <seed|proof|claim|retention> <file.json>")
 			os.Exit(1)
 		}
-		raw, err := os.ReadFile(args[4])
+		raw, err := readContractFile(args[4])
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "contract check read: %v\n", err)
 			os.Exit(1)
@@ -48,13 +49,24 @@ func cmdContract(args []string) {
 }
 
 func runContractRetention(path string, nowUnix int64) (contract.RetentionPlan, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := readContractFile(path)
 	if err != nil {
 		return contract.RetentionPlan{}, err
 	}
-	var recs []contract.RetentionRecord
-	if err := json.Unmarshal(raw, &recs); err != nil {
+	recs, err := contract.ParseRetentionRecords(raw)
+	if err != nil {
 		return contract.RetentionPlan{}, err
 	}
 	return contract.EvaluateRetention(recs, nowUnix)
+}
+
+// readContractFile reads at most contract.MaxBytes+1 bytes, so an oversized
+// file is rejected by the contract size check without being read in full.
+func readContractFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, contract.MaxBytes+1))
 }
