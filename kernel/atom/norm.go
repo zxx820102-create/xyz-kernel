@@ -47,25 +47,60 @@ var affirmativeVerdicts = map[string]bool{
 	"pass": true, "passed": true, "ok": true, "yes": true, "approve": true, "approved": true, "verified": true,
 }
 
-// verdictHead returns the leading verdict word, cut at whitespace or an opening bracket/clause mark.
-func verdictHead(verdict string) string {
+// verdictNoteBrackets are the bracket pairs a verdict note may use (after NFKD, （） is ().
+var verdictNoteBrackets = [][2]string{{"(", ")"}, {"[", "]"}, {"【", "】"}, {"〔", "〕"}}
+
+// splitVerdict cuts the normalized verdict into its head word (letters/digits only) and an optional note.
+// ok is false unless the head is followed by nothing or by exactly one whole bracketed note.
+func splitVerdict(verdict string) (head, note string, ok bool) {
 	v := normParty(verdict)
-	if i := strings.IndexAny(v, " ([{【〔「,;:、。"); i >= 0 {
-		v = v[:i]
+	i := strings.IndexFunc(v, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if i < 0 {
+		return v, "", true
 	}
-	return v
+	head, rest := v[:i], strings.TrimSpace(v[i:])
+	if rest == "" {
+		return head, "", true
+	}
+	for _, p := range verdictNoteBrackets {
+		inner, found := strings.CutPrefix(rest, p[0])
+		if !found || !strings.HasSuffix(inner, p[1]) {
+			continue
+		}
+		inner = inner[:len(inner)-len(p[1])]
+		if strings.ContainsAny(inner, "()[]【】〔〕") {
+			return head, "", false
+		}
+		return head, inner, true
+	}
+	return head, "", false
 }
 
-// isAffirmativeVerdict accepts only an explicit affirmative word as the whole head (撑、过、pass…),
-// optionally followed by a bracketed note. Prefix matches such as 过不了、支持不足、pass? no are rejected,
-// and so is any verdict whose text carries an explicit negative/partial marker.
+var (
+	negativeVerdictMarks = []string{"不撑", "半撑", "不过", "不通过", "不落", "驳回", "否决", "存疑", "待复核", "待定", "部分", "reject", "fail", "partial"}
+	negativeNoteRunes    = "不没未否但驳拒疑半撤"
+	negativeNoteWords    = map[string]bool{"no": true, "not": true, "nope": true, "never": true, "but": true, "wrong": true, "however": true, "except": true, "deny": true, "denied": true}
+)
+
+// isAffirmativeVerdict accepts only an explicit affirmative word (撑、过、pass…) followed by nothing or by one
+// whole bracketed note such as 过（Haiku）. Anything else after the head (过 不了、pass no、支持，但…、过。) is
+// rejected, and so is any negative/partial marker in the verdict or a negating word inside the note.
 func isAffirmativeVerdict(verdict string) bool {
-	if !affirmativeVerdicts[verdictHead(verdict)] {
+	head, note, ok := splitVerdict(verdict)
+	if !ok || !affirmativeVerdicts[head] {
 		return false
 	}
 	v := normParty(verdict)
-	for _, neg := range []string{"不撑", "半撑", "不过", "不通过", "不落", "驳回", "否决", "存疑", "待复核", "待定", "部分", "reject", "fail", "partial"} {
+	for _, neg := range negativeVerdictMarks {
 		if strings.Contains(v, neg) {
+			return false
+		}
+	}
+	if strings.ContainsAny(note, negativeNoteRunes) {
+		return false
+	}
+	for _, w := range strings.FieldsFunc(note, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if negativeNoteWords[w] {
 			return false
 		}
 	}

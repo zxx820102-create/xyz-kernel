@@ -25,7 +25,7 @@ func TestNormPartyEquivalence(t *testing.T) {
 	}
 }
 
-var nonAffirmativeVerdicts = []string{"过不了", "支持不足", "pass? no", "不通过", "半撑", "不撑", "", "过分", "okay?", "撑（但存疑）", "passive", "撑（部分）"}
+var nonAffirmativeVerdicts = []string{"过不了", "支持不足", "pass? no", "不通过", "半撑", "不撑", "", "过分", "okay?", "撑（但存疑）", "passive", "撑（部分）", "撑；瘦身后过（两位 Haiku）", "过 不了", "pass no"}
 
 func TestVerdictExplicitWords(t *testing.T) {
 	for _, v := range nonAffirmativeVerdicts {
@@ -33,7 +33,7 @@ func TestVerdictExplicitWords(t *testing.T) {
 			t.Errorf("verdict %q counted as affirmative", v)
 		}
 	}
-	for _, v := range []string{"过", "撑", "撑（Haiku）", "过（Codex）", "撑；瘦身后过（两位 Haiku）", "PASS", "通过", "ｏｋ"} {
+	for _, v := range []string{"过", "撑", "撑（Haiku）", "过（Codex）", "PASS", "通过", "ｏｋ"} {
 		if !isAffirmativeVerdict(v) {
 			t.Errorf("explicit verdict %q rejected", v)
 		}
