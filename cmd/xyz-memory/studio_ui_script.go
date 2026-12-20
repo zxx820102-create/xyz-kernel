@@ -167,6 +167,8 @@ async function forgetMemory(id, button, noReceipt, text) {
     $('list').replaceChildren();
     updateBar();
     await doSearch();
+    // forgotten:0 (e.g. another tab already deleted it): keep "not found", never say deleted.
+    if (!(j.forgotten > 0)) return;
     // Search the deleted sentence again for real, then say what came back.
     const version = forgetVersion;
     const c = await fetch('/api/search?q=' + encodeURIComponent(text.slice(0, 200)));

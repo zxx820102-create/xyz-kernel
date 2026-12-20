@@ -15,7 +15,10 @@ func TestStudioUIShowsForgetResult(t *testing.T) {
 	body = body[:strings.Index(body, "\n}\n")]
 	order := []string{
 		"fetch('/api/forget'",
+		"$('msg').textContent = T().forgot(j.forgotten);",
 		"await doSearch();",
+		// forgotten:0 (e.g. another tab already deleted it): keep "not found", never say deleted.
+		"if (!(j.forgotten > 0)) return;",
 		"const version = forgetVersion;",
 		"const c = await fetch('/api/search?q=' + encodeURIComponent(text.slice(0, 200)));",
 		"if (!c.ok || version !== forgetVersion) return;",
