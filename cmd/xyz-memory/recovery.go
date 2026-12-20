@@ -14,7 +14,16 @@ import (
 	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
-var errBadShare = errors.New("invalid or duplicate 2-of-3 recovery share")
+// 下面给用户看的恢复提示都是候选措辞，待 Zack 定。
+var (
+	errBadShare          = errors.New("两份的编号相同，需要两份编号不同的恢复份额。 / Both shares have the same number; use two different recovery shares.")
+	errRecoveredKeyWrong = errors.New("恢复出的钥匙打不开库里任何一卷：两份里至少有一份可能抄错（旧格式份额没有校验码，看不出是哪一份）。请逐字核对；手里有第三份的话，换一对再试。没有写入钥匙文件。 / The recovered key opens no volume in the vault: at least one of the two shares is probably mistyped (old-format shares carry no checksum, so it cannot tell which). No key file was written.")
+)
+
+// badShareAt names the share (1 = --s1, 2 = --s2) that cannot be parsed.
+func badShareAt(which int) error {
+	return fmt.Errorf("第 %d 份（--s%d）不是有效的恢复份额，请逐字核对这一份。 / Share %d (--s%d) is not a valid recovery share; check it character by character.", which, which, which, which)
+}
 
 // gfMul multiplies two bytes in GF(2^8) with AES irreducible polynomial x^8+x^4+x^3+x+1 (0x11b).
 func gfMul(a, b byte) byte {
@@ -89,10 +98,13 @@ func recoverKey2Of3(shareA, shareB string) ([32]byte, error) {
 	var key [32]byte
 	x1, y1, err := parseShare(shareA)
 	if err != nil {
-		return key, err
+		return key, badShareAt(1)
 	}
 	x2, y2, err := parseShare(shareB)
-	if err != nil || x1 == x2 {
+	if err != nil {
+		return key, badShareAt(2)
+	}
+	if x1 == x2 {
 		return key, errBadShare
 	}
 	invDiff := gfInv(x1 ^ x2)
@@ -102,6 +114,47 @@ func recoverKey2Of3(shareA, shareB string) ([32]byte, error) {
 		key[i] = gfMul(y1[i], l1) ^ gfMul(y2[i], l2)
 	}
 	return key, nil
+}
+
+// verifyKeyOpensVault proves a recovered key by opening one vault volume with it.
+func verifyKeyOpensVault(vaultDir string, key [32]byte) error {
+	vols, err := listVaultVolumes(vaultDir)
+	if err != nil || len(vols) == 0 {
+		return fmt.Errorf("没法确认恢复出的钥匙对不对：旧格式份额没有指纹，要对着库试解一卷，但 %s 里没有卷。请加 --dir 指向库的 vault 文件夹再试。没有写入钥匙文件。 / Cannot verify the recovered key: old-format shares carry no fingerprint and %s has no volume to try. Add --dir with the vault folder. No key file was written.", vaultDir, vaultDir)
+	}
+	readable := false
+	for _, v := range vols {
+		if !privateFile(v, maxCapsule) {
+			continue
+		}
+		readable = true
+		if _, err := openMemory(v, key); err == nil {
+			return nil
+		}
+	}
+	if !readable {
+		return fmt.Errorf("没法确认恢复出的钥匙对不对：%s 里的卷都读不了（权限太宽或文件不对），这不是份额的问题。没有写入钥匙文件。 / Cannot verify the recovered key: no volume in %s is readable as a private file. No key file was written.", vaultDir, vaultDir)
+	}
+	return errRecoveredKeyWrong
+}
+
+// runKeyRecover never overwrites an existing key and writes only a verified key.
+func runKeyRecover(o options) error {
+	if _, err := os.Lstat(o.key); !os.IsNotExist(err) {
+		return fmt.Errorf("%s 已经存在（或无法确认它不存在），不会覆盖。请换一个还不存在的路径再恢复。 / %s already exists (or cannot be checked); it will not be overwritten.", o.key, o.key)
+	}
+	key, err := recoverKey2Of3(o.s1, o.s2)
+	if err != nil {
+		return err
+	}
+	vaultDir := o.dir
+	if vaultDir == "" {
+		vaultDir = filepath.Join(filepath.Dir(o.key), "vault")
+	}
+	if err := verifyKeyOpensVault(vaultDir, key); err != nil {
+		return err
+	}
+	return writeRecoveredKey(o.key, key)
 }
 
 func writeRecoveredKey(path string, key [32]byte) error {
