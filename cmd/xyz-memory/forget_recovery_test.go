@@ -92,7 +92,7 @@ func TestForgetResumePublication(t *testing.T) {
 				t.Fatal("stage survived completion")
 			}
 			after := forgetFiles(t, f.dir)
-			if f.cli(t, "--yes") != "0\n" || !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
+			if f.cli(t, "--yes") != forgetResultText(0, true) || !reflect.DeepEqual(after, forgetFiles(t, f.dir)) {
 				t.Fatal("second retry changed files")
 			}
 		})

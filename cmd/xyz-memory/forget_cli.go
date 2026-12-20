@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -11,6 +12,29 @@ const (
 	forgetWarning   = "这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。"
 	forgetWarningEN = "This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs."
 )
+
+const forgetAbsentPreview = "本机库里没有这个 ID，什么都没删。 / No memory with this ID in the local vault; nothing was deleted."
+
+// errForgetPending ends a preview with a non-zero exit: nothing was deleted.
+var errForgetPending = errors.New("还没删。确认要删，请在同一条命令后面加 --yes 再运行一次。 / Not deleted yet. To delete, run the same command again with --yes.")
+
+func forgetResultText(n int, receipt bool) string {
+	switch {
+	case n == 0:
+		return "本机库里没有这个 ID，删除了 0 条（可能之前已经删过）。 / Deleted 0: no memory with this ID in the local vault (it may have been deleted already).\n"
+	case !receipt:
+		return fmt.Sprintf("已删除 %d 条记忆，按 --no-receipt 没有留删除回执。 / Deleted %d memory; no receipt kept (--no-receipt).\n", n, n)
+	}
+	return fmt.Sprintf("已删除 %d 条记忆。 / Deleted %d memory.\n", n, n) +
+		"删除回执（只有这条 ID 的校验值和时间，没有正文）存在库目录的 " + forgetReceiptFile + " 里，以后可用 --verify-receipt 核对。 / A deletion receipt (a keyed check value of the ID and the time, no text) is kept in " + forgetReceiptFile + " in the vault folder; check it later with --verify-receipt.\n"
+}
+
+func receiptResultText(match bool) string {
+	if match {
+		return "找到这条 ID 的删除回执：它已经从本机库删除过。 / Deletion receipt found: this ID was deleted from the local vault.\n"
+	}
+	return "没有找到这条 ID 的删除回执。 / No deletion receipt for this ID.\n"
+}
 
 // Accept a full ID only. A display prefix is not a stable deletion target.
 func parseForget(args []string) (options, error) {
@@ -64,11 +88,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		n := 0
-		if match {
-			n = 1
-		}
-		_, err = fmt.Fprintln(out, n)
+		_, err = fmt.Fprint(out, receiptResultText(match))
 		return err
 	}
 	if !o.yes {
@@ -77,16 +97,18 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 			return err
 		}
 		if r := snap.byID[o.id]; r != nil {
-			_, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n", o.id, r["source"], r["role"], forgetWarning)
-			return err
+			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n", o.id, r["source"], r["role"], forgetWarning); err != nil {
+				return err
+			}
+			return errForgetPending
 		}
-		_, err = fmt.Fprintln(out, 0)
+		_, err = fmt.Fprintln(out, forgetAbsentPreview)
 		return err
 	}
 	n, err := forgetRecord(o.dir, key, o.id, o.forgetOptions)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(out, n)
+	_, err = fmt.Fprint(out, forgetResultText(n, !o.noReceipt))
 	return err
 }
