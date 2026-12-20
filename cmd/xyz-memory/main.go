@@ -37,6 +37,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
   import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
+  scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
@@ -57,6 +58,7 @@ var commandFlags = map[string][]string{
 	"import-dir":    {"--key", "--dir"},
 	"import-folder": {"--key", "--dir", "--from", "--source"},
 	"stats-dir":     {"--key", "--dir"},
+	"scan-garbled":  {"--key", "--dir"},
 	"studio":        {"--key", "--dir"},
 	"start":         {},
 	"key-split":     {"--key"},
@@ -281,6 +283,8 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 		return importFolderToDir(o.dir, o.from, o.source, key, out)
 	case "stats-dir":
 		return runStatsDir(o.dir, key, out)
+	case "scan-garbled":
+		return runScanGarbled(o.dir, key, out)
 	case "studio":
 		return serveStudio(o.dir, key, o.listen, out, false)
 	case "mcp":
