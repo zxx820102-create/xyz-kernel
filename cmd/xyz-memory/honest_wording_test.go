@@ -124,7 +124,7 @@ func TestReadmeLicenseBadgeMatchesLicense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(strings.TrimSpace(string(lic)), "Apache License\nVersion 2.0") {
+	if !strings.HasPrefix(strings.Join(strings.Fields(string(lic)), " "), "Apache License Version 2.0") {
 		t.Fatal("LICENSE is no longer Apache-2.0; update this test and the badges together")
 	}
 	const badge = "[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)"

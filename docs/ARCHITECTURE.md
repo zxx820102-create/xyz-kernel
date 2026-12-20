@@ -23,7 +23,7 @@ xyz-kernel/
 - **Ring 0 — Stable Container & Coding Waist (`out_deg = 0`, WASI/WASM portable)**: `kernel/gf256` (Cauchy Reed-Solomon), `kernel/capsule` (universal `.xyz` v2.0 container, n-ary single-layer root borrowing RFC 9162 `0x00`/`0x01` domain-separation prefixes rather than binary MTH, Ed25519 provenance & non-author multi-reviewer `CoSignature`), plus the narrow OS ACL boundary (`cow_agent_layer.go`, `atomicfile.go`, `winacl.go`).
 - **Ring 1 — Deterministic Storage & Causal Rulers (`-> Ring 0`, WASI/WASM portable)**: `kernel/chain` (causal DAGs, ADR 0005 cartridges) and local storage/indexing (`sharded_mmap_wal.go`, `mmap_index.go`, `unified_ultimate_store.go`, `nano_bloom_lookup.go`).
 - **Ring 2 — Collaboration & Commons (`-> Ring 0..1`)**: `kernel/trispiral` (privacy-gated Small→Medium→Large promotion & `FailedLessons`), `kernel/healing` (`ZG1` care & mutual aid), CALM/CRDT sync, and UCAN capabilities.
-- **Ring 3 — Experimental Evolution Modules (`-> Ring 0..2`)**: `limit_cone.go`, `jepa_world_model.go`, `nsga2_pareto_evo.go`, `open_ended_evolution.go`, `living_organism_dna.go`, and `civilization_nervous_system.go` — isolated from inner-ring stability.
+- **Ring 3 — Experimental Evolution Modules (`-> Ring 0..2`)**: `limit_cone.go`, `jepa_world_model.go`, `nsga2_pareto_evo.go`, `living_organism_dna.go`, and `civilization_nervous_system.go` — isolated from inner-ring stability.
 
 ## Strict Code vs. Local Data Separation
 Host-local truth ledgers, private `.xyze` vaults, and receipts are **never** stored inside this repository. Mount any local directory at runtime via `XYZ_WORKSPACE_ROOT` / `XYZ_RECEIPTS_ROOT` or `xyz-hyper host-pulse <truthDir> <receiptsDir>`.

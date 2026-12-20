@@ -1,21 +1,60 @@
 <div align="center">
 
-# XYZ Kernel (`xyz-kernel`)
+# XYZ · 星际疗愈
 
-### Local-First Sovereign AI Memory & Shared-Future Co-Evolution Core
+**XYZ 是一个人的加密记忆保险箱的开源内核；「星际疗愈」是建立在它上面、给人用的 APP。**
 
-**English** · [简体中文](README.zh-CN.md) · [Discussions](https://github.com/zxx820102-create/xyz-kernel/discussions) · [Good First Issues](https://github.com/zxx820102-create/xyz-kernel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [llms.txt](llms.txt)
+**XYZ is the open-source core of a personal encrypted memory vault. 星际疗愈 is the app for people built on top of it.**
+
+[English](#in-english) · [简体中文完整版](README.zh-CN.md) · [llms.txt](llms.txt) · [参与 Contributing](CONTRIBUTING.md) · [官网 Website](https://uvwxyz.cc.cd/)
 
 [![CI](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/ci.yml)
 [![Security](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml/badge.svg)](https://github.com/zxx820102-create/xyz-kernel/actions/workflows/security.yml)
 [![Zero Deps](https://img.shields.io/badge/Go_Dependencies-0_External-0e8a16.svg)](go.mod)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-*Own your life's AI memory across every app and model — encrypted locally, verifiable in 4 languages, and built so one person's verified insight helps all of humanity without risking anyone's privacy.*
-
-**What is this?** A free, open-source tool that keeps your AI chat history and notes in one encrypted folder on your own computer, so you can carry it from one AI app to another. Website: [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)
-
 </div>
+
+- **给谁**：想把自己的笔记、和各家 AI 的聊天记录、想留住的话存在自己电脑上的人；也给想在它上面做工具的开发者和 AI。
+- **能做什么**：把 ChatGPT、Claude 等的导出和你自己的笔记收进一个加密库，在本机搜。用记忆室的「复制安全交接」时，只交出你勾选的那几条；接 MCP 时，AI 能搜到库里每一条，搜到的原文会发给那家 AI。
+- **东西存哪、谁能看**：存在你这台电脑的一个加密文件夹里（AES-256-GCM），记忆室只在本机 `127.0.0.1` 打开。钥匙 `owner.key` 是同一台电脑上的一个文件，没有口令：能读你这个账户文件的人或程序也能打开，丢了钥匙就再也打不开，所以要备份钥匙。你让 AI 读到的那几条，会发给那家 AI 公司。
+
+现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
+
+**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行）**：下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
+```
+
+然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份。Windows 请[下载 .exe](#download-a-ready-made-program)。alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`，这三个需要从源码构建（Go ≥ 1.22：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+
+**名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变。
+
+### In English
+
+- **Who it is for**: people who want their notes, AI chat history and the words they want to keep stored on their own computer; and developers and AI agents who build on it.
+- **What it does**: imports ChatGPT/Claude exports and your own notes into one encrypted vault you search locally. Studio's Copy Sanitized Excerpt hands over only the entries you tick; over MCP, the AI can search every entry, and whatever it finds is sent to that AI's company.
+- **Where it lives, who can read it**: in an encrypted folder on your computer (AES-256-GCM); the Studio opens only on `127.0.0.1`. The key, `owner.key`, is a file on the same computer with no passphrase: anyone or anything that can read your account's files can open the vault, and losing the key loses the vault, so back it up. Whatever you let an AI read is sent to that AI's company.
+
+This is a pre-release (alpha). Do not keep your only copy here. It is not a medical product.
+
+**Install (macOS on Apple silicon or Intel / Linux x86_64, one line)**: the command above downloads the published v1.0.0-alpha.3, checks its SHA-256 and installs `~/.local/bin/xyz-memory`. Run the command it prints (`~/.local/bin/xyz-memory start`) and back up your key with `key-split` right away. On Windows, download the .exe below. alpha.3 has `start`, `key-split`, `import-folder` and `mcp`; `remember`, `forget` and `--version` need a source build (Go ≥ 1.22, `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`). It is installed only when you see `Verified & installed` (if `curl` fails, the line can still exit without an error). If a different file already exists at `~/.local/bin/xyz-memory` (any version, including a newer source build), the installer stops and leaves it untouched; an identical one is left as is. Find out what that file is first. To keep it, install elsewhere with `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash` (the variable goes before `bash`), or move it somewhere safe yourself and rerun the plain line. Only if you are sure you do not need it, end the line with `| bash -s -- --force`: it first keeps the old file as `xyz-memory.bak-<UTC time>`, then installs the new one (regular files only).
+
+**Names**: XYZ is the open-source kernel and file format, for developers and AI agents; 星际疗愈 is the app and website for people. The repository `xyz-kernel` and the command `xyz-memory` keep their names.
+
+Developer details start below. 开发者细节从这里往下。
+
+---
+
+## Why Now? (Today's Fragmented AI vs. With XYZ)
+
+| Today's Fragmented AI | With `xyz-kernel` |
+| :--- | :--- |
+| Memory locked inside ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | Encrypted locally in auto-sharded `.xyze` volumes under your own key — zero lock-in, works offline |
+| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** + 1-click **Sanitized Handoff Excerpt** carry context to another AI (the excerpt holds only entries you tick; MCP can search every entry) |
+| Every AI agent repeats the same dead ends or silently breaks another team's work | **Evidence Circuit** (`make evidence`) + **Controlled A/B** + **Tri-Spiral Router** keep only proven gains and save failed lessons |
+| Public trust relies on promises from a single company | **Zero external Go dependencies** + 4 independent `.xyz` v2.0 verifiers (Go, Python, zero-crate Rust, Browser Web Crypto) |
 
 ---
 
@@ -28,15 +67,6 @@ The percentage only measures connectivity, not how much is understood or proven.
 
 [How we count](docs/cosmos-status.md) · [Explore the story](https://zxx820102-create.github.io/xyz-portal/cosmos.html) · [Check one sentence](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=verify_cosmos_edge.yml) · [XYZ home](https://uvwxyz.cc.cd/)
 <!-- cosmos-status:end -->
-
-## Why Now? (Today's Fragmented AI vs. With XYZ)
-
-| Today's Fragmented AI | With `xyz-kernel` |
-| :--- | :--- |
-| Memory locked inside ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | Encrypted locally in auto-sharded `.xyze` volumes under your own key — zero lock-in, works offline |
-| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** (entries the AI reads are sent to that AI's service) + 1-click **Sanitized Handoff Excerpt** that carries only the entries you pick |
-| Every AI agent repeats the same dead ends or silently breaks another team's work | **Evidence Circuit** (`make evidence`) + **Controlled A/B** + **Tri-Spiral Router** keep only proven gains and save failed lessons |
-| Public trust relies on promises from a single company | **Zero external Go dependencies** + 4 independent `.xyz` v2.0 verifiers (Go, Python, zero-crate Rust, Browser Web Crypto) |
 
 ---
 
@@ -60,21 +90,6 @@ Your most valuable thoughts, decisions, and work are currently fragmented across
 - **Co-Evolve Without Breaking (`Small / Medium / Large XYZ`)**: Personal nodes evolve freely locally, share only privacy-stripped falsifiable wisdom capsules upward, and require non-author verification, controlled A/B checks, and our tamper-proof regression circuit (`make evidence`) before entering the shared core.
 
 - **Why `.xyz` vs `.xyze`?** Both share the **exact same `.xyz` capsule format** underneath. `.xyze` (`E` = Encrypted) wraps it in AES-256-GCM and uses a distinct extension as a **visual safety guardrail**, so you never accidentally share a private encrypted memory file (`.xyze`) thinking it is a public verifiable capsule (`.xyz`).
-
----
-
-## Choose Your Path (Humans & AI Agents)
-
-| Who You Are | Start in 30 Seconds | What You Get Immediately |
-| :--- | :--- | :--- |
-| **Everyday User (No Coding)** | Verify only: save the single file [verifiers/web/xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html) (it lives in the `verifiers/web/` folder, not the repo root) and double-click it; it works offline. To keep memory: pick one file from the table in [Download a ready-made program](#download-a-ready-made-program) and run it in a terminal, for example `./xyz-memory-darwin-arm64 start`. Builds up to alpha.2 have no `start` or `key-split`, so do not use them | Drag-and-drop encrypted local memory vault & offline verification, no Go install needed |
-| **Developer (can run Go)** | Install [Go ≥ 1.22](https://go.dev/dl/), then `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main && xyz-memory start` (the binary lands in `$(go env GOPATH)/bin`) | The newest code, same Studio |
-| **Daily AI User (ChatGPT / DeepSeek / Kimi / Claude / Cursor / Antigravity / Grok)** | Launch `xyz-memory start` or paste the 5-line local MCP config below | Search across all platforms locally, never lose continuity when switching AI apps |
-| **AI Coding Agent** | Read [llms.txt](llms.txt) + [AGENTS.md](AGENTS.md), then run `make next` and `./bin/xyz-hyper hotspot` | Claim a conflict-free isolated worktree task and self-certify via `make evidence` |
-| **Chain explorer** | After `make build`, run `./bin/xyz-hyper chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv` ([synthetic examples](kernel/chain/README.md#human-reach)) | Check which human-related endpoints the root can reach in mode B and compare with the old parent links |
-| **Domain / Team Builder (Fork)** | Fork this repo, build your domain UI or adapter while keeping `.xyz` v2.0 & `.xyze` compatibility | Full autonomy locally + clean upstream PRs via sanitized Wisdom Capsules |
-| **Security Auditor / Systems Engineer** | Run `make ci-local` and `bash scripts/family_handoff.sh` | Reproducible proof of zero external deps, 4-language tamper checks, fuzzing, and crash recovery |
-| **Non-Technical Contributor** | Join GitHub **Discussions**, translate docs, or test `/sanctuary` usability | Help shape calm, humane, accessible digital sovereignty for everyone |
 
 ---
 
@@ -269,3 +284,12 @@ Every human engineer and every AI agent (Claude, ChatGPT, Codex, Gemini, Cursor,
 - Start with [AGENTS.md](AGENTS.md), [docs/START-HERE.md](docs/START-HERE.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 - Keep `go.mod` at **zero external dependencies**, `doctor --all` at **0 findings**, `deadcode` at **0 unreachable**, and **0 private leaks**.
 - Read [docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md), and [SECURITY.md](SECURITY.md).
+
+---
+
+## More · 更多
+
+- [docs/PATHS.md](docs/PATHS.md): who starts where — the role table for people, developers and AI agents (从哪开始：按角色的导航表).
+- [CONTRIBUTING.md](CONTRIBUTING.md): run it in 5 minutes, first issues, rules for AI assistants and for public data.
+- [llms.txt](llms.txt): the short version for AI assistants.
+- License: code [Apache-2.0](LICENSE); public data (the 13.8-billion-year chain, the human progress atlas) CC BY-SA 4.0; personal memory belongs to its owner and is not licensed. See [DATA-LICENSE.md](DATA-LICENSE.md).

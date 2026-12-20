@@ -72,9 +72,9 @@ Remember the three non-negotiable invariants: **zero external third-party depend
 
 ## Track D · Performance & Benchmark Rigor
 
-- **D1 · Continuous Benchmark Regression Guard**
+- **D1 · Continuous Benchmark Regression Guard** (already done: `make bench` exists in the Makefile)
   - Files: `kernel/*_test.go`, `Makefile`
-  - Goal: Add `make bench` running `go test -bench=. -benchmem ./kernel` for hot-path modules (`nano_bloom_lookup.go`, `mmap_index.go`, `federated_merge_mesh.go`, `reed_solomon_gf256.go`).
+  - Goal: Add `make bench` running `go test -bench=. -benchmem ./kernel` for hot-path modules (`nano_bloom_lookup.go`, `mmap_index.go`, `reed_solomon_gf256.go`).
   - Verify: `make bench`
 
 - **D2 · Add Fuzz Target for `P2PCareNode` CRDT Sync Payload**
