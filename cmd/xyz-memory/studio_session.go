@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -20,6 +19,9 @@ type studioSession struct {
 }
 
 func shouldAutoOpen(outTTY, noOpen bool) bool {
+	if launchMode() {
+		return true
+	}
 	if noOpen || os.Getenv("XYZ_MEMORY_NO_OPEN") == "1" {
 		return false
 	}
@@ -70,9 +72,6 @@ func tryReuseRunningStudio(dir string, out io.Writer, autoOpen bool) bool {
 		_ = os.Remove(p)
 		return false
 	}
-	fmt.Fprintf(out, "XYZ 主权记忆室已在运行（复用现有实例）：%s\n", s.URL)
-	if autoOpen {
-		_ = openBrowserFn(s.URL)
-	}
+	announceStudio(out, s.URL, "XYZ 主权记忆室已在运行（复用现有实例）：%s\n", launcherReused, autoOpen)
 	return true
 }

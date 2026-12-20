@@ -176,7 +176,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	reqHome.AddCookie(ck)
 	rHome := httptest.NewRecorder()
 	h.ServeHTTP(rHome, reqHome)
-	if rHome.Code != http.StatusOK || !strings.Contains(rHome.Body.String(), "XYZ 主权记忆室") {
+	if rHome.Code != http.StatusOK || !strings.Contains(rHome.Body.String(), studioNameZH) {
 		t.Fatalf("GET / = %d", rHome.Code)
 	}
 

@@ -1,16 +1,25 @@
 package main
 
-const studioHTML = studioMarkup + studioScript
+import "strings"
+
+// Visible name slot (主窗定 12-21: 星际疗愈; English half undecided, candidate).
+const (
+	studioNameZH = "星际疗愈"
+	studioNameEN = "XYZ Memory"
+)
+
+var studioHTML = strings.NewReplacer("{名}", studioNameZH, "{NAME}", studioNameEN).Replace(studioMarkup + studioScript)
 
 const studioMarkup = `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>XYZ Sovereign Memory Studio · Local Encrypted</title>
+<title>{名}</title>
 <style>
   :root { --bg:#faf7f2; --card:#fffdf9; --line:#e8dfd3; --ink:#2a2521; --muted:#786d63; --accent:#ae5737; --soft:#f3ebe0; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
   .wrap { max-width:860px; margin:0 auto; padding:28px 18px 96px; }
   header { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
@@ -50,27 +59,34 @@ const studioMarkup = `<!doctype html>
 <div class="wrap">
   <header>
     <div>
-      <h1 id="tTitle">XYZ 主权记忆室</h1>
-      <div class="sub" id="tSub">仅本机 127.0.0.1 运行 · 本地 AES-256-GCM 自动多卷加密 · 数据存在本机</div>
+      <h1 id="tTitle">{名}</h1>
+      <div class="sub" id="tSub">存在这台电脑里，不联网也能用。</div>
     </div>
     <div class="hdr-right">
       <div class="pill" id="stats">…</div>
-      <button class="primary" id="connectAIBtn">连接我的 AI</button>
+      <button class="primary" id="connectAIBtn" hidden>连接我的 AI</button>
+      <button class="soft" id="moreBtn" aria-expanded="false" aria-controls="connectAIBtn keyTip cosmosCard">更多（给懂电脑的人）</button>
       <button class="soft" id="langBtn">EN / 中文</button>
     </div>
   </header>
 
+  <section class="card" id="betaCard" aria-labelledby="tBetaTitle">
+    <strong id="tBetaTitle">这是内测版</strong>
+    <p id="tBeta">请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。</p>
+    <button class="primary" id="betaAckBtn">我知道这是内测</button>
+  </section>
+
   <section class="card" id="connectAICard" style="display:none">
     <div class="row" style="margin-top:0;justify-content:space-between">
-      <strong id="tConnectAI">一键接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）· 数据存在本机；你让 AI 读到的内容会发给那家 AI 服务 · 本地哈希链审计</strong>
+      <strong id="tConnectAI">接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。</strong>
       <button class="primary" id="copyAICfgBtn">复制 MCP 配置 JSON</button>
     </div>
     <textarea id="aiCfgOut" readonly aria-label="MCP 配置 JSON（只读，可复制）" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;min-height:110px"></textarea>
     <div class="msg" id="aiCfgMsg"></div>
   </section>
 
-  <div class="tip" id="keyTip">
-    <span id="tKeyTip">防丢提醒：可点击右侧免终端生成 2-of-3 离线恢复份额并现场演练验证（丢钥匙将无法解密）。分卷已采用无冲突命名，可直接放进网盘/Syncthing 跨设备同步。</span>
+  <div class="tip" id="keyTip" hidden>
+    <span id="tKeyTip">备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。</span>
     <div class="hdr-right">
       <button class="primary" id="keyWizBtn">2-of-3 备份向导</button>
       <button class="soft" id="dismissTip">知道了</button>
@@ -78,7 +94,7 @@ const studioMarkup = `<!doctype html>
   </div>
   <section class="card" id="keyWizCard" style="display:none">
     <div class="row" style="margin-top:0;justify-content:space-between">
-      <strong id="tKeyWiz">2-of-3 离线防丢份额与恢复演练（仅本机内存，永不入网）</strong>
+      <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额只显示在这一页，请抄在纸上分开放）</strong>
       <button class="primary" id="genSharesBtn">生成 3 份恢复份额</button>
     </div>
     <div class="list" id="sharesOut"></div>
@@ -91,7 +107,7 @@ const studioMarkup = `<!doctype html>
   </section>
 
   <section class="card">
-    <button type="button" class="drop" id="drop">拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）</button>
+    <button type="button" class="drop" id="drop">把文字文件拖到这里，或点这里选一个（聊天记录导出、.txt、.md 都行；一样的内容会跳过）</button>
     <input type="file" id="file" hidden />
     <textarea id="note" aria-label="要记下的内容" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
     <div class="row">
@@ -110,12 +126,12 @@ const studioMarkup = `<!doctype html>
         <option value="codex">Codex</option>
         <option value="claude-code">Claude Code</option>
       </select>
-      <button class="primary" id="saveBtn">加密收入本地记忆库</button>
+      <button class="primary" id="saveBtn">存到这台电脑里</button>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
   </section>
 
-  <section class="card" id="cosmosCard">
+  <section class="card" id="cosmosCard" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
       <strong id="tCosmosTitle">因果卡带尺（公开只读 · .xyz 已验真）</strong>
       <div class="hdr-right">
@@ -146,7 +162,7 @@ const studioMarkup = `<!doctype html>
 
   <section class="card">
     <div class="row" style="margin-top:0">
-      <input type="text" id="q" aria-label="搜索记忆" placeholder="跨所有加密卷即时搜索关键词…" />
+      <input type="text" id="q" aria-label="搜索记忆" placeholder="找一句存过的话…" />
       <button class="primary" id="searchBtn">搜索</button>
     </div>
     <div class="row" id="filters"></div>
@@ -156,9 +172,9 @@ const studioMarkup = `<!doctype html>
 
 <div class="bar" id="bar">
   <span id="selCount">已选 0 条</span>
-  <button class="primary" id="copyBtn">复制安全交接摘录</button>
-  <button class="soft" id="wisdomBtn">提炼脱敏经验胶囊</button>
-  <button class="soft" id="failedBtn">提炼避坑反例胶囊</button>
+  <button class="primary" id="copyBtn">复制选中的内容</button>
+  <button class="soft" id="wisdomBtn">复制成经验摘要</button>
+  <button class="soft" id="failedBtn">复制成避坑摘要</button>
   <button class="soft" id="clearBtn">取消勾选</button>
 </div>
 
