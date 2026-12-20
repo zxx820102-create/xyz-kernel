@@ -11,7 +11,6 @@ import (
 func (l *Log) Append(a Atom) error { return l.AppendBatchAs([]Atom{a}, "") }
 
 // AppendAs appends an Atom using the caller-provided verified actor for supersede/consent authorization.
-
 func (l *Log) AppendAs(a Atom, actor string) error { return l.AppendBatchAs([]Atom{a}, actor) }
 
 type logState struct {
@@ -85,7 +84,9 @@ func encodeRecord(a Atom) ([]byte, error) {
 
 // AppendBatchAs appends all atoms or none. Under an exclusive lock (cross-process where the OS supports it)
 // it re-reads the log, checks every atom against the log plus the earlier atoms of the batch, writes the
-
+// whole batch in one write (first terminating a cut-off last line), fsyncs, and reads back to confirm every
+// atom landed. Any check failure writes nothing. A crash in the middle of the write can still leave a prefix
+// of the batch on disk; there is no commit marker, so readers see those atoms as ordinary records.
 func (l *Log) AppendBatchAs(batch []Atom, actor string) error {
 	var buf []byte
 	for _, a := range batch {

@@ -18,7 +18,6 @@ type ReadStats struct {
 }
 
 // Log is an append-only JSON Lines store for Atoms.
-
 type Log struct{ path string }
 
 func OpenLog(path string) *Log { return &Log{path: path} }
@@ -29,7 +28,7 @@ func (l *Log) ReadAll() ([]Atom, error) {
 }
 
 // ReadAllWithStats reads all valid JSONL Atom records, skipping lines >64KB, truncated trailing lines,
-
+// and corrupt lines, and reports how many of each it skipped.
 func (l *Log) ReadAllWithStats() ([]Atom, ReadStats, error) {
 	var stats ReadStats
 	f, err := os.Open(l.path)
