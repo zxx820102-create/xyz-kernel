@@ -11,11 +11,17 @@ import (
 
 const maxLogLineBytes = 64 * 1024
 
+// MaxLogLineBytes is the longest record line (newline included) a log reads or writes.
+const MaxLogLineBytes = maxLogLineBytes
+
 type ReadStats struct {
 	SkippedOversize  int `json:"skipped_oversize"`
 	SkippedTruncated int `json:"skipped_truncated"`
 	SkippedCorrupt   int `json:"skipped_corrupt"`
 }
+
+// Total is the number of lines skipped for any reason.
+func (s ReadStats) Total() int { return s.SkippedOversize + s.SkippedTruncated + s.SkippedCorrupt }
 
 // Log is an append-only JSON Lines store for Atoms.
 type Log struct{ path string }

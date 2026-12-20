@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
@@ -50,8 +51,7 @@ func cmdAtom(args []string) {
 			fmt.Fprintf(os.Stderr, "atom merge: %v\n", err)
 			os.Exit(1)
 		}
-		out, _ := json.Marshal(rep)
-		fmt.Println(string(out))
+		reportAtomMerge(os.Stdout, os.Stderr, rep)
 	case "view":
 		if len(args) < 4 {
 			fmt.Fprintln(os.Stderr, "usage: xyz-hyper atom view <atoms.jsonl> [where] [viewer]")
@@ -107,15 +107,26 @@ func runAtomMerge(localPath, remotePath, self string) (atom.MergeReport, error) 
 	if err != nil {
 		return atom.MergeReport{}, err
 	}
-	rem, err := atom.OpenLog(remotePath).ReadAll()
+	rem, unread, err := atom.OpenLog(remotePath).ReadAllWithStats()
 	if err != nil {
 		return atom.MergeReport{}, err
 	}
 	merged, rep := atom.MergeAtomsFor(loc, rem, atom.MergeOptions{Self: self, Now: time.Now().UTC()})
+	rep.RemoteUnread = unread
 	if err := log.AppendBatchAs(merged[len(loc):], ""); err != nil {
 		return rep, fmt.Errorf("nothing written: %w", err)
 	}
 	return rep, nil
+}
+
+// reportAtomMerge prints the merge report as JSON and, when remote lines could not be read, says so on stderr.
+func reportAtomMerge(stdout, stderr io.Writer, rep atom.MergeReport) {
+	out, _ := json.Marshal(rep)
+	fmt.Fprintln(stdout, string(out))
+	if u := rep.RemoteUnread; u.Total() > 0 {
+		fmt.Fprintf(stderr, "atom merge: %d remote lines could not be read and were not merged (%d corrupt, %d over %d bytes, %d cut off at end)\n",
+			u.Total(), u.SkippedCorrupt, u.SkippedOversize, atom.MaxLogLineBytes, u.SkippedTruncated)
+	}
 }
 
 func sampleAtoms() []atom.Atom {

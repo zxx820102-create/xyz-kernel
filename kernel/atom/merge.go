@@ -13,6 +13,9 @@ type MergeReport struct {
 	SkippedInvalid      int `json:"skipped_invalid"`
 	SkippedUnauthorized int `json:"skipped_unauthorized"`
 	SkippedExpired      int `json:"skipped_expired"`
+	// RemoteUnread counts remote lines that could not be read at all (corrupt, cut off, over the line
+	// limit). MergeAtomsFor never sees them; the caller that read the remote file fills this in.
+	RemoteUnread ReadStats `json:"remote_unread"`
 }
 
 // MergeOptions names the receiving party (for named visibility) and the clock used for retention.
