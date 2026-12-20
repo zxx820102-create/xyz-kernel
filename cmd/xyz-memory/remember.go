@@ -60,9 +60,10 @@ func runRemember(o options, stdin io.Reader, out io.Writer) error {
 	if len(raw) > maxText {
 		return errRememberSize
 	}
+	var newKey bool
 	if o.dir == "" {
 		var err error
-		if o.key, o.dir, err = prepareStartPaths(""); err != nil {
+		if o.key, o.dir, newKey, err = prepareStartPathsNew(""); err != nil {
 			return err
 		}
 	}
@@ -87,6 +88,9 @@ func runRemember(o options, stdin io.Reader, out io.Writer) error {
 		if err == nil {
 			_, err = fmt.Fprintf(out, "id=%s\n", r["id"])
 		}
+	}
+	if err == nil && newKey {
+		_, err = fmt.Fprint(out, newKeyNotice(o.key))
 	}
 	return err
 }

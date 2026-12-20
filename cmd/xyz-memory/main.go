@@ -251,9 +251,15 @@ func output(o options, rows []record, key [32]byte, out io.Writer) error {
 }
 
 func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) error {
-	kp, vd, err := prepareStartPaths("")
+	kp, vd, newKey, err := prepareStartPathsNew("")
 	if err != nil {
 		return err
+	}
+	// mcp speaks JSON-RPC on stdout, so only start prints the notice.
+	if newKey && o.command == "start" {
+		if _, err := fmt.Fprint(out, newKeyNotice(kp)); err != nil {
+			return err
+		}
 	}
 	k, err := loadKey(kp)
 	if err != nil {
