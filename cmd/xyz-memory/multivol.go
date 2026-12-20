@@ -30,6 +30,12 @@ type vaultSearchItem struct {
 	Role   string `json:"role"`
 	Text   string `json:"text"`
 	Volume string `json:"volume"`
+	// Set only by searchVaultContext (Studio and the search command); the
+	// MCP search keeps its old shape. Text stays whole: Snippet is a view of it.
+	Snippet []searchSpan `json:"snippet,omitempty"`
+	Cut     bool         `json:"cut,omitempty"`
+	Time    string       `json:"time,omitempty"` // when the volume was sealed (UTC); empty = unknown
+	Self    bool         `json:"self,omitempty"`
 }
 
 type vaultSearchResult struct {
@@ -37,6 +43,8 @@ type vaultSearchResult struct {
 	Total    int               `json:"total"`
 	BySource map[string]int    `json:"by_source"`
 	Matches  []vaultSearchItem `json:"matches"`
+	Matched  int               `json:"matched,omitempty"` // matches before the limit cut
+	Undated  int               `json:"undated,omitempty"` // matches left out of a date window: volume has no time
 }
 
 func listVaultVolumes(dir string) ([]string, error) {
