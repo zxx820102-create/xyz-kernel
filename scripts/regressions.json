@@ -112,5 +112,10 @@
   {"area": "studio-barrow-efficiency", "package": "cmd/xyz-memory", "test": "TestStudioBarrowEfficiencyEndpoint"},
   {"area": "studio-sphere-ux-hardening", "package": "cmd/xyz-memory", "test": "TestStudioDefaultPortFallbackOnDoubleLaunch"},
   {"area": "studio-adversarial-multilingual-concurrency", "package": "cmd/xyz-memory", "test": "TestAdversarialMultilingualAndConcurrency"},
-  {"area": "studio-single-instance-reuse", "package": "cmd/xyz-memory", "test": "TestStudioSingleInstanceReuseAndStaleCleanup"}
+  {"area": "studio-single-instance-reuse", "package": "cmd/xyz-memory", "test": "TestStudioSingleInstanceReuseAndStaleCleanup"},
+  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioLauncherNoToken"},
+  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioLauncherStdoutNoToken"},
+  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioCopyNoOverclaim"},
+  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioHomeNoInternalWords"},
+  {"area": "studio-s0-launcher-and-copy", "package": "cmd/xyz-memory", "test": "TestStudioBetaNoticeBeforeGate"}
 ]

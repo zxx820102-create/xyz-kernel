@@ -40,6 +40,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
+  install-launcher --beta        put a double-click launcher on the macOS desktop (beta; prints no token)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
   mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)`
@@ -95,7 +96,7 @@ func commandHelp(cmd string) string {
 		}
 	}
 	needs, known := commandFlags[cmd]
-	if (!known && cmd != "forget" && cmd != "remember" && cmd != "help") || strings.HasPrefix(cmd, "-") {
+	if (!known && cmd != "forget" && cmd != "remember" && cmd != "help" && cmd != "install-launcher") || strings.HasPrefix(cmd, "-") {
 		return ""
 	}
 	var lines []string
@@ -141,6 +142,15 @@ func parse(args []string) (options, error) {
 	}
 	if len(args) > 0 && (args[0] == "remember" || args[0] == "add") {
 		return parseRemember(args[1:])
+	}
+	if len(args) > 0 && args[0] == "install-launcher" {
+		if len(args) == 1 {
+			return options{}, errLauncherBeta
+		}
+		if len(args) != 2 || args[1] != "--beta" {
+			return options{}, errUsage
+		}
+		return options{command: "install-launcher"}, nil
 	}
 	args, noOpen := stripStartNoOpen(args)
 	if len(args) == 0 || len(args)%2 != 1 {
@@ -341,6 +351,9 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	}
 	if (o.command == "import" || o.command == "import-dir") && inTTY {
 		return errUsage
+	}
+	if o.command == "install-launcher" {
+		return runInstallLauncher(out)
 	}
 	if o.command == "init-key" {
 		return initialize(o.key)

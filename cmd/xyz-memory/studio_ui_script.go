@@ -3,18 +3,24 @@ package main
 const studioScript = `<script>
 const I18N = {
   zh: {
-    title: 'XYZ 主权记忆室',
-    sub: '仅本机 127.0.0.1 运行 · 本地 AES-256-GCM 自动多卷加密 · 数据存在本机',
+    title: '{名}',
+    sub: '存在这台电脑里，不联网也能用。',
+    betaTitle: '这是内测版',
+    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。',
+    betaAck: '我知道这是内测',
+    betaFirst: '先读上面的内测说明，点「我知道这是内测」，才能存。',
+    betaOk: '好的，现在可以存了。内测说明会一直留在上面。',
+    more: '更多（给懂电脑的人）',
     connectAI: '连接我的 AI',
-    connectAITitle: '一键接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）· 数据存在本机；你让 AI 读到的内容会发给那家 AI 服务 · 本地哈希链审计',
+    connectAITitle: '接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
     copyAICfg: '复制 MCP 配置 JSON',
-    tip: '防丢提醒：可点击右侧免终端生成 2-of-3 离线恢复份额并现场演练验证（丢钥匙将无法解密）。分卷已采用无冲突命名，可直接放进网盘/Syncthing 跨设备同步。',
+    tip: '备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。',
     keyWiz: '2-of-3 备份向导',
-    keyWizTitle: '2-of-3 离线防丢份额与恢复演练（仅本机内存，永不入网）',
+    keyWizTitle: '2-of-3 恢复份额与演练（份额只显示在这一页，请抄在纸上分开放）',
     genShares: '生成 3 份恢复份额',
     verifyShares: '验证能否恢复钥匙',
     dismiss: '知道了',
-    drop: '拖入 ChatGPT / Claude 的 conversations.json、.jsonl、.md 或 .txt 文件，或点击选择（自动去重、按卷加密）',
+    drop: '把文字文件拖到这里，或点这里选一个（聊天记录导出、.txt、.md 都行；一样的内容会跳过）',
     notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
     noteLabel: '要记下的内容',
     srcLabel: '这段内容来自哪里',
@@ -28,7 +34,7 @@ const I18N = {
     cosmosLabel: '要追溯的节点名或 ID',
     emptyNote: '框里还是空的，先写点内容再保存。',
     pick: s => '选中这条：' + s,
-    save: '加密收入本地记忆库',
+    save: '存到这台电脑里',
     cosmosTitle: '因果卡带尺（公开只读 · .xyz 已验真）',
     cosmosNone: '尚未挂载因果卡带（点右侧即可一键装载示范卡带或安装 .xyz）',
     starterCart: '装载示范卡带',
@@ -40,38 +46,44 @@ const I18N = {
     installCart: '安装 .xyz 卡带',
     cosmosPh: '输入任意节点名或 ID，离线追溯完整因果链…',
     trace: '追溯因果链',
-    searchPh: '跨所有加密卷即时搜索关键词…',
+    searchPh: '找一句存过的话…',
     search: '搜索',
     all: '全部',
     empty: '暂无匹配记录。',
-    emptyFirst: '还没有加密记忆：在上方粘贴想法（Cmd/Ctrl+Enter 保存），或拖入 ChatGPT / Claude 导出文件。',
-    copy: '复制安全交接摘录',
-    wisdom: '提炼脱敏经验胶囊',
-    failed: '提炼避坑反例胶囊',
+    emptyFirst: '这里还什么都没有：在上面写一句，点「存到这台电脑里」（也可以按 Cmd/Ctrl+Enter）。',
+    copy: '复制选中的内容',
+    wisdom: '复制成经验摘要',
+    failed: '复制成避坑摘要',
     clear: '取消勾选',
     forgetOne: s => '忘记这条：' + s,
     forgetAsk: s => '要忘记的是这一条：「' + s + '」\n\n',
     forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
-    stats: (v, t) => v + ' 卷 · ' + t + ' 条 · 存在本机',
+    stats: (v, t) => t + ' 条',
     sel: n => '已勾选 ' + n + ' 条',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     forgotten: (n, hits) => '这句已删除。库里还剩 ' + n + ' 条；再搜这句：' + hits + ' 条' + (hits ? '（别的来源里还存着一模一样的一句）' : '') + '。',
     cartOk: d => '验签通过并已热插拔卡带：' + d.name + '.xyz（' + d.nodes + ' 节点 / ' + d.edges + ' 边，Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + '）'
   },
   en: {
-    title: 'XYZ Sovereign Memory Studio',
-    sub: 'Loopback 127.0.0.1 only · Local AES-256-GCM encrypted volumes · Data is stored on this device',
+    title: '{NAME}',
+    sub: 'Kept on this computer. Works without the internet.',
+    betaTitle: 'This is a beta',
+    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside.',
+    betaAck: 'I understand this is a beta',
+    betaFirst: 'Read the beta note above and press "I understand this is a beta" before saving.',
+    betaOk: 'OK, you can save now. The beta note stays at the top.',
+    more: 'More (for tech-savvy helpers)',
     connectAI: 'Connect My AI',
-    connectAITitle: 'Connect Your AI (Claude Desktop / Cursor / Windsurf / Codex) · Data is stored on this device; what you let the AI read is sent to that AI service · Local hash-chain audit',
+    connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
     copyAICfg: 'Copy MCP Config JSON',
-    tip: 'Backup reminder: click the zero-terminal 2-of-3 Backup Wizard on the right to generate and drill offline recovery shares. Immutable volume names sync conflict-free via iCloud / Dropbox / Syncthing.',
+    tip: 'Back up your key: if the key is lost, nothing here can be opened. The wizard on the right writes out 3 recovery shares (old format; copy them again after an upgrade).',
     keyWiz: '2-of-3 Backup Wizard',
-    keyWizTitle: '2-of-3 Offline Recovery Shares & Drill (In-Memory Only, Never Uploaded)',
+    keyWizTitle: '2-of-3 Recovery Shares & Drill (shown only on this page; write them on paper and keep them apart)',
     genShares: 'Generate 3 Shares',
     verifyShares: 'Verify Recovery',
     dismiss: 'Got it',
-    drop: 'Drop ChatGPT / Claude conversations.json, .jsonl, .md, or .txt here, or click to pick (deduplicated & encrypted)',
+    drop: 'Drop a text file here, or click to pick one (chat exports, .txt or .md; duplicates are skipped)',
     notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
     noteLabel: 'Text to remember',
     srcLabel: 'Where this text comes from',
@@ -85,7 +97,7 @@ const I18N = {
     cosmosLabel: 'Node name or ID to trace',
     emptyNote: 'The box is empty. Write something first, then save.',
     pick: s => 'Select: ' + s,
-    save: 'Encrypt into Local Vault',
+    save: 'Save on this computer',
     cosmosTitle: 'Causal Cartridge Ruler (Public Read-Only · .xyz Verified)',
     cosmosNone: 'No cartridge mounted yet (load Starter Cartridge or install .xyz)',
     starterCart: 'Load Starter Cartridge',
@@ -97,20 +109,20 @@ const I18N = {
     installCart: 'Install .xyz Cartridge',
     cosmosPh: 'Enter any node name or ID to trace its verified causal chain offline…',
     trace: 'Trace Chain',
-    searchPh: 'Search across all encrypted volumes…',
+    searchPh: 'Find something you saved…',
     search: 'Search',
     all: 'All',
     empty: 'No matching records.',
-    emptyFirst: 'No encrypted memories yet: paste a note above (Cmd/Ctrl+Enter to save) or drop a ChatGPT / Claude export.',
-    copy: 'Copy Safe Handoff',
-    wisdom: 'Distill Wisdom Capsule',
-    failed: 'Distill FailedLesson',
+    emptyFirst: 'Nothing here yet: write something above and press "Save on this computer" (or Cmd/Ctrl+Enter).',
+    copy: 'Copy selected',
+    wisdom: 'Copy as lesson summary',
+    failed: 'Copy as pitfall summary',
     clear: 'Clear selection',
     forgetOne: s => 'Forget: ' + s,
     forgetAsk: s => 'You are about to forget: "' + s + '"\n\n',
     forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
-    stats: (v, t) => v + ' vols · ' + t + ' items · stored on this device',
+    stats: (v, t) => t + ' items',
     sel: n => n + ' selected',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     forgotten: (n, hits) => 'Deleted. ' + n + ' left in the vault; searching this sentence again finds ' + hits + (hits ? ' (an identical sentence is still stored from another source)' : '') + '.',
@@ -122,6 +134,7 @@ let lang = (function() {
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
 let activeSrc = '', selected = new Set(), forgetVersion = 0;
+let betaAck = false; // page memory only: asked again every time the page opens (RED P0-2)
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
 const brief = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 30 ? s.slice(0, 30) + '…' : s; };
@@ -129,7 +142,12 @@ const brief = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.l
 function applyLang() {
   const t = T();
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t.title;
   $('tTitle').textContent = t.title;
+  $('tBetaTitle').textContent = t.betaTitle;
+  $('tBeta').textContent = t.beta;
+  $('betaAckBtn').textContent = t.betaAck;
+  $('moreBtn').textContent = t.more;
   $('tSub').textContent = t.sub;
   $('connectAIBtn').textContent = t.connectAI;
   $('tConnectAI').textContent = t.connectAITitle;
@@ -230,7 +248,7 @@ async function doSearch() {
     const body = document.createElement('div'); body.className = 'item-body';
     const meta = document.createElement('div'); meta.className = 'meta';
     const s = document.createElement('span'); s.className = 'badge'; s.textContent = m.source;
-    const role = document.createElement('span'); role.textContent = m.role + ' · ' + m.volume;
+    const role = document.createElement('span'); role.textContent = m.role;
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
     forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
@@ -251,6 +269,7 @@ function updateBar() {
 }
 
 async function importPayload(filename, content) {
+  if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
   $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -260,8 +279,8 @@ async function importPayload(filename, content) {
   if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
   const j = await r.json();
   $('msg').textContent = lang === 'zh'
-    ? '已加密收入 ' + j.added + ' 条（跳过重复 ' + j.skipped_dup + ' 条，新写 ' + j.volumes_written + ' 卷）'
-    : 'Encrypted ' + j.added + ' records (' + j.skipped_dup + ' dup skipped, ' + j.volumes_written + ' vol written)';
+    ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）。这是一份副本，原件请别删。'
+    : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped). This is a copy; keep your original.';
   $('note').value = '';
   doSearch();
 }
@@ -296,9 +315,15 @@ $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importFile(f); };
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
-$('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制安全交接摘录到剪贴板', 'Copied safe handoff excerpt to clipboard');
-$('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制脱敏经验胶囊（邮箱/路径/电话/密钥已自动遮蔽）', 'Copied privacy-redacted Wisdom Capsule');
-$('failedBtn').onclick = () => copyEndpoint('/api/failed-lesson', '已复制脱敏避坑反例胶囊（带证伪模板）', 'Copied privacy-redacted FailedLesson Capsule');
+$('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制。发给别人之前，请自己再看一遍。', 'Copied. Read it over yourself before sending it to anyone.');
+$('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制。会尽量遮掉邮箱、路径、电话、密钥，发出去之前请自己再看一遍。', 'Copied. Emails, paths, phone numbers and keys are masked where found; read it over before sending.');
+$('failedBtn').onclick = () => copyEndpoint('/api/failed-lesson', '已复制避坑摘要（带证伪模板）。发出去之前请自己再看一遍。', 'Copied pitfall summary (with a falsification template). Read it over before sending.');
+$('betaAckBtn').onclick = () => { betaAck = true; $('betaAckBtn').hidden = true; $('msg').textContent = T().betaOk; $('note').focus(); };
+$('moreBtn').onclick = () => {
+  const open = $('moreBtn').getAttribute('aria-expanded') !== 'true';
+  $('moreBtn').setAttribute('aria-expanded', String(open));
+  ['connectAIBtn', 'keyTip', 'cosmosCard', 'connectAICard', 'keyWizCard'].forEach(id => { $(id).hidden = !open; });
+};
 $('dismissTip').onclick = () => { $('keyTip').style.display = 'none'; try { localStorage.setItem('xyz_key_tip_seen', '1'); } catch {} };
 try { if (localStorage.getItem('xyz_key_tip_seen') === '1') $('keyTip').style.display = 'none'; } catch {}
 
@@ -375,13 +400,13 @@ $('genSharesBtn').onclick = async () => {
   if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
   (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
-  $('keyWizMsg').textContent = lang === 'zh' ? '请将 3 份分别抄录/存放在不同位置（任意 2 份即可恢复，单份零泄露）' : 'Store these 3 shares in separate places (any 2 recover your key; 1 reveals nothing).';
+  $('keyWizMsg').textContent = lang === 'zh' ? '请把 3 份分别抄下来放在不同地方：任意 2 份能恢复钥匙，只有 1 份恢复不了。' : 'Store these 3 shares in separate places: any 2 recover your key; 1 alone cannot.';
 };
 $('verifySharesBtn').onclick = async () => {
   const r = await fetch('/api/key/verify-recovery', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({share_a: $('shA').value, share_b: $('shB').value}) });
   if (!r.ok) { $('keyWizMsg').textContent = (lang === 'zh' ? '校验失败：' : 'Verify failed: ') + await r.text(); return; }
   const d = await r.json();
-  $('keyWizMsg').textContent = d.matched ? (lang === 'zh' ? '验证通过：这两份份额可 100% 精确恢复当前主密钥' : 'Verified: these 2 shares recover your exact active vault key.') : (lang === 'zh' ? '不匹配：恢复出的密钥与当前库不一致' : 'Mismatch: recovered key does not match current vault.');
+  $('keyWizMsg').textContent = d.matched ? (lang === 'zh' ? '验证通过：这两份能恢复出现在用的钥匙。' : 'Verified: these 2 shares recover your current key.') : (lang === 'zh' ? '不匹配：恢复出的密钥与当前库不一致' : 'Mismatch: recovered key does not match current vault.');
 };
 $('starterCartBtn').onclick = async () => {
   const r = await fetch('/api/cosmos/starter', { method: 'POST' });
