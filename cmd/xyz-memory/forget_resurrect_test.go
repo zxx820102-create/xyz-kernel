@@ -265,3 +265,67 @@ func TestForgetStaleListIsVaultWide(t *testing.T) {
 		t.Fatal("volume list lacks the rewritten volume")
 	}
 }
+
+// forgetLikeOlderBuild removes id the way a build without the volume list
+// did: plaintext legacy receipt, no list of rewritten volumes.
+func forgetLikeOlderBuild(t *testing.T, f forgetFixture, id string) {
+	t.Helper()
+	if _, err := forgetRecord(f.dir, f.key, id, forgetOptions{noReceipt: true}); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte(id))
+	line := `{"id_sha256":"` + hex.EncodeToString(sum[:]) + `","time":"2026-01-01T00:00:00Z"}` + "\n"
+	if err := os.WriteFile(filepath.Join(f.dir, legacyReceiptFile), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An older build let a forgotten note be saved again. Its copy cannot be told
+// from a restored old volume, so it stays hidden, but every hint that points
+// at forget says that forget would now delete it for good.
+func TestForgetOlderBuildResavedWarnsBeforeForget(t *testing.T) {
+	f := newForgetFixture(t)
+	gone := f.rows[1]
+	forgetLikeOlderBuild(t, f, gone["id"])
+	resaved := filepath.Base(f.extraVolume(t, "20261221T000000Z-0ddba11a", gone))
+	const caveat = "永久删掉"
+	warn := captureWarn(t)
+	statsCLI(t, f)
+	res, err := searchVaultDir(f.dir, f.key, "", "", 50)
+	if err != nil || len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != resaved || !res.StaleVolumes[0].Unverified {
+		t.Fatalf("stale: %+v %v", res.StaleVolumes, err)
+	}
+	stats := dispatchMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, "xyz_memory_stats", "", "", 0, "", "", "")
+	for name, text := range map[string]string{"stats-dir": warn.String(), "mcp": fmt.Sprint(stats.Result), "preview": f.cli(t)} {
+		if !strings.Contains(text, resaved) || !strings.Contains(text, caveat) {
+			t.Fatalf("%s hint lacks the caveat: %q", name, text)
+		}
+	}
+	if strings.Count(studioScript, "旧版里 forget 之后自己重新记回") != 1 || strings.Count(studioScript, "forgetting it in an older version") != 1 {
+		t.Fatal("Studio hint lacks the caveat")
+	}
+	// A byte copy of a volume this build rewrote needs no caveat.
+	g := newForgetFixture(t)
+	resurrect(t, g, func() { g.cli(t, "--yes") })
+	if res, _ := searchVaultDir(g.dir, g.key, "", "", 50); len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Unverified || strings.Contains(g.cli(t), caveat) {
+		t.Fatalf("verified stale copy: %+v", res.StaleVolumes)
+	}
+}
+
+// remember must not exit 0 when it saved nothing because of an older forget.
+func TestForgetOlderBuildRememberFails(t *testing.T) {
+	f := newForgetFixture(t)
+	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
+	out, err := runOut(t, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forgetLikeOlderBuild(t, f, strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:]))
+	out, err = runOut(t, args...)
+	if !errors.Is(err, errRememberForgotten) || strings.Contains(out, "forget 删过") {
+		t.Fatalf("remember after an older forget: %v %q", err, out)
+	}
+	if s, _ := vaultStatsDir(f.dir, f.key); s.Total != 3 {
+		t.Fatalf("total=%d", s.Total)
+	}
+}

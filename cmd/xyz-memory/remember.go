@@ -8,8 +8,9 @@ import (
 )
 
 var (
-	errRememberEmpty = errors.New("没有要记的字，什么都没记下。用法：xyz-memory remember \"一句话\" / Nothing to save. Usage: xyz-memory remember \"some text\"")
-	errRememberSize  = errors.New("这段字太长或读不出来，没有记下（一条最多 512 KiB）。 / The text is too long or unreadable; nothing was saved (512 KiB per note at most).")
+	errRememberEmpty     = errors.New("没有要记的字，什么都没记下。用法：xyz-memory remember \"一句话\" / Nothing to save. Usage: xyz-memory remember \"some text\"")
+	errRememberForgotten = errors.New("stub")
+	errRememberSize      = errors.New("这段字太长或读不出来，没有记下（一条最多 512 KiB）。 / The text is too long or unreadable; nothing was saved (512 KiB per note at most).")
 )
 
 // parseRemember reads: remember [--key FILE --dir DIR] [--] TEXT... ; TEXT "-" reads stdin.

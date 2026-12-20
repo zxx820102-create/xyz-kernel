@@ -18,6 +18,9 @@ var warnOut io.Writer = os.Stderr
 type staleVolume struct {
 	Volume string   `json:"volume"`
 	IDs    []string `json:"ids"`
+	// Unverified: an ID forgotten by an older build, which may also be a
+	// note saved again on purpose; forget would delete it for good.
+	Unverified bool `json:"unverified,omitempty"`
 }
 
 func (s *vaultSnapshot) staleVolumes() []staleVolume {
