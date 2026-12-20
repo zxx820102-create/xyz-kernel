@@ -19,6 +19,13 @@ const I18N = {
     noteLabel: '要记下的内容',
     srcLabel: '这段内容来自哪里',
     searchLabel: '搜索记忆',
+    aiCfgLabel: 'MCP 配置 JSON（只读，可复制）',
+    shareALabel: '恢复份额 A',
+    shareBLabel: '恢复份额 B',
+    forgeNameLabel: '卡带名',
+    forgeTextLabel: '因果内容，每行一条',
+    cartLabel: '选择卡带',
+    cosmosLabel: '要追溯的节点名或 ID',
     emptyNote: '框里还是空的，先写点内容再保存。',
     pick: s => '选中这条：' + s,
     save: '加密收入本地记忆库',
@@ -69,6 +76,13 @@ const I18N = {
     noteLabel: 'Text to remember',
     srcLabel: 'Where this text comes from',
     searchLabel: 'Search memories',
+    aiCfgLabel: 'MCP config JSON (read-only, copyable)',
+    shareALabel: 'Recovery share A',
+    shareBLabel: 'Recovery share B',
+    forgeNameLabel: 'Cartridge name',
+    forgeTextLabel: 'Causal edges, one per line',
+    cartLabel: 'Choose cartridge',
+    cosmosLabel: 'Node name or ID to trace',
     emptyNote: 'The box is empty. Write something first, then save.',
     pick: s => 'Select: ' + s,
     save: 'Encrypt into Local Vault',
@@ -131,6 +145,13 @@ function applyLang() {
   $('note').setAttribute('aria-label', t.noteLabel);
   $('src').setAttribute('aria-label', t.srcLabel);
   $('q').setAttribute('aria-label', t.searchLabel);
+  $('aiCfgOut').setAttribute('aria-label', t.aiCfgLabel);
+  $('shA').setAttribute('aria-label', t.shareALabel);
+  $('shB').setAttribute('aria-label', t.shareBLabel);
+  $('forgeName').setAttribute('aria-label', t.forgeNameLabel);
+  $('forgeText').setAttribute('aria-label', t.forgeTextLabel);
+  $('cosmosCart').setAttribute('aria-label', t.cartLabel);
+  $('cosmosTarget').setAttribute('aria-label', t.cosmosLabel);
   $('saveBtn').textContent = t.save;
   $('tCosmosTitle').textContent = t.cosmosTitle;
   $('starterCartBtn').textContent = t.starterCart;

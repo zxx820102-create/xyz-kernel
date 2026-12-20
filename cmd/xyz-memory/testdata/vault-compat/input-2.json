@@ -1,0 +1,37 @@
+{
+ "schema": "xyz.memory.v1",
+ "records": [
+  {
+   "id": "200d22d320471b4f49974fb6e48619f01790eeefa5edf4ffbf64e08873c7e0d9",
+   "source": "kimi",
+   "source_sha256": "9e22ce5ec1fe2a0ad4b2b8aecd517b4d9659ed121f8c63ba428f9c6c0310c4a8",
+   "role": "user",
+   "text": "虚构样例：周末去湖边走走，记得带水和帽子。",
+   "visibility": "private"
+  },
+  {
+   "id": "901e82fcabbf7180e7b6851767e6565c5dacc130f433eb9b3c230b85a3d0880c",
+   "source": "text",
+   "source_sha256": "fcd907ea7b40e349c49f9b404bfea3ccbd62f3e5aca8ed22a7a7e9c971668a44",
+   "role": "note",
+   "text": "Fictional note with unicode: café, naïve, 日本語, عربى, 𝔘𝔫𝔦𝔠𝔬𝔡𝔢.",
+   "visibility": "private"
+  },
+  {
+   "id": "d063db9a6c24fa126e7f25837b58269929bc34f3f5ff19bc0a35de33b2932ebe",
+   "source": "claude-code",
+   "source_sha256": "1a5d0c08ea628999950e0c181909dec7f786df22f6f36eb021ed828df7a96459",
+   "role": "assistant",
+   "text": "虚构样例：先写会失败的测试，再改代码让它通过。",
+   "visibility": "private"
+  },
+  {
+   "id": "8a6228e38539de1f260e4771e038aa3571a801b043297ee9f911d892b0b85071",
+   "source": "text",
+   "source_sha256": "fcd907ea7b40e349c49f9b404bfea3ccbd62f3e5aca8ed22a7a7e9c971668a44",
+   "role": "note",
+   "text": "  虚构：前后带空白和结尾换行的一条，读回时一个空格都不能少。 \n",
+   "visibility": "private"
+  }
+ ]
+}
