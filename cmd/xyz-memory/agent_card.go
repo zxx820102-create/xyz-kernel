@@ -17,11 +17,16 @@ type localCapabilityDescriptor struct {
 	Cartridges   []localCapabilityCartItem `json:"cartridges"`
 }
 
+// The vault file stays on this computer; entries an AI reads through MCP go to
+// that AI's service. MCP cannot write or delete (forget only returns steps).
+// hash_chain_audit_active reflects Studio's environment, not the MCP process's.
 type localCapabilityFlags struct {
-	LocalOnly            bool `json:"local_only"`
-	ReadOnlyMCP          bool `json:"read_only_mcp"`
-	HashChainAuditActive bool `json:"hash_chain_audit_active"`
-	ZeroCloudUpload      bool `json:"zero_cloud_upload"`
+	VaultStoredLocally     bool `json:"vault_stored_locally"`
+	AIReadsSentToAIService bool `json:"ai_reads_sent_to_ai_service"`
+	ReadOnlyMCP            bool `json:"read_only_mcp"`
+	MCPSearchMaxPerCall    int  `json:"mcp_search_max_per_call"`
+	MCPSessionMaxDistinct  int  `json:"mcp_session_max_distinct"`
+	HashChainAuditActive   bool `json:"hash_chain_audit_active"`
 }
 
 type localCapabilityCartItem struct {
@@ -47,10 +52,12 @@ func handleStudioCapabilities(dir, token string) http.HandlerFunc {
 			Version:   "1.0.0",
 			Protocols: []string{"mcp-stdio"},
 			Capabilities: localCapabilityFlags{
-				LocalOnly:            true,
-				ReadOnlyMCP:          true,
-				HashChainAuditActive: mcpAuditLogPath() != "",
-				ZeroCloudUpload:      true,
+				VaultStoredLocally:     true,
+				AIReadsSentToAIService: true,
+				ReadOnlyMCP:            true,
+				MCPSearchMaxPerCall:    mcpSearchMaxPerCall,
+				MCPSessionMaxDistinct:  mcpSessionMaxDistinct,
+				HashChainAuditActive:   mcpAuditLogPath() != "",
 			},
 			Cartridges: []localCapabilityCartItem{},
 		}

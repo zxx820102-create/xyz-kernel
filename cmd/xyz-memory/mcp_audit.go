@@ -19,7 +19,8 @@ const mcpAuditGenesisHash = "000000000000000000000000000000000000000000000000000
 var mcpAuditMu sync.Mutex
 
 // mcpAuditEntry is a local, unanchored hash-chained tamper-evident log record.
-// Limitations: stored as a local file rewritten atomically on append, carries no
+// Limitations: stored as a local file rewritten atomically on append (under a
+// cross-process lock, see lockMCPAudit), carries no
 // external timestamp/anchor (so an attacker with filesystem write access can
 // replace the entire file), and write errors do not abort MCP responses.
 // Privacy: records ONLY allowlisted registered tool names (others become "unknown"),
@@ -63,6 +64,14 @@ func recordMCPAuditEvent(tool string, ok bool) {
 func appendMCPAuditEntry(path, tool string, ok bool) error {
 	mcpAuditMu.Lock()
 	defer mcpAuditMu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	unlock, err := lockMCPAudit(path)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 
 	tool = normalizeMCPAuditTool(tool)
 
@@ -100,10 +109,6 @@ func appendMCPAuditEntry(path, tool string, ok bool) error {
 	out = append(out, existing...)
 	out = append(out, line...)
 	out = append(out, '\n')
-
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
 	return writePrivateBytes(path, out)
 }
 

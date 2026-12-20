@@ -42,7 +42,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only by default, XYZ_MCP_ALLOW_FORGET=1)`
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)`
 
 // commandFlags lists the flags each fixed-arity command requires.
 var commandFlags = map[string][]string{
@@ -251,9 +251,15 @@ func output(o options, rows []record, key [32]byte, out io.Writer) error {
 }
 
 func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) error {
-	kp, vd, err := prepareStartPaths("")
+	kp, vd, newKey, err := prepareStartPaths("")
 	if err != nil {
 		return err
+	}
+	// mcp speaks JSON-RPC on stdout, so only start prints the notice.
+	if newKey && o.command == "start" {
+		if _, err := fmt.Fprint(out, newKeyNotice(kp)); err != nil {
+			return err
+		}
 	}
 	k, err := loadKey(kp)
 	if err != nil {

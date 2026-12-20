@@ -8,7 +8,7 @@ import (
 )
 
 // barrowEfficiencyReport exposes factual, non-gamified local information-efficiency
-// telemetry: encrypted volume compactness, zero-cloud bytes retained locally,
+// telemetry: encrypted volume compactness, bytes kept in the local vault,
 // verified public causal cartridges mounted, and local unanchored hash-chain audit status.
 type barrowEfficiencyReport struct {
 	EncryptedVolumes     int   `json:"encrypted_volumes"`
@@ -17,7 +17,6 @@ type barrowEfficiencyReport struct {
 	BytesPerRecord       int64 `json:"bytes_per_record"`
 	MountedCartridges    int   `json:"mounted_cartridges"`
 	VerifiedCausalEdges  int   `json:"verified_causal_edges"`
-	CloudBytesUploaded   int64 `json:"cloud_bytes_uploaded"`
 	HashChainAuditActive bool  `json:"hash_chain_audit_active"`
 }
 
@@ -56,7 +55,6 @@ func computeBarrowEfficiency(dir string, key [32]byte) (barrowEfficiencyReport, 
 		BytesPerRecord:       bpr,
 		MountedCartridges:    mounted,
 		VerifiedCausalEdges:  edges,
-		CloudBytesUploaded:   0,
 		HashChainAuditActive: mcpAuditLogPath() != "",
 	}, nil
 }

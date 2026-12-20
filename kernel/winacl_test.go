@@ -278,6 +278,7 @@ func TestPrivateWriteSitesAreAclCovered(t *testing.T) {
 		"online_pareto_tuner.go": "性能探测用的临时探针文件，不含口令/密钥",
 		"main.go":                "只有注释提到 0600，实际写盘走 writeTokenFile / AtomicWriteFile",
 		"winacl_other.go":        "只有注释提到 0600/0700",
+		"mcp_audit_lock_unix.go": "空锁文件，什么都不写，只用来 flock；只在 unix 编译，Windows 走 mcp_audit_lock_windows.go",
 	}
 	for _, root := range []string{".", filepath.Join("..", "cmd", "xyz-hyper"), filepath.Join("..", "cmd", "xyz-memory")} {
 		ents, err := os.ReadDir(root)

@@ -51,7 +51,7 @@ const studioMarkup = `<!doctype html>
   <header>
     <div>
       <h1 id="tTitle">XYZ 主权记忆室</h1>
-      <div class="sub" id="tSub">仅本机 127.0.0.1 运行 · 本地 AES-256-GCM 自动多卷加密 · 原件永不上传</div>
+      <div class="sub" id="tSub">仅本机 127.0.0.1 运行 · 本地 AES-256-GCM 自动多卷加密 · 数据存在本机</div>
     </div>
     <div class="hdr-right">
       <div class="pill" id="stats">…</div>
@@ -62,7 +62,7 @@ const studioMarkup = `<!doctype html>
 
   <section class="card" id="connectAICard" style="display:none">
     <div class="row" style="margin-top:0;justify-content:space-between">
-      <strong id="tConnectAI">一键接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex · 本机零上传 + 本地哈希链审计）</strong>
+      <strong id="tConnectAI">一键接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）· 数据存在本机；你让 AI 读到的内容会发给那家 AI 服务 · 本地哈希链审计</strong>
       <button class="primary" id="copyAICfgBtn">复制 MCP 配置 JSON</button>
     </div>
     <textarea id="aiCfgOut" readonly aria-label="MCP 配置 JSON（只读，可复制）" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;min-height:110px"></textarea>

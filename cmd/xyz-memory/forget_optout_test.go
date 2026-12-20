@@ -10,7 +10,7 @@ import (
 )
 
 func TestForgetNoReceipt(t *testing.T) {
-	for _, via := range []string{"CLI", "Studio", "MCP"} {
+	for _, via := range []string{"CLI", "Studio"} {
 		t.Run(via, func(t *testing.T) {
 			f := newForgetFixture(t)
 			before := forgetFiles(t, f.dir)
@@ -36,20 +36,6 @@ func TestForgetNoReceipt(t *testing.T) {
 				}
 				if !strings.Contains(studioHTML, "不留回执") || !strings.Contains(studioHTML, "no_receipt: noReceipt") {
 					t.Fatal("missing Studio option")
-				}
-			case "MCP":
-				audit := filepath.Join(t.TempDir(), "events.jsonl")
-				t.Setenv("XYZ_MCP_AUDIT_LOG", audit)
-				t.Setenv("XYZ_MCP_ALLOW_FORGET", "1")
-				if !strings.Contains(f.rpc(t, `{"jsonrpc":"2.0","method":"tools/list","id":1}`, false), `"no_receipt"`) {
-					t.Fatal("missing MCP choice")
-				}
-				req := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"xyz_memory_forget","arguments":` + body + `}}`
-				if !strings.Contains(f.rpc(t, req, false), `"text":"1"`) {
-					t.Fatal("MCP did not forget")
-				}
-				if _, err := os.Lstat(audit); !os.IsNotExist(err) {
-					t.Fatal("no-receipt operation left an audit timestamp")
 				}
 			}
 			after := forgetFiles(t, f.dir)
