@@ -9,7 +9,15 @@ import (
 	"crypto/cipher"
 	"crypto/hkdf"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/bits"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -53,5 +61,308 @@ func TestVaultAnchorsStdlib(t *testing.T) {
 	}
 	if _, err := aead.Open(nil, nonce, want[:len(want)-1], ad); err == nil {
 		t.Fatal("截掉 1 字节的密文竟然解开了")
+	}
+}
+
+// ---- 以下按 docs/vault/vectors.json 逐条复现规格（参考实现只在测试里）----
+
+const (
+	vaultChunk   = 1 << 20
+	vaultPadMin  = 4096
+	objMagic     = "XYZO\x00\x00\x00\x02"
+	keybookMagic = "XYZK\x00\x00\x00\x02"
+)
+
+type vaultVectors struct {
+	Schema string     `json:"schema"`
+	Padme  [][]*int64 `json:"padme"`
+	HKDF   []struct {
+		IKM    string `json:"ikm"`
+		Salt   string `json:"salt"`
+		Info   string `json:"info"`
+		Length int    `json:"length"`
+		OKM    string `json:"okm"`
+	} `json:"hkdf"`
+	Fingerprint struct {
+		HK      string `json:"hk"`
+		Vault   string `json:"vault"`
+		Display string `json:"display"`
+	} `json:"fingerprint"`
+	Stream []struct {
+		Name     string          `json:"name"`
+		CEK      string          `json:"cek"`
+		ObjectID string          `json:"object_id"`
+		PlainHex json.RawMessage `json:"plaintext_hex"`
+		GenLen   json.RawMessage `json:"plaintext_gen_len"`
+		PlainSHA string          `json:"plaintext_sha256"`
+		Padded   int             `json:"padded_len"`
+		Chunks   []struct {
+			Nonce  string `json:"nonce"`
+			Len    int    `json:"len"`
+			SHA256 string `json:"sha256"`
+		} `json:"chunks"`
+	} `json:"stream"`
+	Keybook struct {
+		HK     string `json:"hk"`
+		Vault  string `json:"vault"`
+		Device string `json:"device"`
+		Seq    uint64 `json:"seq"`
+		Rand   string `json:"rand"`
+		Name   string `json:"name"`
+		Nonce  string `json:"nonce"`
+		JSON   string `json:"json"`
+		Length int    `json:"length"`
+		SHA256 string `json:"sha256"`
+	} `json:"keybook_shard"`
+}
+
+func cat(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
+
+func be64(v uint64) []byte { return binary.BigEndian.AppendUint64(nil, v) }
+
+func sha256Hex(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+// padme: Padmé（Nikitin 等 2019），先抬到至少 4096。
+func padme(l int64) int64 {
+	l = max(l, vaultPadMin)
+	e := bits.Len64(uint64(l)) - 1
+	mask := int64(1)<<(e-bits.Len64(uint64(e))) - 1
+	return (l + mask) &^ mask
+}
+
+func streamNonce(i int, last bool) []byte {
+	n := make([]byte, 12)
+	binary.BigEndian.PutUint64(n[3:11], uint64(i))
+	if last {
+		n[11] = 1
+	}
+	return n
+}
+
+func streamSeal(t *testing.T, cek, oid, content []byte) [][]byte {
+	p := make([]byte, padme(int64(len(content))))
+	copy(p, content)
+	aead, aad := gcmFor(t, cek), cat([]byte(objMagic), oid)
+	var out [][]byte
+	for off := 0; off < len(p); off += vaultChunk {
+		end := min(off+vaultChunk, len(p))
+		out = append(out, aead.Seal(nil, streamNonce(off/vaultChunk, end == len(p)), p[off:end], aad))
+	}
+	return out
+}
+
+func streamOpen(t *testing.T, cek, oid []byte, size int, chunks [][]byte) ([]byte, error) {
+	aead, aad := gcmFor(t, cek), cat([]byte(objMagic), oid)
+	var p []byte
+	for i, c := range chunks {
+		pt, err := aead.Open(nil, streamNonce(i, i == len(chunks)-1), c, aad)
+		if err != nil {
+			return nil, err
+		}
+		p = append(p, pt...)
+	}
+	if int64(len(p)) != padme(int64(size)) || bytes.Count(p[size:], []byte{0}) != len(p)-size {
+		return nil, errors.New("padding")
+	}
+	return p[:size], nil
+}
+
+// 分片 AAD＝M‖V‖设备ID‖序号‖随机段：分片名三段全部受认证，改名就解不开（superseded 按名点名，名字不能可改）。
+func keybookAAD(vault, device []byte, seq uint64, rnd []byte) []byte {
+	return cat([]byte(keybookMagic), vault, device, be64(seq), rnd)
+}
+
+func keybookSeal(t *testing.T, hk, vault, device []byte, seq uint64, rnd, nonce []byte, j string) []byte {
+	key, err := hkdf.Key(sha256.New, hk, vault, "xyz/keybook/v2", 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt := make([]byte, padme(int64(4+len(j))))
+	binary.BigEndian.PutUint32(pt, uint32(len(j)))
+	copy(pt[4:], j)
+	return cat([]byte(keybookMagic), nonce, gcmFor(t, key).Seal(nil, nonce, pt, keybookAAD(vault, device, seq, rnd)))
+}
+
+func keybookOpen(t *testing.T, hk, vault, device []byte, seq uint64, rnd, raw []byte) (string, error) {
+	key, _ := hkdf.Key(sha256.New, hk, vault, "xyz/keybook/v2", 32)
+	if len(raw) < 8+12+16 || string(raw[:8]) != keybookMagic {
+		return "", errors.New("magic")
+	}
+	pt, err := gcmFor(t, key).Open(nil, raw[8:20], raw[20:], keybookAAD(vault, device, seq, rnd))
+	if err != nil {
+		return "", err
+	}
+	if len(pt) < 4 {
+		return "", errors.New("length")
+	}
+	n := int(binary.BigEndian.Uint32(pt))
+	if 4+n > len(pt) || int64(len(pt)) != padme(int64(4+n)) || bytes.Count(pt[4+n:], []byte{0}) != len(pt)-4-n {
+		return "", errors.New("length")
+	}
+	return string(pt[4 : 4+n]), nil
+}
+
+// §3、§11 的每项恰好一次。按输入逐项划掉，换序不影响结果。
+func testVaultPadmeAndHKDF(t *testing.T, v vaultVectors, same func(string, string, string)) {
+	pads := map[int64]bool{0: true, 1: true, 3: true, 4096: true, 4097: true, 5000: true,
+		1048575: true, 1048576: true, 1048577: true, 5242880: true, 5242881: true}
+	for i, p := range v.Padme {
+		if len(p) != 2 || p[0] == nil || p[1] == nil || !pads[*p[0]] {
+			t.Fatalf("padme[%d]: invalid or repeated input pair", i)
+		}
+		delete(pads, *p[0])
+		same(fmt.Sprint("padme ", *p[0]), fmt.Sprint(padme(*p[0])), fmt.Sprint(*p[1]))
+	}
+	keys := map[string]int{"xyz/keybook/v2": 32, "xyz/manifest/v2": 32, "xyz/receipt/v2": 32, "xyz/fpr/v2": 8}
+	for _, h := range v.HKDF {
+		if n, ok := keys[h.Info]; !ok || h.Length != n {
+			t.Fatalf("hkdf: invalid or repeated purpose/length %q/%d", h.Info, h.Length)
+		}
+		delete(keys, h.Info)
+		okm, err := hkdf.Key(sha256.New, unhex(t, h.IKM), unhex(t, h.Salt), h.Info, h.Length)
+		if err != nil {
+			t.Fatal(err)
+		}
+		same("hkdf "+h.Info, hex.EncodeToString(okm), h.OKM)
+	}
+	if len(pads)+len(keys) != 0 {
+		t.Fatalf("missing vectors: padme=%v hkdf=%v", pads, keys)
+	}
+}
+
+func TestVaultVectorsJSON(t *testing.T) {
+	raw, err := os.ReadFile(filepath.FromSlash("../../docs/vault/vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v vaultVectors
+	if err := json.Unmarshal(raw, &v); err != nil || v.Schema != "xyz.vault.vectors.v2" {
+		t.Fatalf("vectors.json: %v %q", err, v.Schema)
+	}
+	same := func(what, got, want string) {
+		if got != want {
+			t.Errorf("MISMATCH %s got=%s want=%s", what, got, want)
+		}
+	}
+	testVaultPadmeAndHKDF(t, v, same)
+	// §3：四个子钥、指纹、钥匙本必须出自同一把 HK、同一个库 ID。
+	for _, h := range v.HKDF {
+		if h.IKM != v.Keybook.HK || h.IKM != v.Fingerprint.HK || h.Salt != v.Keybook.Vault || h.Salt != v.Fingerprint.Vault {
+			t.Fatalf("hkdf %s: ikm/salt must equal keybook_shard and fingerprint hk/vault (§3)", h.Info)
+		}
+	}
+	fpr, _ := hkdf.Key(sha256.New, unhex(t, v.Fingerprint.HK), unhex(t, v.Fingerprint.Vault), "xyz/fpr/v2", 8)
+	x := strings.ToUpper(hex.EncodeToString(fpr))
+	same("fingerprint", x[0:4]+" "+x[4:8]+" "+x[8:12]+" "+x[12:16], v.Fingerprint.Display)
+	testVaultStream(t, v, same)
+	k := v.Keybook
+	hk, vault, device, rnd := unhex(t, k.HK), unhex(t, k.Vault), unhex(t, k.Device), unhex(t, k.Rand)
+	if len(rnd) != 8 {
+		t.Fatalf("keybook rand: %d bytes, want 8", len(rnd))
+	}
+	same("keybook name", fmt.Sprintf("kb/%s-%016x-%s", k.Device, k.Seq, k.Rand), k.Name)
+	shard := keybookSeal(t, hk, vault, device, k.Seq, rnd, unhex(t, k.Nonce), k.JSON)
+	same("keybook length", fmt.Sprint(len(shard)), fmt.Sprint(k.Length))
+	same("keybook sha256", sha256Hex(shard), k.SHA256)
+	if j, err := keybookOpen(t, hk, vault, device, k.Seq, rnd, shard); err != nil || j != k.JSON {
+		t.Errorf("keybook open: %v", err)
+	}
+	// 反例：分片名三段（设备 ID、序号、随机段）任改一位都必须解不开。
+	if _, err := keybookOpen(t, hk, vault, device, k.Seq+1, rnd, shard); err == nil {
+		t.Error("keybook opened under a different seq")
+	}
+	for i := range 8 {
+		renamed := bytes.Clone(rnd)
+		renamed[i] ^= 0x80
+		if _, err := keybookOpen(t, hk, vault, device, k.Seq, renamed, shard); err == nil {
+			t.Errorf("keybook opened after renaming random segment byte %d", i)
+		}
+	}
+	otherDev := bytes.Clone(device)
+	otherDev[15] ^= 1
+	if _, err := keybookOpen(t, hk, vault, otherDev, k.Seq, rnd, shard); err == nil {
+		t.Error("keybook opened under a different device")
+	}
+	// 钥匙本里登记的就是 XYZ 那个对象：id、cek、size、sha256、块名逐项一致。
+	var doc struct {
+		Objects []struct {
+			ID, CEK, SHA256 string
+			Size            int
+			Chunks          []string
+		} `json:"objects"`
+	}
+	if err := json.Unmarshal([]byte(k.JSON), &doc); err != nil || len(doc.Objects) != 1 {
+		t.Fatalf("keybook objects: %v", err)
+	}
+	for _, s := range v.Stream {
+		if o := doc.Objects[0]; s.Name == "XYZ" {
+			same("keybook object = XYZ", fmt.Sprint(o.ID, o.CEK, o.Size, o.SHA256, o.Chunks),
+				fmt.Sprint(s.ObjectID, s.CEK, 3, s.PlainSHA, []string{s.Chunks[0].SHA256}))
+		}
+	}
+}
+
+func vaultStreamInput(t *testing.T, size int, literal, gen json.RawMessage) []byte {
+	t.Helper()
+	var text *string
+	if gen == nil && json.Unmarshal(literal, &text) == nil && text != nil && (*text == "" || *text == "58595a") {
+		return unhex(t, *text)
+	}
+	var n int
+	if literal != nil || size < vaultChunk || json.Unmarshal(gen, &n) != nil || n != size {
+		t.Fatalf("stream: wrong plaintext source for %d bytes", size)
+	}
+	content := make([]byte, n)
+	for i := range content {
+		content[i] = byte(i % 251)
+	}
+	return content
+}
+
+func testVaultStream(t *testing.T, v vaultVectors, same func(string, string, string)) {
+	need := map[string]struct{ size, chunks int }{
+		"empty": {0, 1}, "XYZ": {3, 1}, "1MiB": {1048576, 1}, "1MiB+1": {1048577, 2},
+	}
+	same("stream count", fmt.Sprint(len(v.Stream)), fmt.Sprint(len(need)))
+	seen := map[string]string{}
+	for _, s := range v.Stream {
+		want, ok := need[s.Name]
+		if !ok || len(s.Chunks) != want.chunks {
+			t.Fatalf("stream: invalid or repeated name/chunks %q/%d", s.Name, len(s.Chunks))
+		}
+		delete(need, s.Name)
+		// §5：一把 CEK 只封一个对象一次。向量也照办：四个对象的 CEK、对象 ID 两两不同。
+		for _, key := range []string{"cek " + s.CEK, "object_id " + s.ObjectID} {
+			if prev, dup := seen[key]; dup {
+				t.Errorf("stream %s reuses %s of %s (§5)", s.Name, key, prev)
+			}
+			seen[key] = s.Name
+		}
+		content := vaultStreamInput(t, want.size, s.PlainHex, s.GenLen)
+		same(s.Name+" plaintext bytes", fmt.Sprint(len(content)), fmt.Sprint(want.size))
+		same(s.Name+" plaintext sha256", sha256Hex(content), s.PlainSHA)
+		same(s.Name+" padded", fmt.Sprint(padme(int64(len(content)))), fmt.Sprint(s.Padded))
+		chunks := streamSeal(t, unhex(t, s.CEK), unhex(t, s.ObjectID), content)
+		if len(chunks) != len(s.Chunks) {
+			t.Fatalf("%s: %d chunks, want %d", s.Name, len(chunks), len(s.Chunks))
+		}
+		for i, c := range chunks {
+			same(fmt.Sprintf("%s chunk %d nonce", s.Name, i), hex.EncodeToString(streamNonce(i, i == len(chunks)-1)), s.Chunks[i].Nonce)
+			same(fmt.Sprintf("%s chunk %d len", s.Name, i), fmt.Sprint(len(c)), fmt.Sprint(s.Chunks[i].Len))
+			same(fmt.Sprintf("%s chunk %d sha256", s.Name, i), sha256Hex(c), s.Chunks[i].SHA256)
+		}
+		got, err := streamOpen(t, unhex(t, s.CEK), unhex(t, s.ObjectID), len(content), chunks)
+		if err != nil || !bytes.Equal(got, content) {
+			t.Errorf("%s: open: %v", s.Name, err)
+		}
+		if len(chunks) > 1 {
+			if _, err := streamOpen(t, unhex(t, s.CEK), unhex(t, s.ObjectID), len(content), chunks[:len(chunks)-1]); err == nil {
+				t.Errorf("%s: truncated object opened", s.Name)
+			}
+			swapped := append([][]byte{chunks[1], chunks[0]}, chunks[2:]...)
+			if _, err := streamOpen(t, unhex(t, s.CEK), unhex(t, s.ObjectID), len(content), swapped); err == nil {
+				t.Errorf("%s: reordered object opened", s.Name)
+			}
+		}
 	}
 }
