@@ -164,3 +164,24 @@ func TestSearchHelpExists(t *testing.T) {
 		t.Fatalf("%v %q", err, got2)
 	}
 }
+
+// 主线 PR #27 之后：第一次用默认库就创建了钥匙时，search 和 remember 一样要提醒本人备份（只提醒这一次）。
+func TestSearchTellsAboutNewKeyOnce(t *testing.T) {
+	home := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData", "USERPROFILE"} {
+		t.Setenv(name, home)
+	}
+	runTTY := func() (string, error) {
+		var b bytes.Buffer
+		err := run([]string{"search", "番茄"}, strings.NewReader(""), &b, false, true)
+		return b.String(), err
+	}
+	out, err := runTTY()
+	if err != nil || !strings.Contains(out, "刚生成了一把新钥匙") {
+		t.Fatalf("first search on a fresh machine must tell about the new key: %v\n%s", err, out)
+	}
+	out, err = runTTY()
+	if err != nil || strings.Contains(out, "新钥匙") {
+		t.Fatalf("second search must not repeat the notice: %v\n%s", err, out)
+	}
+}
