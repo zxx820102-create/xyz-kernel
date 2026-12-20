@@ -22,7 +22,7 @@
 
 为什么是相同方式共享（SA）：链里有逐字引用的维基百科原句，维基百科文字按 CC BY-SA 4.0 授权，含这些原句的数据只能以相同方式共享。
 
-**署名**：「XYZ Contributors」，并附本仓库地址。含维基百科原句的行，另署「Wikipedia contributors」，并给出那一行记的页面与版本号（`oldid`/`revid`）。
+**署名**：「XYZ Contributors」，并附本仓库地址。含维基百科原句的数据，另署「Wikipedia contributors」。现在本仓库的 `kernel/chain/rel.tsv` 里的英文片段摘自英文维基百科，但这张表没有记逐行的页面与版本号；逐行出处记在完整链表里，完整链表进仓库后按行给出页面与版本号（`oldid`/`revid`）。
 
 ## 个人记忆：永远属于本人
 
@@ -33,5 +33,5 @@
 ## English summary
 
 - **Code** (source, scripts, tests, test fixtures including the synthetic samples in `kernel/chain/testdata/`, docs): Apache-2.0, see [LICENSE](LICENSE).
-- **Public data** (the 13.8-billion-year causal chain and the human progress atlas; in this repository today: `kernel/chain/rel.tsv`, `how.tsv`, `spectrum.tsv`, `docs/cosmos-status.json`, `docs/cosmos-status.md`, and `cosmos.xyz` capsules packed from the public chain): CC BY-SA 4.0. ShareAlike because rows quote Wikipedia verbatim. Attribute "XYZ Contributors"; rows quoting Wikipedia also credit "Wikipedia contributors" with the page and revision recorded on that row. The full chain and atlas are not in this repository yet; the same license applies when they are added.
+- **Public data** (the 13.8-billion-year causal chain and the human progress atlas; in this repository today: `kernel/chain/rel.tsv`, `how.tsv`, `spectrum.tsv`, `docs/cosmos-status.json`, `docs/cosmos-status.md`, and `cosmos.xyz` capsules packed from the public chain): CC BY-SA 4.0. ShareAlike because rows quote Wikipedia verbatim. Attribute "XYZ Contributors"; data quoting Wikipedia also credits "Wikipedia contributors". The English snippets in `kernel/chain/rel.tsv` are taken from English Wikipedia, but that table does not record per-row page and revision; per-row sources live in the full chain and will be given row by row when it is added. The full chain and atlas are not in this repository yet; the same license applies when they are added.
 - **Personal memory** stored with `xyz-memory` belongs to the person who stored it. This project claims no rights to it and grants no license. Anything you let an AI read is sent to that AI's provider and handled under its terms.
