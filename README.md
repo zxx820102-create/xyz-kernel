@@ -34,7 +34,7 @@ The percentage only measures connectivity, not how much is understood or proven.
 | Today's Fragmented AI | With `xyz-kernel` |
 | :--- | :--- |
 | Memory locked inside ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | Encrypted locally in auto-sharded `.xyze` volumes under your own key — zero lock-in, works offline |
-| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** + 1-click **Sanitized Handoff Excerpt** carry exact approved context anywhere |
+| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** (entries the AI reads are sent to that AI's service) + 1-click **Sanitized Handoff Excerpt** that carries only the entries you pick |
 | Every AI agent repeats the same dead ends or silently breaks another team's work | **Evidence Circuit** (`make evidence`) + **Controlled A/B** + **Tri-Spiral Router** keep only proven gains and save failed lessons |
 | Public trust relies on promises from a single company | **Zero external Go dependencies** + 4 independent `.xyz` v2.0 verifiers (Go, Python, zero-crate Rust, Browser Web Crypto) |
 
@@ -173,7 +173,7 @@ Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-
 
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
 
-Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
+Only you can confirm a deletion, in your own terminal or in Studio; through MCP an AI can only hand you this command. Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
 
 This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
 
@@ -189,7 +189,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 ```
 
 ### Connect to Any AI App (Claude, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, DeepSeek, Kimi, Qwen, Grok, Muse)
-- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults locally without uploading raw history (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
+- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults. Your data is stored on this computer; every entry the AI reads is sent to that AI's service (for Claude Desktop, Cursor and other cloud models, to that company, under its retention rules). Searches need at least 2 characters and return at most 10 entries; one connection can read at most 100 different entries, and for more you open Studio on this computer. Even with `XYZ_MCP_ALLOW_FORGET=1` the AI cannot delete: it can only hand you the `forget` command to run yourself (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
 ```json
 {
   "mcpServers": {

@@ -38,7 +38,7 @@ func TestStudioCapabilitiesRequireAuth(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &card); err != nil {
 		t.Fatalf("decode capability card: %v", err)
 	}
-	if card.Name != "xyz-memory-dual-ark" || !card.Capabilities.ZeroCloudUpload || !card.Capabilities.LocalOnly {
+	if card.Name != "xyz-memory-dual-ark" || !card.Capabilities.VaultStoredLocally || !card.Capabilities.AIReadsSentToAIService {
 		t.Fatalf("unexpected capability card: %+v", card)
 	}
 	if len(card.Protocols) != 1 || card.Protocols[0] != "mcp-stdio" {

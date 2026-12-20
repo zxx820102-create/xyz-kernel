@@ -31,10 +31,11 @@ type mcpResponse struct {
 	Error   any    `json:"error,omitempty"`
 }
 
-// serveMCP runs a zero-dependency, read-only by default Model Context Protocol (MCP)
+// serveMCP runs a zero-dependency, read-only Model Context Protocol (MCP)
 // JSON-RPC 2.0 server over stdio so Claude Desktop, Cursor, Antigravity, Codex,
-// Windsurf, and any MCP-capable AI client can query local encrypted .xyze vaults
-// without ever uploading raw archives to the cloud.
+// Windsurf, and any MCP-capable AI client can search local encrypted .xyze
+// vaults. The vault files stay here, but every entry returned goes to the AI
+// client and from there to the AI service it uses.
 func serveMCP(dir string, key [32]byte, cosmosPath string, in io.Reader, out io.Writer) error {
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 2<<20)
