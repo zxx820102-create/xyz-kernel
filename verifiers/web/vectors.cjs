@@ -28,5 +28,6 @@ async function main(){
   assert.equal(output.className,'err');
   assert.match(output.textContent,/SIGNATURE_UNAVAILABLE/);
   console.log('unsigned, partial signature, UTF-8 order, unavailable crypto: passed');
+  await require('./vault-vectors.cjs')();
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

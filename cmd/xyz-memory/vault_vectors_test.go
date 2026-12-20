@@ -9,6 +9,7 @@ import (
 	"crypto/cipher"
 	"crypto/hkdf"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -114,11 +115,36 @@ type vaultVectors struct {
 		Length int    `json:"length"`
 		SHA256 string `json:"sha256"`
 	} `json:"keybook_shard"`
+	ShareV2 struct {
+		HK      string    `json:"hk"`
+		SplitID string    `json:"split_id"`
+		X12     string    `json:"x12"`
+		X13     string    `json:"x13"`
+		X23     string    `json:"x23"`
+		Shares  [3]string `json:"shares"`
+	} `json:"share_v2"`
+	ShareV1 struct {
+		Key    string    `json:"key"`
+		Slope  string    `json:"slope"`
+		Shares [3]string `json:"shares"`
+	} `json:"share_v1"`
+	XYZE struct {
+		Key       string `json:"key"`
+		Nonce     string `json:"nonce"`
+		Plaintext string `json:"plaintext"`
+		Container string `json:"container"`
+	} `json:"xyze_v2_container"`
 }
 
 func cat(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
 
 func be64(v uint64) []byte { return binary.BigEndian.AppendUint64(nil, v) }
+
+func xorBytes(a, b []byte) []byte {
+	out := make([]byte, len(a))
+	subtle.XORBytes(out, a, b)
+	return out
+}
 
 func sha256Hex(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
@@ -200,6 +226,41 @@ func keybookOpen(t *testing.T, hk, vault, device []byte, seq uint64, rnd, raw []
 		return "", errors.New("length")
 	}
 	return string(pt[4 : 4+n]), nil
+}
+
+// 份额 v2：第 k 份的 A 片给序号较小的另一份，B 片给较大的。
+func shareV2Split(hk, split, x12, x13, x23 []byte) [3][]byte {
+	pieces := [3][2][]byte{{x12, x13}, {xorBytes(x12, hk), x23}, {xorBytes(x13, hk), xorBytes(x23, hk)}}
+	var out [3][]byte
+	for k := range out {
+		b := cat([]byte{2, byte(k + 1)}, split, pieces[k][0], pieces[k][1])
+		sum := sha256.Sum256(b)
+		out[k] = append(b, sum[:4]...)
+	}
+	return out
+}
+
+func shareV2Recover(a, b []byte) ([]byte, error) {
+	for _, s := range [][]byte{a, b} {
+		sum := sha256.Sum256(s[:min(len(s), 70)])
+		if len(s) != 74 || s[0] != 2 || s[1] < 1 || s[1] > 3 || !bytes.Equal(sum[:4], s[70:]) {
+			return nil, errors.New("bad share")
+		}
+	}
+	if a[1] == b[1] || !bytes.Equal(a[2:6], b[2:6]) {
+		return nil, errors.New("same index or mixed split")
+	}
+	piece := func(s []byte, partner byte) []byte {
+		smaller := byte(1) // 第 1 份的另两份是 2、3，较小的是 2；第 2、3 份较小的另一份都是 1
+		if s[1] == 1 {
+			smaller = 2
+		}
+		if partner == smaller {
+			return s[6:38]
+		}
+		return s[38:70]
+	}
+	return xorBytes(piece(a, b[1]), piece(b, a[1])), nil
 }
 
 // §3、§11 的每项恰好一次。按输入逐项划掉，换序不影响结果。
@@ -300,6 +361,8 @@ func TestVaultVectorsJSON(t *testing.T) {
 				fmt.Sprint(s.ObjectID, s.CEK, 3, s.PlainSHA, []string{s.Chunks[0].SHA256}))
 		}
 	}
+	testVaultShares(t, v, same)
+	testVaultXYZE(t, v, same)
 }
 
 func vaultStreamInput(t *testing.T, size int, literal, gen json.RawMessage) []byte {
@@ -364,5 +427,54 @@ func testVaultStream(t *testing.T, v vaultVectors, same func(string, string, str
 				t.Errorf("%s: reordered object opened", s.Name)
 			}
 		}
+	}
+}
+
+func testVaultShares(t *testing.T, v vaultVectors, same func(string, string, string)) {
+	s2 := v.ShareV2
+	hk := unhex(t, s2.HK)
+	shares := shareV2Split(hk, unhex(t, s2.SplitID), unhex(t, s2.X12), unhex(t, s2.X13), unhex(t, s2.X23))
+	for i, s := range shares {
+		same(fmt.Sprint("share v2 #", i+1), hex.EncodeToString(s), s2.Shares[i])
+	}
+	for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 0}} {
+		got, err := shareV2Recover(unhex(t, s2.Shares[pair[0]]), unhex(t, s2.Shares[pair[1]]))
+		if err != nil || !bytes.Equal(got, hk) {
+			t.Errorf("share v2 recover %v: %v", pair, err)
+		}
+	}
+	typo := unhex(t, s2.Shares[1])
+	typo[10] ^= 1
+	if _, err := shareV2Recover(unhex(t, s2.Shares[0]), typo); err == nil {
+		t.Error("share v2 accepted a changed byte")
+	}
+	s1 := v.ShareV1
+	key, slope := unhex(t, s1.Key), unhex(t, s1.Slope)
+	for idx := byte(1); idx <= 3; idx++ {
+		y := make([]byte, 32)
+		for i := range y {
+			y[i] = key[i] ^ gfMul(slope[i], idx)
+		}
+		same(fmt.Sprint("share v1 #", idx), fmt.Sprintf("%d-%x", idx, y), s1.Shares[idx-1])
+	}
+	for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}} {
+		got, err := recoverKey2Of3(s1.Shares[pair[0]], s1.Shares[pair[1]])
+		if err != nil || !bytes.Equal(got[:], key) {
+			t.Errorf("share v1 recover %v: %v", pair, err)
+		}
+	}
+}
+
+func testVaultXYZE(t *testing.T, v vaultVectors, same func(string, string, string)) {
+	x := v.XYZE
+	magic := []byte("XYZE\x00\x00\x00\x02")
+	nonce := unhex(t, x.Nonce)
+	body := cat(nonce, gcmFor(t, unhex(t, x.Key)).Seal(nil, nonce, []byte(x.Plaintext), magic))
+	outer := sha256.Sum256(body)
+	same("xyze container", hex.EncodeToString(cat(magic, outer[:], body)), x.Container)
+	c := unhex(t, x.Container)
+	pt, err := gcmFor(t, unhex(t, x.Key)).Open(nil, c[40:52], c[52:], c[:8])
+	if err != nil || string(pt) != x.Plaintext {
+		t.Errorf("xyze open: %v", err)
 	}
 }
