@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -133,6 +134,10 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		rows, err := parseDirectInput(req.Source, req.Filename, []byte(req.Content))
+		if errors.Is(err, errNotText) {
+			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
+			return
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

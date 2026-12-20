@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -95,13 +96,15 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 		return err
 	}
 	var all []record
-	filesRead := 0
+	filesRead, unsupported := 0, 0
 	for _, e := range entries {
-		if e.IsDir() {
+		// Hidden files such as .DS_Store belong to the system, not to the person.
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(e.Name()))
 		if ext != ".md" && ext != ".txt" && ext != ".jsonl" && ext != ".json" {
+			unsupported++
 			continue
 		}
 		p := filepath.Join(srcDir, e.Name())
@@ -114,11 +117,19 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 			continue
 		}
 		rows, err := parseDirectInput(source, e.Name(), raw)
+		if errors.Is(err, errNotText) {
+			unsupported++
+		}
 		if err != nil {
 			continue
 		}
 		filesRead++
 		all = append(all, rows...)
+	}
+	if unsupported > 0 {
+		if _, err := fmt.Fprintf(out, "跳过了 %d 个不支持的文件（音频、图片等），它们没有存进来。 / Skipped %d unsupported file(s) such as audio or images; they were not saved.\n", unsupported, unsupported); err != nil {
+			return err
+		}
 	}
 	if len(all) == 0 {
 		return errFormat
@@ -127,6 +138,6 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d\n", filesRead, added, skipped, written)
+	_, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d\n", filesRead, added, skipped, written, unsupported)
 	return err
 }
