@@ -13,7 +13,7 @@ v1.0.0-alpha.4 标签（2026-12-19，提交 b441e39）存在，但 GitHub Releas
 - **一行安装**（#26、#7，`scripts/install.sh`、`scripts/install.ps1`）：POSIX sh，只走 https，按 `SHA256SUMS.txt` 校验 SHA-256；不设 `XYZ_VERSION` 时取 GitHub API 列表第一条 release（含预发布）。目标处已有不同的 `xyz-memory` 就停下、不动它；逐字节相同则保持原样；加 `--force` 才替换，替换前把原文件留成 `xyz-memory.bak-<UTC 时间>`；链接和文件夹不替换。探测已有程序的 `--version` 最多等 5 秒（#7）。
 - **`remember` / `add`**（#19，`cmd/xyz-memory/remember.go`）：从命令行存一条笔记，走和 Studio 笔记框相同的路径；`-` 从标准输入读。
 - **`--version` / `version`**（#7 新增，#19 起与 `help`、`-h`、`<命令> --help` 一样退出 0 并打印到标准输出）。
-- **`forget`**（#9、#19、#23，`cmd/xyz-memory/forget*.go`）：不加 `--yes` 只显示这条和警告、说明没删、非 0 退出；加 `--yes` 删除并报删了几条；默认在库目录的 `forget-receipts.xyze` 留删除回执（ID 与时间的带钥校验值，不含正文），`--no-receipt` 不留，`--verify-receipt` 核对；整卷原子重封，删空的卷在同一路径回收（#23）。Studio 每条搜索结果有带确认框的忘记按钮（#20），忘记后显示还剩几条并重搜（#23）。
+- **`forget`**（#9、#19、#23，`cmd/xyz-memory/forget*.go`）：不加 `--yes` 只显示这条和警告、说明没删、非 0 退出；加 `--yes` 删除并报删了几条；默认在库目录的 `forget-receipts.xyze` 留删除回执（ID 与时间的带钥校验值，不含正文），`--no-receipt` 不留，`--verify-receipt` 核对；整卷原子重封，删到 0 条的卷整卷收掉、不留空卷（#23）。Studio 每条搜索结果有带确认框的忘记按钮（#20），忘记后显示还剩几条并重搜（#23）。
 - **心钥格式说明书与测试向量**（#30，`docs/vault/HOW-TO-OPEN.md`、`docs/vault/vectors.json`）：冻结字节布局，Go 与 Node WebCrypto 两套独立核对，两端写死必测集合；生产代码未改，`go.mod` 升到 `go 1.26`。
 - **Studio 双击启动器（内测）**（#29，`cmd/xyz-memory/launcher.go`）：`install-launcher --beta` 在 macOS 桌面放一个启动器，不加 `--beta` 不装；终端不打印口令；首屏去掉过头的话；先点「我知道这是内测」才能存。
 - **`scan-garbled`**（#23）：只读列出看起来是二进制被当成文字存下的条目，不删。
