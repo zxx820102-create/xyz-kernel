@@ -134,12 +134,14 @@ func runAtomCheck(path string) error {
 	if err != nil {
 		return err
 	}
+	// Only ID, the check result and bond strengths: no From/To text, so self/deny, forget-now and expired
+	// atoms are never shown here (use atom view with a viewer for content).
+	now := time.Now().UTC()
 	for _, a := range cur {
 		if err := a.Validate(); err != nil {
 			return fmt.Errorf("%q: %w", a.ID, err)
 		}
-		eff := a.EffectiveBondStrength(time.Now().UTC(), atomMaxAge, 1)
-		fmt.Printf("%s [eff:%s]\n", a.Formula(), eff)
+		fmt.Printf("%q ok [bond:%s eff:%s]\n", a.ID, a.BondStrength(), a.EffectiveBondStrength(now, atomMaxAge, 1))
 	}
 	return nil
 }
