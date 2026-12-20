@@ -173,7 +173,11 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
+`xyz-memory remember "一句话"`（也可写 `add`）把这句话记进 `start` 用的同一个库，和 Studio 里打字保存走同一条路，并打印这条的 ID。把文字换成 `-` 就从标准输入读：运行 `xyz-memory remember -` 后再输入文字，按 Ctrl-D 结束（Windows 上按 Ctrl-Z 再回车）。这样文字不进命令行，也就不进 shell 历史和 `ps`；用 `echo` 或 `printf` 管道喂进去，文字仍会进历史。
+
 `xyz-memory forget <ID> [--yes [--no-receipt] | --verify-receipt]`
+
+不带 `--yes` 什么都不删：库里有这个 ID 时，显示这条和下面的提醒，并以非 0 结束；带 `--yes` 才删，并写明删了几条。除非加 `--no-receipt`，会在库目录的 `forget-receipts.xyze` 里留一份删除回执（只有这条 ID 的校验值和时间，没有正文），用 `--verify-receipt` 核对。
 
 这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。
 

@@ -81,6 +81,22 @@ func requireStudioAuth(w http.ResponseWriter, r *http.Request, method, token str
 	return true
 }
 
+// A page on another local port shares the Studio cookie (SameSite ignores
+// ports). Writes therefore require a same-origin Origin when one is sent and an
+// application/json body, which a cross-origin page cannot send without CORS.
+func studioSameOriginJSON(w http.ResponseWriter, r *http.Request) bool {
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
 func writeStudioJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
@@ -104,7 +120,7 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 
 func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodPost, token) {
+		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
 			return
 		}
 		var req struct {
@@ -139,13 +155,7 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || media != "application/json" {
-			http.Error(w, "bad request", http.StatusBadRequest)
+		if !studioSameOriginJSON(w, r) {
 			return
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStudioForget))

@@ -60,6 +60,7 @@ func TestAdversarialMultilingualAndConcurrency(t *testing.T) {
 			})
 			req := studioTestRequest(http.MethodPost, "/api/import", bytes.NewReader(body))
 			req.Header.Set("X-XYZ-Memory-Token", tok)
+			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK {
