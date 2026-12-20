@@ -41,7 +41,10 @@ const I18N = {
     copy: '复制安全交接摘录',
     wisdom: '提炼脱敏经验胶囊',
     failed: '提炼避坑反例胶囊',
-    clear: '清空',
+    clear: '取消勾选',
+    forgetOne: s => '忘记这条：' + s,
+    forgetAsk: s => '要忘记的是这一条：「' + s + '」\n\n',
+    forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => v + ' 卷 · ' + t + ' 条 · 0 B 上传',
     sel: n => '已勾选 ' + n + ' 条',
@@ -86,7 +89,10 @@ const I18N = {
     copy: 'Copy Safe Handoff',
     wisdom: 'Distill Wisdom Capsule',
     failed: 'Distill FailedLesson',
-    clear: 'Clear',
+    clear: 'Clear selection',
+    forgetOne: s => 'Forget: ' + s,
+    forgetAsk: s => 'You are about to forget: "' + s + '"\n\n',
+    forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => v + ' vols · ' + t + ' items · 0 B uploaded',
     sel: n => n + ' selected',
@@ -141,8 +147,8 @@ function applyLang() {
   updateBar();
 }
 
-async function forgetMemory(id, button, noReceipt) {
-  if (!confirm(lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `')) return;
+async function forgetMemory(id, button, noReceipt, text) {
+  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `'))) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
@@ -150,9 +156,10 @@ async function forgetMemory(id, button, noReceipt) {
       body: JSON.stringify({id, confirm: true, no_receipt: noReceipt})
     });
     if (!r.ok) { $('msg').textContent = await r.text(); return; }
+    const j = await r.json();
     forgetVersion++;
     selected.delete(id);
-    $('msg').textContent = '';
+    $('msg').textContent = T().forgot(j.forgotten);
     $('list').replaceChildren();
     updateBar();
     await doSearch();
@@ -193,10 +200,11 @@ async function doSearch() {
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
     forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
+    forget.setAttribute('aria-label', T().forgetOne(brief(m.text)));
     const omit = document.createElement('input'); omit.type = 'checkbox';
     const label = document.createElement('label');
     label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
-    forget.onclick = () => forgetMemory(m.id, forget, omit.checked);
+    forget.onclick = () => forgetMemory(m.id, forget, omit.checked, m.text);
     meta.append(s, role, forget, label);
     const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
     body.append(meta, txt); el.append(cb, body); l.appendChild(el);

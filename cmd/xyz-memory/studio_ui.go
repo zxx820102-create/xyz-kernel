@@ -159,7 +159,7 @@ const studioMarkup = `<!doctype html>
   <button class="primary" id="copyBtn">复制安全交接摘录</button>
   <button class="soft" id="wisdomBtn">提炼脱敏经验胶囊</button>
   <button class="soft" id="failedBtn">提炼避坑反例胶囊</button>
-  <button class="soft" id="clearBtn">清空</button>
+  <button class="soft" id="clearBtn">取消勾选</button>
 </div>
 
 `

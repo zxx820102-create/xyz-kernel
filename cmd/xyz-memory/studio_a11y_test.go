@@ -37,3 +37,27 @@ func TestStudioImportAccessible(t *testing.T) {
 		}
 	}
 }
+
+// PIT-Z1220-02: each Forget button says which record it removes, success is
+// announced, and the selection-reset button no longer looks like a delete.
+func TestStudioForgetNamesRecord(t *testing.T) {
+	for _, want := range []string{
+		"forget.setAttribute('aria-label', T().forgetOne(brief(m.text)));",
+		"$('msg').textContent = T().forgot(j.forgotten);",
+		`<button class="soft" id="clearBtn">取消勾选</button>`,
+		"clear: '取消勾选'",
+		"clear: 'Clear selection'",
+	} {
+		if !strings.Contains(studioHTML, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	if strings.Contains(studioHTML, ">清空<") || strings.Contains(studioHTML, "clear: '清空'") {
+		t.Fatal("清空 still names the selection reset")
+	}
+	for _, k := range []string{"forgetOne:", "forgot:", "forgetAsk:"} {
+		if strings.Count(studioHTML, k) != 2 {
+			t.Fatalf("i18n key %s must exist in both zh and en", k)
+		}
+	}
+}
