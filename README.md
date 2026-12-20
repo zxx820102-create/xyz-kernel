@@ -16,7 +16,7 @@
 </div>
 
 - **给谁**：想把自己的笔记、和各家 AI 的聊天记录、想留住的话存在自己电脑上的人；也给想在它上面做工具的开发者和 AI。
-- **能做什么**：把 ChatGPT、Claude 等的导出和你自己的笔记收进一个加密库，在本机搜；需要时只把你挑的那几条交给 AI。
+- **能做什么**：把 ChatGPT、Claude 等的导出和你自己的笔记收进一个加密库，在本机搜。用记忆室的「复制安全交接」时，只交出你勾选的那几条；接 MCP 时，AI 能搜到库里每一条，搜到的原文会发给那家 AI。
 - **东西存哪、谁能看**：存在你这台电脑的一个加密文件夹里（AES-256-GCM），记忆室只在本机 `127.0.0.1` 打开。钥匙 `owner.key` 是同一台电脑上的一个文件，没有口令：能读你这个账户文件的人或程序也能打开，丢了钥匙就再也打不开，所以要备份钥匙。你让 AI 读到的那几条，会发给那家 AI 公司。
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
@@ -34,7 +34,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 ### In English
 
 - **Who it is for**: people who want their notes, AI chat history and the words they want to keep stored on their own computer; and developers and AI agents who build on it.
-- **What it does**: imports ChatGPT/Claude exports and your own notes into one encrypted vault you search locally; when you choose, it hands only the entries you pick to an AI.
+- **What it does**: imports ChatGPT/Claude exports and your own notes into one encrypted vault you search locally. Studio's Copy Sanitized Excerpt hands over only the entries you tick; over MCP, the AI can search every entry, and whatever it finds is sent to that AI's company.
 - **Where it lives, who can read it**: in an encrypted folder on your computer (AES-256-GCM); the Studio opens only on `127.0.0.1`. The key, `owner.key`, is a file on the same computer with no passphrase: anyone or anything that can read your account's files can open the vault, and losing the key loses the vault, so back it up. Whatever you let an AI read is sent to that AI's company.
 
 This is a pre-release (alpha). Do not keep your only copy here. It is not a medical product.
@@ -52,7 +52,7 @@ Developer details start below. 开发者细节从这里往下。
 | Today's Fragmented AI | With `xyz-kernel` |
 | :--- | :--- |
 | Memory locked inside ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | Encrypted locally in auto-sharded `.xyze` volumes under your own key — zero lock-in, works offline |
-| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** + 1-click **Sanitized Handoff Excerpt** carry exact approved context anywhere |
+| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** + 1-click **Sanitized Handoff Excerpt** carry context to another AI (the excerpt holds only entries you tick; MCP can search every entry) |
 | Every AI agent repeats the same dead ends or silently breaks another team's work | **Evidence Circuit** (`make evidence`) + **Controlled A/B** + **Tri-Spiral Router** keep only proven gains and save failed lessons |
 | Public trust relies on promises from a single company | **Zero external Go dependencies** + 4 independent `.xyz` v2.0 verifiers (Go, Python, zero-crate Rust, Browser Web Crypto) |
 

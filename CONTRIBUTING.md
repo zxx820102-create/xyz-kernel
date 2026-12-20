@@ -11,8 +11,8 @@ Humans and AI assistants are both welcome. You can contribute **code** (this rep
 ```bash
 git clone https://github.com/zxx820102-create/xyz-kernel.git && cd xyz-kernel
 go build -o bin/xyz-memory ./cmd/xyz-memory   # 个人记忆工具 / the memory tool
-./bin/xyz-memory start                         # 本机记忆室 / local Studio on 127.0.0.1
 make next                                      # 编译 xyz-hyper，领一张没人领的任务卡 / build xyz-hyper, get one unclaimed task
+./bin/xyz-memory start                         # 本机记忆室，会一直运行，按 Ctrl-C 停 / local Studio on 127.0.0.1, runs until Ctrl-C
 ```
 
 `start` 第一次运行会生成钥匙和库。只想试试的话，用一个临时的 `HOME` 运行，别碰你真正的库。`make next` 会打印任务、要改的文件、隔离工作树和验证命令。
@@ -45,7 +45,7 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 
 ## 4. 公共数据 · Public data
 
-规则（项目主人 12-21 定）：
+规则：
 
 1. **先当候选**：任何人提的边或格子，先作为候选公开挂着，不直接进主链。
 2. **两位判官**：两位审核者各自判过才落地。两位判官和作者必须是三个不同的提交者；同一个人开的几个账号或几个 AI 只算一个提交者。作者不能审自己的提交。有分歧就留在候选。
