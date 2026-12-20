@@ -108,9 +108,36 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 		if !requireStudioAuth(w, r, http.MethodGet, token) {
 			return
 		}
+		qv := r.URL.Query()
+		ctx, k := defaultContext, 0
+		if s := qv.Get("context"); s != "" {
+			n, err := strconv.Atoi(s)
+			if err != nil || n < 0 {
+				http.Error(w, "bad context", http.StatusBadRequest)
+				return
+			}
+			ctx = n
+		}
+		if s := qv.Get("k"); s != "" {
+			n, err := strconv.Atoi(s)
+			if err != nil || n < 1 {
+				http.Error(w, "bad k", http.StatusBadRequest)
+				return
+			}
+			k = n
+		}
+		lo, hi, err := parseDateWindow(qv.Get("from"), qv.Get("to"), qv.Get("month"), searchLoc, time.Now())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		mu.Lock()
-		res, err := searchVaultDir(dir, key, r.URL.Query().Get("q"), r.URL.Query().Get("source"), 50)
+		res, err := searchVaultContext(dir, key, searchOpts{Query: qv.Get("q"), Source: qv.Get("source"), Limit: 50, Context: ctx, From: lo, To: hi, Around: qv.Get("around"), K: k})
 		mu.Unlock()
+		if errors.Is(err, errUnknown) || errors.Is(err, errAmbiguous) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

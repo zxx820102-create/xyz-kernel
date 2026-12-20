@@ -41,6 +41,21 @@ const I18N = {
     cosmosPh: '输入任意节点名或 ID，离线追溯完整因果链…',
     trace: '追溯因果链',
     searchPh: '跨所有加密卷即时搜索关键词…',
+    dateFromLabel: '起始日期（按入库时间）',
+    dateToLabel: '结束日期（含当天）',
+    ctxLabel: '命中处前后各留多少字',
+    ctxOpts: ['前后各 100 字', '前后各 200 字', '前后各 400 字', '整条全文'],
+    dateNote: '日期按这条记录入库（卷封存）的时间算，不是它最初写下的时间；旧版本存的记录没有时间。',
+    aroundBtn: '看前后',
+    aroundOne: s => '看这条前后的记录：' + s,
+    backBtn: '回到搜索结果',
+    thisOne: '这条',
+    timeUnknown: '时间不明',
+    showFull: '展开全文',
+    showSnippet: '收起',
+    shown: (n, total) => '共 ' + total + ' 条匹配，显示前 ' + n + ' 条。',
+    undated: n => '另有 ' + n + ' 条旧记录没有时间，没列入日期窗。',
+    aroundNote: '这是按入库顺序排的前后相邻记录。',
     search: '搜索',
     all: '全部',
     empty: '暂无匹配记录。',
@@ -98,6 +113,21 @@ const I18N = {
     cosmosPh: 'Enter any node name or ID to trace its verified causal chain offline…',
     trace: 'Trace Chain',
     searchPh: 'Search across all encrypted volumes…',
+    dateFromLabel: 'From date (by time saved)',
+    dateToLabel: 'To date (inclusive)',
+    ctxLabel: 'Characters kept around each hit',
+    ctxOpts: ['100 characters each side', '200 characters each side', '400 characters each side', 'Whole text'],
+    dateNote: 'Dates are when a record entered the vault (volume sealed), not when it was first written; records saved by older versions have no time.',
+    aroundBtn: 'Nearby',
+    aroundOne: s => 'Show records next to: ' + s,
+    backBtn: 'Back to results',
+    thisOne: 'This one',
+    timeUnknown: 'time unknown',
+    showFull: 'Show full text',
+    showSnippet: 'Collapse',
+    shown: (n, total) => total + ' matches, showing the first ' + n + '.',
+    undated: n => n + ' older records have no time and were left out of the date window.',
+    aroundNote: 'Neighbouring records in the order they entered the vault.',
     search: 'Search',
     all: 'All',
     empty: 'No matching records.',
@@ -121,7 +151,7 @@ let lang = (function() {
   try { const s = localStorage.getItem('xyz_lang'); if (s === 'zh' || s === 'en') return s; } catch {}
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
-let activeSrc = '', selected = new Set(), forgetVersion = 0;
+let activeSrc = '', aroundId = '', selected = new Set(), forgetVersion = 0;
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
 const brief = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 30 ? s.slice(0, 30) + '…' : s; };
@@ -145,6 +175,11 @@ function applyLang() {
   $('note').setAttribute('aria-label', t.noteLabel);
   $('src').setAttribute('aria-label', t.srcLabel);
   $('q').setAttribute('aria-label', t.searchLabel);
+  $('dateFrom').setAttribute('aria-label', t.dateFromLabel);
+  $('dateTo').setAttribute('aria-label', t.dateToLabel);
+  $('ctxSel').setAttribute('aria-label', t.ctxLabel);
+  Array.from($('ctxSel').options).forEach((o, i) => { o.textContent = t.ctxOpts[i]; });
+  $('dateNote').textContent = t.dateNote;
   $('aiCfgOut').setAttribute('aria-label', t.aiCfgLabel);
   $('shA').setAttribute('aria-label', t.shareALabel);
   $('shB').setAttribute('aria-label', t.shareBLabel);
@@ -203,10 +238,31 @@ async function forgetMemory(id, button, noReceipt, text) {
 
 async function doSearch() {
   const version = forgetVersion;
-  const r = await fetch('/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc));
-  if (!r.ok) return;
+  let url = '/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc) + '&context=' + encodeURIComponent($('ctxSel').value);
+  if ($('dateFrom').value) url += '&from=' + encodeURIComponent($('dateFrom').value);
+  if ($('dateTo').value) url += '&to=' + encodeURIComponent($('dateTo').value);
+  if (aroundId) url = '/api/search?context=' + encodeURIComponent($('ctxSel').value) + '&around=' + encodeURIComponent(aroundId) + '&k=5';
+  const r = await fetch(url);
+  const note = $('searchNote');
+  if (!r.ok) {
+    if (aroundId) { aroundId = ''; return doSearch(); }
+    note.textContent = r.status === 400 ? await r.text() : '';
+    return;
+  }
   const d = await r.json();
   if (version !== forgetVersion) return;
+  note.replaceChildren();
+  const notes = [];
+  if (aroundId) notes.push(T().aroundNote);
+  else if (d.matched > (d.matches || []).length) notes.push(T().shown(d.matches.length, d.matched));
+  if (d.undated) notes.push(T().undated(d.undated));
+  note.append(notes.join(' '));
+  if (aroundId) {
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'soft';
+    back.textContent = T().backBtn;
+    back.onclick = () => { aroundId = ''; doSearch(); };
+    note.append(' ', back);
+  }
   $('stats').textContent = T().stats(d.volumes, d.total);
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
@@ -215,7 +271,7 @@ async function doSearch() {
     const b = document.createElement('button');
     b.className = 'soft' + (activeSrc === k ? ' active' : '');
     b.textContent = label;
-    b.onclick = () => { activeSrc = k; doSearch(); };
+    b.onclick = () => { activeSrc = k; aroundId = ''; doSearch(); };
     f.appendChild(b);
   });
   const l = $('list'); l.replaceChildren();
@@ -231,6 +287,14 @@ async function doSearch() {
     const meta = document.createElement('div'); meta.className = 'meta';
     const s = document.createElement('span'); s.className = 'badge'; s.textContent = m.source;
     const role = document.createElement('span'); role.textContent = m.role + ' · ' + m.volume;
+    const when = document.createElement('span');
+    when.textContent = m.time ? new Date(m.time).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : T().timeUnknown;
+    if (m.self) { el.classList.add('self'); el.setAttribute('aria-current', 'true'); when.textContent += ' · ' + T().thisOne; }
+    const near = document.createElement('button');
+    near.type = 'button'; near.className = 'soft around';
+    near.textContent = T().aroundBtn;
+    near.setAttribute('aria-label', T().aroundOne(brief(m.text)));
+    near.onclick = () => { aroundId = m.id; doSearch(); };
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
     forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
@@ -239,9 +303,25 @@ async function doSearch() {
     const label = document.createElement('label');
     label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
     forget.onclick = () => forgetMemory(m.id, forget, omit.checked, m.text);
-    meta.append(s, role, forget, label);
-    const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
-    body.append(meta, txt); el.append(cb, body); l.appendChild(el);
+    meta.append(s, role, when, near, forget, label);
+    const txt = document.createElement('div'); txt.className = 'text';
+    const fill = whole => {
+      txt.replaceChildren();
+      if (whole || !m.snippet) { txt.append(m.text); return; }
+      m.snippet.forEach(sp => {
+        if (!sp.h) { txt.append(sp.t); return; }
+        const mk = document.createElement('mark'); mk.textContent = sp.t; txt.appendChild(mk);
+      });
+    };
+    fill(false);
+    body.append(meta, txt);
+    if (m.cut) {
+      let whole = false;
+      const more = document.createElement('button'); more.type = 'button'; more.className = 'soft text-more';
+      more.textContent = T().showFull;
+      more.onclick = () => { whole = !whole; fill(whole); more.textContent = whole ? T().showSnippet : T().showFull; };
+      body.append(more);
+    } el.append(cb, body); l.appendChild(el);
   });
 }
 
@@ -288,8 +368,9 @@ async function copyEndpoint(url, okZh, okEn) {
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
 $('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value); };
 $('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
-$('searchBtn').onclick = doSearch;
-$('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+$('searchBtn').onclick = () => { aroundId = ''; doSearch(); };
+$('q').onkeydown = e => { if (e.key === 'Enter') { aroundId = ''; doSearch(); } };
+['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => { doSearch(); }; });
 $('drop').onclick = () => $('file').click();
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
