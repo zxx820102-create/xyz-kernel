@@ -7,9 +7,13 @@ import (
 
 func TestValidateBytesBoundsAndStrictness(t *testing.T) {
 	validSeed := `{"schema_version":"xyz-seed-v1","identity":"k","truth_boundary":"tb","next_bounded_action":"act","unload_rule":"u","current_entropy_state_flags":{"termination_reason":"ok","risk_state":"low","context_reset_required":false,"external_claim_status":"candidate_only"},"failure_breadcrumbs":["b"],"local_environment_pointers":{"cwd":".","seed_ref":"s","proof_commands":["go test"],"expected_files":["a.go"]}}`
+	validProof := `{"claim":"ok","source":"local","status":"verified","proof_cmd":"go test","exit_code":0,"receipt_sha256":"` + strings.Repeat("c", 64) + `"}`
+	validClaim := `{"claim_class":"protocol","statement":"strict decode","status":"verified"}`
 
 	for _, tc := range []struct{ kind, body string }{
 		{"seed", validSeed},
+		{"proof", validProof},
+		{"claim", validClaim},
 	} {
 		sum, err := ValidateBytes(tc.kind, []byte(tc.body))
 		if err != nil || !IsLowerHex64(sum) {
@@ -22,7 +26,10 @@ func TestValidateBytesBoundsAndStrictness(t *testing.T) {
 		{"seed", `{"schema_version":"xyz-seed-v1","unknown":1}`},
 		{"seed", validSeed + ` {}`},
 		{"seed", `{"schema_version":"xyz-seed-v1"}`},
-		{"proof", validSeed},
+		{"proof", `{"claim":"c","source":"s","status":"verified","exit_code":1}`},
+		{"proof", `not-json`},
+		{"claim", `{"claim_class":"metaphor","statement":"x","status":"verified"}`},
+		{"claim", `not-json`},
 		{"bogus", `{}`},
 	}
 	for _, tc := range badCases {
@@ -39,8 +46,11 @@ func TestValidateBytesBoundsAndStrictness(t *testing.T) {
 // contract gate never panics, only accepts known kinds, and always returns a
 // lowercase 64-char SHA-256 hex receipt whenever validation succeeds.
 func FuzzValidateBytes(f *testing.F) {
-	known := map[string]bool{"seed": true}
+	known := map[string]bool{"seed": true, "proof": true, "claim": true}
 	f.Add("seed", []byte(`{"schema_version":"xyz-seed-v1"}`))
+	f.Add("proof", []byte(`{"claim":"x","source":"y","status":"verified","proof_cmd":"z","exit_code":0,"receipt_sha256":"`+strings.Repeat("a", 64)+`"}`))
+	f.Add("claim", []byte(`{"claim_class":"metaphor","statement":"m","status":"verified"}`))
+	f.Add("claim", []byte(`{"claim_class":"fact","statement":"f","status":"candidate"}`))
 	f.Fuzz(func(t *testing.T, kind string, raw []byte) {
 		sum, err := ValidateBytes(kind, raw)
 		if err == nil {
