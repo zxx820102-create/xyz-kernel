@@ -50,10 +50,11 @@ EOF
   fi
 
   cat > "$STAGE/README-START.txt" << 'EOF'
-XYZ Sovereign Memory Studio (Zero-Cloud, Local AES-256-GCM)
-===========================================================
+XYZ Sovereign Memory Studio (Local AES-256-GCM)
+===============================================
+Data is stored on this device; what you let the AI read is sent to that AI service.
 1. Double-click XYZ-Sovereign-Studio (.command / .bat / .sh)
-2. Your browser opens automatically on 127.0.0.1 (originals never leave your device)
+2. Your browser opens automatically on 127.0.0.1 (this computer only)
 3. Click "Load Starter Cartridge" to trace verified causal chains offline
 4. Click "Connect My AI" to copy a ready-to-paste MCP config with local hash-chain audit log
 EOF

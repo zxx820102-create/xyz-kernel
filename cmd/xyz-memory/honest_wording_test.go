@@ -11,7 +11,7 @@ import (
 
 // The vault stays on this computer, but whatever an AI reads through MCP goes
 // to that AI's service. Wording must not claim otherwise.
-var falseUploadClaims = []string{"零上传", "Zero-Upload", "原件永不上传", "Originals never leave", "0 B 上传", "0 B uploaded", "without uploading raw history", "原件永远不离开", "只把你点头的内容", "exact approved context"}
+var falseUploadClaims = []string{"零上传", "Zero-Upload", "原件永不上传", "Originals never leave", "0 B 上传", "0 B uploaded", "without uploading raw history", "原件永远不离开", "只把你点头的内容", "exact approved context", "Zero-Cloud", "never leave your device"}
 
 func TestStudioWordingHonest(t *testing.T) {
 	for _, s := range falseUploadClaims {
@@ -88,6 +88,32 @@ func TestKeyNoticeHonest(t *testing.T) {
 		}
 		if strings.Contains(string(raw), "Only you can confirm a deletion") || strings.Contains(string(raw), "删除只能由你本人") {
 			t.Errorf("%s still says only the person can delete", name)
+		}
+	}
+}
+
+// The release bundle's README-START.txt sits next to "Connect My AI".
+func TestReleaseBundleWordingHonest(t *testing.T) {
+	raw, err := os.ReadFile("../../scripts/release_bundle.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range falseUploadClaims {
+		if strings.Contains(string(raw), s) {
+			t.Errorf("release bundle still claims %q", s)
+		}
+	}
+	if !strings.Contains(string(raw), "what you let the AI read is sent to that AI service") {
+		t.Error("release bundle does not say what leaves the computer")
+	}
+}
+
+// The handoff text reaches the AI; it should ask the AI to pass it on.
+func TestForgetHandoffAsksAIToHandOver(t *testing.T) {
+	text := mcpForgetHandoff("fake-id", true)
+	for _, s := range []string{"不要替本人运行", "do not run them yourself"} {
+		if !strings.Contains(text, s) {
+			t.Errorf("handoff misses %q", s)
 		}
 	}
 }

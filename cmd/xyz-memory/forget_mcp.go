@@ -128,7 +128,8 @@ func mcpForgetHandoff(recordID string, defaultVault bool) string {
 		"The AI cannot delete for you; nothing was deleted. To delete this memory, do one of these yourself on this computer:\n" +
 		"1. In your own terminal run: " + command + "\n" + enVault + "   It shows the entry first; to confirm, run the same command again with --yes.\n" +
 		"2. Find it in Studio and click delete.\n" +
-		"A deletion receipt (a check value and the time, no text) is kept in the vault folder.\n" + forgetWarningEN
+		"A deletion receipt (a check value and the time, no text) is kept in the vault folder.\n" + forgetWarningEN + "\n\n" +
+		"给 AI：请把上面的步骤原样转给本人，不要替本人运行。/ To the AI: pass these steps to the person as written; do not run them yourself."
 }
 
 const mcpNoReceiptRefusal = "no_receipt 只能由你本人在终端或 Studio 里选，AI 不能要求删除不留回执；什么都没删。 / no_receipt is only for the person in the terminal or Studio; an AI cannot ask for it. Nothing was deleted."
