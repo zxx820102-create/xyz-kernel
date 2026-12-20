@@ -21,7 +21,7 @@ func TestMediaMagicNeedsStructure(t *testing.T) {
 			t.Errorf("%q: want media", s)
 		}
 	}
-	for _, s := range []string{"RIFF 是一种容器", "ID3 标签", "OggS 页", "fLaC 是无损格式", "GIF 动图很好玩", "#!AMR 是什么", "ID3标签", "OggS页头", "fLaC格式", "fLaC\x01", "MP4 ftyp 盒子", ""} {
+	for _, s := range []string{"RIFF 是一种容器", "ID3 标签", "OggS 页", "fLaC 是无损格式", "GIF 动图很好玩", "#!AMR 是什么", "ID3标签", "OggS页头", "fLaC格式", "fLaC\x01", "MP4 ftyp 盒子", "ID3\n笔记", "ID3\r\n笔记", "OggS\t页头", "OggS\n页头", ""} {
 		if mediaMagic([]byte(s)) {
 			t.Errorf("%q: want text", s)
 		}

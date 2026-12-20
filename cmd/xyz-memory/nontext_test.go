@@ -85,6 +85,8 @@ func TestParseDirectInputKeepsRealText(t *testing.T) {
 		"OggS页头",
 		"fLaC格式",
 		"MP4 ftyp 盒子",
+		"ID3\n这是我关于 ID3 标签的笔记。",
+		"OggS\n记录 Ogg 页头结构。",
 	} {
 		if rows, err := parseDirectInput("text", "note.md", []byte(text)); err != nil || len(rows) != 1 {
 			t.Errorf("%q: want one row, got %d, %v", text, len(rows), err)

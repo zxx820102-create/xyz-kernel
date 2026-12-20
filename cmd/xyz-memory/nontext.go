@@ -26,7 +26,10 @@ func looksNonText(raw []byte) bool {
 func mediaMagic(raw []byte) bool {
 	at := func(off int, s string) bool { return len(raw) >= off+len(s) && string(raw[off:off+len(s)]) == s }
 	// Only C0 controls: bytes >= 0x80 also start ordinary Chinese characters.
-	ctrl := func(off int) bool { return len(raw) > off && raw[off] < 0x20 }
+	// Tab and line breaks are text: a note may put "ID3" or "OggS" alone on its first line.
+	ctrl := func(off int) bool {
+		return len(raw) > off && raw[off] < 0x20 && raw[off] != '\t' && raw[off] != '\n' && raw[off] != '\r'
+	}
 	switch {
 	case at(0, "RIFF") && (at(8, "WAVE") || at(8, "AVI ") || at(8, "WEBP")):
 		return true

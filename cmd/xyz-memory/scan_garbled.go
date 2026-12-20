@@ -34,6 +34,6 @@ func runScanGarbled(dir string, key [32]byte, out io.Writer) error {
 			return err
 		}
 	}
-	_, err = fmt.Fprintf(out, "garbled=%d records=%d（只列不删；要删请用 forget ID / read-only, nothing removed）\n", garbled, len(ids))
+	_, err = fmt.Fprintf(out, "garbled=%d records=%d（只列不删；请先打开看一眼确认是乱码（show --in DIR/卷 --id ID），确认了再决定要不要 forget ID / read-only, nothing removed; open each one first (show --in DIR/VOLUME --id ID) to confirm it is garbled before any forget）\n", garbled, len(ids))
 	return err
 }
