@@ -47,9 +47,25 @@ func prepareForgetPlan(stage string, key [32]byte, paths []string) ([]forgetMove
 		if err != nil {
 			return nil, err
 		}
-		after, err := forgetFileHash(filepath.Join(stage, name))
+		staged := filepath.Join(stage, name)
+		after, err := forgetFileHash(staged)
 		if err != nil || after == "" {
 			return nil, errPrivate
+		}
+		// A sealed stand-in that decrypts to zero records means: retire the
+		// whole volume. Drop the stand-in before the plan is sealed, so the
+		// plan's After == "" is the only commit point.
+		if forgetVolumeName(name) {
+			empty, err := forgetVolumeEmpty(staged, key)
+			if err != nil {
+				return nil, err
+			}
+			if empty {
+				if os.Remove(staged) != nil {
+					return nil, errPrivate
+				}
+				after = ""
+			}
 		}
 		moves = append(moves, forgetMove{name, before, after})
 		if name == forgetReceiptFile {
@@ -70,6 +86,18 @@ func prepareForgetPlan(stage string, key [32]byte, paths []string) ([]forgetMove
 		return nil, err
 	}
 	return moves, nil
+}
+
+func forgetVolumeEmpty(path string, key [32]byte) (bool, error) {
+	raw, err := openMemory(path, key)
+	if err != nil {
+		return false, err
+	}
+	rows, err := decode(raw)
+	if err != nil {
+		return false, err
+	}
+	return len(rows) == 0, nil
 }
 
 func forgetVolumeName(name string) bool {
@@ -95,8 +123,9 @@ func publishForgetMove(dir, stage string, m forgetMove) error {
 		return errForgetCommit
 	}
 	if m.After == "" {
-		// Retire the old plaintext only after the new sealed log is durable.
-		if m.Name != legacyReceiptFile || syncVaultDir(dir) != nil {
+		// Retire the old plaintext only after the new sealed log is durable;
+		// retire an emptied volume by moving it into the stage, discarded below.
+		if syncVaultDir(dir) != nil {
 			return errForgetCommit
 		}
 		src, dst = dst, src
@@ -110,7 +139,7 @@ func publishForgetMove(dir, stage string, m forgetMove) error {
 func publishForgetPlan(dir, stage string, key [32]byte, moves []forgetMove) error {
 	defer defaultVaultCache.invalidate(dir, key)
 	for i, m := range moves {
-		if m.After == "" && (i == 0 || moves[i-1].Name != forgetReceiptFile) {
+		if m.After == "" && m.Name == legacyReceiptFile && (i == 0 || moves[i-1].Name != forgetReceiptFile) {
 			return errPrivate
 		}
 		if err := publishForgetMove(dir, stage, m); err != nil {

@@ -39,7 +39,7 @@ func TestForgetAcrossVolumes(t *testing.T) {
 		t.Fatal("expected one logical deletion across two volumes")
 	}
 	after := forgetFiles(t, f.dir)
-	if !bytes.Equal(before[untouched], after[untouched]) || len(after) != 4 {
+	if !bytes.Equal(before[untouched], after[untouched]) || len(after) != 3 {
 		t.Fatal("unrelated volume changed, or a file was lost/left behind")
 	}
 	for _, path := range []string{first, only} {
@@ -49,10 +49,8 @@ func TestForgetAcrossVolumes(t *testing.T) {
 			}
 		}
 	}
-	raw, err := openMemory(only, f.key)
-	rows, decodeErr := decode(raw)
-	if err != nil || decodeErr != nil || len(rows) != 0 {
-		t.Fatal("last-record volume did not reopen as an empty vault")
+	if _, err := os.Lstat(only); !os.IsNotExist(err) {
+		t.Fatal("last-record volume was left behind as an empty vault")
 	}
 	snap, err = other.snapshot(f.dir, f.key)
 	if err != nil || len(snap.byID) != 2 || snap.byID[id] != nil {
