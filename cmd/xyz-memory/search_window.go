@@ -1,0 +1,186 @@
+package main
+
+import (
+	"errors"
+	"sort"
+	"strings"
+	"time"
+)
+
+var (
+	errBadDate   = errors.New("日期要写成 YYYY-MM-DD，月份写成 YYYY-MM（或只写两位月份，指今年）；--to 不能早于 --from，也不能和 --month 一起用。 / Dates look like YYYY-MM-DD, months like YYYY-MM (or just a two-digit month for this year); --to may not be before --from, and --month cannot be combined with them.")
+	errAmbiguous = errors.New("这个记录 ID 开头对上了不止一条，请多写几位。 / That ID prefix matches more than one record; give more characters.")
+)
+
+const (
+	defaultAroundK = 5
+	maxAroundK     = 25
+	minIDPrefix    = 8
+)
+
+// searchOpts drives searchVaultContext. Context is characters on each side of a
+// hit (0 = whole text). From/To are a half-open window [From,To) on the time the
+// record's volume was sealed; a zero bound is open. Around, when set, lists the
+// K records on either side by vault order and ignores the other filters.
+type searchOpts struct {
+	Query, Source string
+	Limit         int
+	Context       int
+	From, To      time.Time
+	Around        string
+	K             int
+}
+
+func (o searchOpts) windowed() bool { return !o.From.IsZero() || !o.To.IsZero() }
+
+// parseDateWindow turns --from/--to/--month into [lo,hi). Days are read in loc,
+// the viewer's own clock, because the volume time is stored in UTC. --to names a
+// whole day and includes it.
+func parseDateWindow(from, to, month string, loc *time.Location, now time.Time) (lo, hi time.Time, err error) {
+	if month != "" {
+		if from != "" || to != "" {
+			return lo, hi, errBadDate
+		}
+		m := month
+		if len(m) == 2 {
+			m = now.In(loc).Format("2006") + "-" + m
+		}
+		first, e := time.ParseInLocation("2006-01", m, loc)
+		if e != nil {
+			return lo, hi, errBadDate
+		}
+		return first, first.AddDate(0, 1, 0), nil
+	}
+	if from != "" {
+		if lo, err = time.ParseInLocation("2006-01-02", from, loc); err != nil {
+			return time.Time{}, time.Time{}, errBadDate
+		}
+	}
+	if to != "" {
+		day, e := time.ParseInLocation("2006-01-02", to, loc)
+		if e != nil {
+			return time.Time{}, time.Time{}, errBadDate
+		}
+		hi = day.AddDate(0, 0, 1)
+	}
+	if !lo.IsZero() && !hi.IsZero() && !hi.After(lo) {
+		return time.Time{}, time.Time{}, errBadDate
+	}
+	return lo, hi, nil
+}
+
+func (o searchOpts) item(snap *vaultSnapshot, id string, query string) vaultSearchItem {
+	r := snap.byID[id]
+	it := vaultSearchItem{ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: snap.volOf[id]}
+	it.Snippet, it.Cut = buildSnippet(r["text"], query, o.Context)
+	if t, ok := snap.timeOf(id); ok {
+		it.Time = t.UTC().Format(time.RFC3339)
+	}
+	return it
+}
+
+func resolveAround(snap *vaultSnapshot, ref string) (string, error) {
+	ref = strings.ToLower(strings.TrimSpace(ref))
+	if _, ok := snap.byID[ref]; ok {
+		return ref, nil
+	}
+	if len(ref) < minIDPrefix {
+		return "", errUnknown
+	}
+	found := ""
+	for _, id := range snap.order {
+		if strings.HasPrefix(id, ref) {
+			if found != "" {
+				return "", errAmbiguous
+			}
+			found = id
+		}
+	}
+	if found == "" {
+		return "", errUnknown
+	}
+	return found, nil
+}
+
+// searchVaultContext is the search behind the search command and Studio. With no
+// date window and no Around it returns what searchVaultDir returns, in the same
+// order, plus a snippet and a time per record. MCP keeps calling searchVaultDir.
+func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResult, error) {
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil {
+		return vaultSearchResult{}, err
+	}
+	res := vaultSearchResult{Volumes: snap.volCount, Total: len(snap.byID), BySource: map[string]int{}, Matches: []vaultSearchItem{}}
+	for k, v := range snap.bySource {
+		res.BySource[k] = v
+	}
+	if o.Around != "" {
+		id, err := resolveAround(snap, o.Around)
+		if err != nil {
+			return res, err
+		}
+		k := o.K
+		if k <= 0 {
+			k = defaultAroundK
+		}
+		k = min(k, maxAroundK)
+		for i := max(0, snap.seq[id]-k); i <= min(len(snap.order)-1, snap.seq[id]+k); i++ {
+			it := o.item(snap, snap.order[i], "")
+			it.Self = snap.order[i] == id
+			res.Matches = append(res.Matches, it)
+		}
+		res.Matched = len(res.Matches)
+		return res, nil
+	}
+	limit := o.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	q := strings.ToLower(strings.TrimSpace(o.Query))
+	sf := strings.TrimSpace(o.Source)
+	qToks := tokenizeLocal(q)
+	expQ := expandConceptTokens(qToks)
+	type scored struct {
+		id    string
+		score float64
+	}
+	var hits []scored
+	for _, id := range snap.order {
+		r := snap.byID[id]
+		if sf != "" && r["source"] != sf {
+			continue
+		}
+		sc := scoreBM25Record(q, qToks, expQ, id, r["text"], snap)
+		if sc <= 0 {
+			continue
+		}
+		if o.windowed() {
+			t, ok := snap.timeOf(id)
+			if !ok {
+				res.Undated++
+				continue
+			}
+			if (!o.From.IsZero() && t.Before(o.From)) || (!o.To.IsZero() && !t.Before(o.To)) {
+				continue
+			}
+		}
+		hits = append(hits, scored{id, sc})
+	}
+	sort.SliceStable(hits, func(i, j int) bool {
+		if q == "" && o.windowed() {
+			return snap.seq[hits[i].id] < snap.seq[hits[j].id] // no words: time order
+		}
+		if hits[i].score != hits[j].score {
+			return hits[i].score > hits[j].score
+		}
+		return hits[i].id < hits[j].id
+	})
+	res.Matched = len(hits)
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	for _, h := range hits {
+		res.Matches = append(res.Matches, o.item(snap, h.id, o.Query))
+	}
+	return res, nil
+}
