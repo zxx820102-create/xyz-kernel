@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.23'
+          go-version-file: go.mod
           cache: false
       - name: Measure full queues and callback contention
         run: go test ./cmd/xyz-hyper -run '^TestQueue' -bench '^BenchmarkGuard' -benchmem -benchtime=300ms -count=3
