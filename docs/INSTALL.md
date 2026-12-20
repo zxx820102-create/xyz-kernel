@@ -30,7 +30,7 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 4. 装到当前用户目录，不需要 sudo 或管理员：macOS / Linux 是 `~/.local/bin/xyz-memory`，Windows 是 `%LOCALAPPDATA%\Programs\xyz-memory\xyz-memory.exe`。
 5. 这个目录还不在 PATH 里时，打印一行加进 PATH 的命令（只打印，不替你改）。最后提示下一步 `xyz-memory start`。
 
-安装脚本只写安装目录里的这一个程序文件，临时下载的文件用完即删；不动你的记忆数据。
+安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件；下载用的临时目录用完即删。它不读也不写你的记忆数据。
 
 ### 现在能装到哪个版本
 
@@ -84,7 +84,7 @@ irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/i
 
 ## 校验能挡住什么
 
-SHA-256 校验能发现下载不完整、文件被换成别的、或被改了哪怕一个字节（测试里专门改一个字节验证会中止）。它挡不住能同时改掉程序和 `SHA256SUMS.txt` 的人：两者来自同一个 release。release 里的文件由 GitHub Actions 从对应标签的源码构建（见 `.github/workflows/release.yml`）。想多一道核对，可以把 GitHub release 页面上的 `SHA256SUMS.txt` 和镜像里的比一比，或者自己从源码构建。
+SHA-256 校验能发现下载不完整、文件被换成别的、或被改了哪怕一个字节（测试里专门改一个字节验证会中止）。它挡不住能同时改掉程序和 `SHA256SUMS.txt` 的人：两者来自同一个 release。v1.0.0-alpha.3 的 release 由 GitHub Actions 的发布流程按该标签里的 `.github/workflows/release.yml` 构建并上传（上传者 github-actions[bot]）。想多一道核对，可以把 GitHub release 页面上的 `SHA256SUMS.txt` 和镜像里的比一比，或者自己从源码构建。
 
 测试：`cmd/xyz-memory/install_oneliner_test.go`（macOS / Linux，脚本经管道交给 sh，假 release 走 file:// 和只绑 127.0.0.1 的本地服务）、`cmd/xyz-memory/install_ps1_test.go`（Windows）、`cmd/xyz-memory/day1_test.go` 的 `TestInstallGuard`（覆盖保护）。
 

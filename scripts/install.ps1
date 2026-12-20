@@ -65,6 +65,8 @@ function Install-XyzMemory {
             $known = $false
             try {
                 $p = Start-Process -FilePath $target -ArgumentList '--version' -NoNewWindow -PassThru -RedirectStandardOutput $verOut -RedirectStandardError (Join-Path $tmp 'version.err')
+                # 5.1 里不先取一次 Handle，进程结束后 ExitCode 可能是空的。
+                $null = $p.Handle
                 if ($p.WaitForExit(5000)) {
                     $lines = @(Get-Content -LiteralPath $verOut | Where-Object { $_ -ne '' })
                     $known = ($p.ExitCode -eq 0 -and $lines.Count -eq 1 -and

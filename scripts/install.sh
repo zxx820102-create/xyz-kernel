@@ -66,7 +66,8 @@ probe_version() {
 # fetch URL FILE：https 地址只走 https；file:// 与本机 http 只在显式给出时才放行。
 fetch() {
   case "$1" in https://*) proto='=https' ;; *) proto='=http,file' ;; esac
-  curl -fsSL --proto "$proto" --retry 2 -o "$2" "$1"
+  # --proto-redir：GitHub 下载会跳转到别的主机，跳转后也只许 https。
+  curl -fsSL --proto "$proto" --proto-redir "$proto" --retry 2 -o "$2" "$1"
 }
 
 main() {
