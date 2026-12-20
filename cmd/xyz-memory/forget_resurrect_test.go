@@ -1,0 +1,126 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// resurrect copies a volume aside before forget, then puts it back under a
+// fresh name, as a restore from a backup or a manual copy would.
+func resurrect(t *testing.T, f forgetFixture, run func()) string {
+	t.Helper()
+	old, err := os.ReadFile(f.volumes(t)[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	run()
+	path := filepath.Join(f.dir, "vol-20991231T000000Z-0badf00d.xyze")
+	if err := os.WriteFile(path, old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func mcpSearchText(t *testing.T, f forgetFixture, q string) string {
+	t.Helper()
+	resp := dispatchMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, "xyz_memory_search", q, "", 10, "", "", "")
+	if resp.Error != nil {
+		t.Fatalf("mcp search: %v", resp.Error)
+	}
+	return fmt.Sprint(resp.Result)
+}
+
+// Every read path must agree with the receipt: a forgotten record stays
+// forgotten even when a pre-forget copy of its volume is put back.
+func assertStaysForgotten(t *testing.T, f forgetFixture, gone record) {
+	t.Helper()
+	marker := gone["text"]
+	if s, err := vaultStatsDir(f.dir, f.key); err != nil || s.Total != len(f.rows)-1 {
+		t.Fatalf("stats total=%d err=%v, want %d", s.Total, err, len(f.rows)-1)
+	}
+	if res, err := searchVaultDir(f.dir, f.key, marker, "", 50); err != nil || len(res.Matches) != 0 || res.Total != len(f.rows)-1 {
+		t.Fatalf("search resurrected the forgotten record: %+v %v", res.Matches, err)
+	}
+	if strings.Contains(mcpSearchText(t, f, marker), marker) {
+		t.Fatal("mcp search resurrected the forgotten record")
+	}
+	for name, fn := range map[string]func(string, [32]byte, []string) (string, error){
+		"excerpt": buildHandoffExcerpt, "wisdom": buildWisdomCapsule, "failed": buildFailedLessonCapsule,
+	} {
+		if out, err := fn(f.dir, f.key, []string{gone["id"]}); !errors.Is(err, errUnknown) || strings.Contains(out, marker) {
+			t.Fatalf("%s exported the forgotten record: %v", name, err)
+		}
+	}
+	byID, _, _, err := loadAllVolumeRecords(f.dir, f.key)
+	if err != nil || byID[gone["id"]] != nil {
+		t.Fatalf("loader returned the forgotten record: %v", err)
+	}
+}
+
+func TestForgetResurrectedVolumeStaysForgotten(t *testing.T) {
+	f := newForgetFixture(t)
+	gone := f.rows[1]
+	stale := resurrect(t, f, func() { f.cli(t, "--yes") })
+	if f.cli(t, "--verify-receipt") != receiptResultText(true) {
+		t.Fatal("receipt lost")
+	}
+	assertStaysForgotten(t, f, gone)
+	// show/list on the stale file itself, inside the vault folder.
+	var out bytes.Buffer
+	err := run([]string{"show", "--key", f.keyPath, "--in", stale, "--id", gone["id"]}, nil, &out, false, true)
+	if !errors.Is(err, errUnknown) || strings.Contains(out.String(), gone["text"]) {
+		t.Fatalf("show --in resurrected the forgotten record: %v %q", err, out.String())
+	}
+	// The preview must not claim the ID is absent: a copy still sits on disk.
+	if p := f.cli(t); strings.Contains(p, forgetAbsentPreview) || !strings.Contains(p, filepath.Base(stale)) {
+		t.Fatalf("preview hid the stale copy: %q", p)
+	}
+	f.cli(t, "--yes")
+	raw, err := openMemory(stale, f.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte(gone["text"])) {
+		t.Fatal("second forget left the stale copy")
+	}
+	b, err := openMemory(filepath.Join(f.dir, forgetReceiptFile), f.key)
+	if err != nil || bytes.Count(b, []byte("\n")) != 1 {
+		t.Fatal("second forget must not add a duplicate receipt")
+	}
+	assertStaysForgotten(t, f, gone)
+}
+
+func TestForgetResurrectedVolumeLegacyReceipt(t *testing.T) {
+	f := newForgetFixture(t)
+	gone := f.rows[1]
+	resurrect(t, f, func() {
+		// An older build wrote an unkeyed digest and was then upgraded.
+		if _, err := forgetRecord(f.dir, f.key, gone["id"], forgetOptions{noReceipt: true}); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256([]byte(gone["id"]))
+		line := `{"id_sha256":"` + hex.EncodeToString(sum[:]) + `","time":"2026-01-01T00:00:00Z"}` + "\n"
+		if err := os.WriteFile(filepath.Join(f.dir, legacyReceiptFile), []byte(line), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	})
+	assertStaysForgotten(t, f, gone)
+}
+
+func TestForgetThenReimportStaysForgotten(t *testing.T) {
+	f := newForgetFixture(t)
+	gone := f.rows[1]
+	f.cli(t, "--yes")
+	added, skipped, _, err := ingestRecordsToDir(f.dir, f.key, f.rows, 3)
+	if err != nil || added != 0 || skipped != 3 {
+		t.Fatalf("re-import: added=%d skipped=%d %v", added, skipped, err)
+	}
+	assertStaysForgotten(t, f, gone)
+}
