@@ -9,7 +9,7 @@ const studioMarkup = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>XYZ Sovereign Memory Studio · Local Encrypted</title>
 <style>
-  :root { --bg:#faf7f2; --card:#fffdf9; --line:#e8dfd3; --ink:#2a2521; --muted:#786d63; --accent:#b85d3b; --soft:#f3ebe0; }
+  :root { --bg:#faf7f2; --card:#fffdf9; --line:#e8dfd3; --ink:#2a2521; --muted:#786d63; --accent:#ae5737; --soft:#f3ebe0; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
   .wrap { max-width:860px; margin:0 auto; padding:28px 18px 96px; }
@@ -65,7 +65,7 @@ const studioMarkup = `<!doctype html>
       <strong id="tConnectAI">一键接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex · 本机零上传 + 本地哈希链审计）</strong>
       <button class="primary" id="copyAICfgBtn">复制 MCP 配置 JSON</button>
     </div>
-    <textarea id="aiCfgOut" readonly style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;min-height:110px"></textarea>
+    <textarea id="aiCfgOut" readonly aria-label="MCP 配置 JSON（只读，可复制）" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;min-height:110px"></textarea>
     <div class="msg" id="aiCfgMsg"></div>
   </section>
 
@@ -83,8 +83,8 @@ const studioMarkup = `<!doctype html>
     </div>
     <div class="list" id="sharesOut"></div>
     <div class="row">
-      <input type="text" id="shA" placeholder="份额 A (如 1-...)" />
-      <input type="text" id="shB" placeholder="份额 B (如 2-...)" />
+      <input type="text" id="shA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
+      <input type="text" id="shB" aria-label="恢复份额 B" placeholder="份额 B (如 2-...)" />
       <button class="soft" id="verifySharesBtn">验证能否恢复钥匙</button>
     </div>
     <div class="msg" id="keyWizMsg"></div>
@@ -128,15 +128,15 @@ const studioMarkup = `<!doctype html>
     </div>
     <div id="forgeBox" style="display:none;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fcfaf6">
       <div class="row" style="margin-top:0">
-        <input type="text" id="forgeName" placeholder="卡带名（如 physics / clinic / family）" />
+        <input type="text" id="forgeName" aria-label="卡带名" placeholder="卡带名（如 physics / clinic / family）" />
         <button class="primary" id="forgeMountBtn">铸造并挂载</button>
         <button class="soft" id="forgeDlBtn">铸造并导出 .xyz</button>
       </div>
-      <textarea id="forgeText" placeholder="每行一条因果：起点 -> 终点 | 机制说明 | 来源（或直接粘贴 16 列标准 TSV）"></textarea>
+      <textarea id="forgeText" aria-label="因果内容，每行一条" placeholder="每行一条因果：起点 -> 终点 | 机制说明 | 来源（或直接粘贴 16 列标准 TSV）"></textarea>
     </div>
     <div class="row" id="cosmosQueryRow" style="margin-top:0;display:none">
-      <select id="cosmosCart" style="display:none"></select>
-      <input type="text" id="cosmosTarget" placeholder="输入任意节点名或 ID（如 本机主权AI协同 / 核合成），离线追溯完整因果链…" />
+      <select id="cosmosCart" aria-label="选择卡带" style="display:none"></select>
+      <input type="text" id="cosmosTarget" aria-label="要追溯的节点名或 ID" placeholder="输入任意节点名或 ID（如 本机主权AI协同 / 核合成），离线追溯完整因果链…" />
       <button class="primary" id="cosmosBtn">追溯因果链</button>
     </div>
     <div class="row" id="cosmosChips" style="display:none"></div>
