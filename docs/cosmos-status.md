@@ -1,6 +1,6 @@
 # 从大爆炸到今天，走通了多少步？
 
-**从起点走通 2287/3163 步（72.3%） · 弱连通分量 346 · 人步 A 37/67 · B 48/67 · 版本 70688e80cb0c · 2026-12-19 16:49:15 UTC+8**
+**从起点走通 2349/3192 步（73.6%） · 弱连通分量 325 · 人步 A 37/67 · B 48/67 · 版本 e63be1156909 · 2026-12-22 02:46:53 UTC+8**
 
 从大爆炸出发，顺着记录能走到哪一步的起点，这一步就算走通。路径里可能有待核的连接。这个百分比只表示连通程度。
 
@@ -11,4 +11,4 @@
 
 [下载这次的读数](cosmos-status.json) · [计算与刷新方法](../kernel/chain/README.md#cosmos-status)
 
-2287/3163 steps reachable (72.3%) · 346 weak components · Human steps A 37/67 · B 48/67 · Version 70688e80cb0c · 2026-12-19 16:49:15 UTC+8. Paths can include pending links. A excludes them and B includes them.
+2349/3192 steps reachable (73.6%) · 325 weak components · Human steps A 37/67 · B 48/67 · Version e63be1156909 · 2026-12-22 02:46:53 UTC+8. Paths can include pending links. A excludes them and B includes them.

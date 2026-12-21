@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 <!-- cosmos-status:begin -->
 ## 一起恢复 138 亿年
 
-截至 2026-12-19 16:49:15 UTC+8 的读数，不会自己更新：从起点走通 2287/3163 步（72.3%） · 弱连通分量 346 · 人步 A 37/67 · B 48/67 · 版本 70688e80cb0c
+截至 2026-12-22 02:46:53 UTC+8 的读数，不会自己更新：从起点走通 2349/3192 步（73.6%） · 弱连通分量 325 · 人步 A 37/67 · B 48/67 · 版本 e63be1156909
 
 这个百分比只表示连通程度，不表示搞懂或证实了多少。走通的路里还有待核的部分。维护者用 `make cosmos-status` 刷新（[步骤](kernel/chain/README.md#cosmos-status)）。
 
