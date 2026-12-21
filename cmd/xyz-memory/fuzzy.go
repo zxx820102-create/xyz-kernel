@@ -25,7 +25,14 @@ var bilingualConceptGroups = [][]string{
 	{"钥匙", "密钥", "恢复", "口令", "key", "keys", "recovery", "password"},
 	{"家庭", "家人", "健康", "生活", "family", "home", "health", "life"},
 	{"学习", "研究", "论文", "知识", "study", "learn", "research", "paper"},
-	{"同步", "云盘", "设备", "共享", "sync", "cloud", "device", "share"},
+	{"同步", "云盘", "设备", "共享", "换电脑", "搬家", "带走", "sync", "cloud", "device", "share", "portable"},
+	{"失眠", "睡不着", "熬夜", "睡眠", "休息", "sleep", "insomnia", "rest"},
+	{"焦虑", "难过", "压力", "低谷", "孤独", "害怕", "anxiety", "stress", "sad", "lonely"},
+	{"温暖", "感恩", "陪伴", "朋友", "love", "warmth", "gratitude", "friend"},
+	{"决定", "选择", "约定", "承诺", "决策", "decision", "choice", "promise", "commit"},
+	{"交接", "接续", "连续", "接力", "传承", "handoff", "continuity", "lineage"},
+	{"卡住", "报错", "打不开", "失败", "闪退", "stuck", "error", "crash", "fail"},
+	{"工作", "项目", "时间", "成本", "效率", "work", "project", "time", "cost"},
 }
 
 func tokenizeLocal(s string) map[string]bool {
@@ -69,6 +76,22 @@ func tokenizeLocal(s string) map[string]bool {
 	return out
 }
 
+func tokenSetMatchesTerm(toks map[string]bool, term string) bool {
+	if toks[term] {
+		return true
+	}
+	sub := tokenizeLocal(term)
+	if len(sub) == 0 {
+		return false
+	}
+	for t := range sub {
+		if !toks[t] {
+			return false
+		}
+	}
+	return true
+}
+
 func expandConceptTokens(toks map[string]bool) map[string]bool {
 	expanded := make(map[string]bool, len(toks)+8)
 	for t := range toks {
@@ -77,7 +100,7 @@ func expandConceptTokens(toks map[string]bool) map[string]bool {
 	for _, grp := range bilingualConceptGroups {
 		matched := false
 		for _, term := range grp {
-			if toks[term] {
+			if tokenSetMatchesTerm(toks, term) {
 				matched = true
 				break
 			}
@@ -85,6 +108,9 @@ func expandConceptTokens(toks map[string]bool) map[string]bool {
 		if matched {
 			for _, term := range grp {
 				expanded[term] = true
+				for sub := range tokenizeLocal(term) {
+					expanded[sub] = true
+				}
 			}
 		}
 	}
