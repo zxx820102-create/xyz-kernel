@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -42,6 +44,8 @@ func TestHelpAndVersionExitZero(t *testing.T) {
 		{[]string{"start", "--help"}, "start [--no-open]", "import --out"},
 		{[]string{"forget", "--help"}, "forget ID [--yes", "init-key"},
 		{[]string{"forget", "-h"}, "forget ID [--yes", "init-key"},
+		{[]string{"forget", "--help"}, "--no-receipt keeps no trace", "init-key"},
+		{[]string{"help", "forget"}, "with no warning", "init-key"},
 		{[]string{"help", "forget"}, "forget ID [--yes", "init-key"},
 		{[]string{"mcp", "--help"}, "mcp [--key FILE", "studio --dir"},
 		{[]string{"import", "--help"}, "import --out NEW.xyze", "import-dir"},
@@ -56,6 +60,17 @@ func TestHelpAndVersionExitZero(t *testing.T) {
 	for _, args := range [][]string{{"nosuch", "--help"}, {"help", "nosuch"}, {"help", "forget", "x"}} {
 		if _, err := runOut(t, args...); !errors.Is(err, errUsage) {
 			t.Fatalf("%v: want usage error, got %v", args, err)
+		}
+	}
+}
+
+// The limits of --no-receipt are written where the person looks before
+// choosing it, not only in the confirmation.
+func TestReadmeSaysWhatNoReceiptCannotCover(t *testing.T) {
+	for file, sentence := range map[string]string{"README.md": "may also be read out, with no warning", "README.zh-CN.md": "也可能读出来，而且没有提示"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", file))
+		if err != nil || !strings.Contains(string(raw), sentence) {
+			t.Fatalf("%s lacks the --no-receipt limits", file)
 		}
 	}
 }
