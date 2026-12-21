@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,5 +75,47 @@ func TestRememberLastForgottenNoteLeavesNoReceipt(t *testing.T) {
 	}
 	if res, err := searchVaultDir(f.dir, f.key, "", "", 50); err != nil || res.ReceiptsUnreadable || res.Total != 4 || warn.Len() != 0 {
 		t.Fatalf("after the last receipt row went: %+v %v %q", res, err, warn.String())
+	}
+}
+
+// Saving a forgotten note by hand and then forgetting it again must not turn
+// "hidden in every copy" into "hidden only in copies listed from here on": a
+// copy taken before the first forget, put back later, stays hidden.
+func TestForgetAgainAfterHandSaveStillHidesEarlierCopy(t *testing.T) {
+	for _, older := range []bool{false, true} {
+		f := newForgetFixture(t)
+		args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
+		out, err := runOut(t, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:])
+		var before []byte
+		for _, p := range f.volumes(t) {
+			if raw, err := openMemory(p, f.key); err == nil && bytes.Contains(raw, []byte(id)) {
+				before, _ = os.ReadFile(p)
+			}
+		}
+		if before == nil {
+			t.Fatal("no volume holds the note")
+		}
+		if older {
+			forgetLikeOlderBuild(t, f, id)
+		} else if _, err := forgetRecord(f.dir, f.key, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := runOut(t, args...); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := forgetRecord(f.dir, f.key, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(f.dir, "vol-20991231T000000Z-0badf00d.xyze"), before, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		res, err := searchVaultDir(f.dir, f.key, "note to forget", "", 50)
+		if err != nil || len(res.Matches) != 0 || len(res.StaleVolumes) != 1 {
+			t.Fatalf("older=%v an earlier copy came back after forget, save, forget: %+v %v", older, res, err)
+		}
 	}
 }
