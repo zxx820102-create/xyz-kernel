@@ -90,7 +90,7 @@ func buildFailedLessonCapsule(dir string, key [32]byte, ids []string) (string, e
 
 // importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
 // (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
-func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Writer) error {
+func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io.Writer) error {
 	entries, err := os.ReadDir(srcDir)
 	if err != nil {
 		return err
@@ -134,10 +134,12 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 	if len(all) == 0 {
 		return errFormat
 	}
-	added, skipped, written, err := ingestRecordsToDir(vaultDir, key, all, maxRecords)
+	res, err := ingestRecords(ref.dir, key, all, maxRecords, false)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d\n", filesRead, added, skipped, written, unsupported)
+	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d\n", filesRead, res.Added, res.Skipped, res.Written, unsupported); err == nil {
+		warn(res.blockedNotice(ref))
+	}
 	return err
 }

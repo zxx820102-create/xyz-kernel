@@ -364,7 +364,7 @@ func sameRecord(a, b record) bool {
 	return maps.Equal(a, b)
 }
 
-func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) error {
+func runImportDir(ref vaultRef, key [32]byte, stdin io.Reader, out io.Writer) error {
 	raw, err := io.ReadAll(io.LimitReader(stdin, maxJSON+1))
 	if err != nil {
 		return errFormat
@@ -373,11 +373,13 @@ func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) erro
 	if err != nil || len(rows) == 0 {
 		return errFormat
 	}
-	added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+	res, err := ingestRecords(ref.dir, key, rows, maxRecords, false)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "added=%d skipped=%d volumes_written=%d\n", added, skipped, written)
+	if _, err = fmt.Fprintf(out, "added=%d skipped=%d volumes_written=%d\n", res.Added, res.Skipped, res.Written); err == nil {
+		warn(res.blockedNotice(ref))
+	}
 	return err
 }
 

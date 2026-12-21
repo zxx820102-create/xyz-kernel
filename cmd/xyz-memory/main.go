@@ -269,9 +269,9 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	case "key-split":
 		return runKeySplit(key, out)
 	case "import-dir":
-		return runImportDir(o.dir, key, stdin, out)
+		return runImportDir(vaultRef{key: o.key, dir: o.dir}, key, stdin, out)
 	case "import-folder":
-		return importFolderToDir(o.dir, o.from, o.source, key, out)
+		return importFolderToDir(vaultRef{key: o.key, dir: o.dir}, o.from, o.source, key, out)
 	case "stats-dir":
 		return runStatsDir(vaultRef{key: o.key, dir: o.dir}, key, out)
 	case "scan-garbled":

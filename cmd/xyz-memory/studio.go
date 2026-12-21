@@ -157,6 +157,8 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			Source   string `json:"source"`
 			Filename string `json:"filename"`
 			Content  string `json:"content"`
+			// ByHand is sent only by the note box: the owner typing, not a dropped file.
+			ByHand bool `json:"by_hand"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStudioImport)).Decode(&req); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
@@ -172,13 +174,20 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+		res, err := ingestRecords(dir, key, rows, maxRecords, req.ByHand)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeStudioJSON(w, map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+		out := map[string]int{"added": res.Added, "skipped_dup": res.Skipped - res.Blocked, "volumes_written": res.Written}
+		if n := len(res.Resaved); n > 0 {
+			out["resaved"] = n
+		}
+		if res.Blocked > 0 {
+			out["blocked_forgotten"] = res.Blocked
+		}
+		writeStudioJSON(w, out)
 	}
 }
 

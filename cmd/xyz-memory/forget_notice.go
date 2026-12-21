@@ -50,6 +50,15 @@ func forgetThisCopyHint(id string, v vaultRef) string {
 		"  想把这句找回来：请你亲手运行 " + progName + " remember \"那句话\"" + v.flags() + "，记一次就能找回。 / To get it back, run it yourself: " + progName + " remember \"the sentence\"" + v.flags() + " saves it again.\n"
 }
 
+// 候选措辞，待 Zack 定。
+func (r ingestResult) blockedNotice(v vaultRef) string {
+	if r.Blocked == 0 {
+		return ""
+	}
+	return fmt.Sprintf("有 %d 条之前忘掉过，这次批量导入没有带回。想记回哪一句，请你亲手运行：%s remember \"那句话\"%s / %d forgotten note(s) were not brought back by this bulk import. To save one again, run it yourself: %s remember \"the sentence\"%s\n",
+		r.Blocked, progName, v.flags(), r.Blocked, progName, v.flags())
+}
+
 // terminalNotice is for the owner's own terminal, so it may name IDs.
 func (r vaultSearchResult) terminalNotice(v vaultRef) string {
 	var b strings.Builder
