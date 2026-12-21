@@ -149,6 +149,19 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 	}
 }
 
+// handleStudioImportHelp gives the page the same over-the-limit text the server
+// sends with a 413: the page stops a big file itself, before any upload, and
+// still owes the person the command with this vault's real key and folder.
+func handleStudioImportHelp(dir, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !requireStudioAuth(w, r, http.MethodGet, token) {
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(tooBigMessage(dir)))
+	}
+}
+
 func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
@@ -328,6 +341,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/capabilities", handleStudioCapabilities(dir, token))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
+	mux.HandleFunc("/api/import-help", handleStudioImportHelp(dir, token))
 	mux.HandleFunc("/api/forget", handleStudioForget(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))

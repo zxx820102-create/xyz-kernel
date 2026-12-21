@@ -156,15 +156,20 @@ function toBase64(buf) {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+// Over the limit: ask the server for the same text it sends with a 413, so the command has this vault's real key and folder.
+async function showTooBig() {
+  try { const r = await fetch('/api/import-help'); if (r.ok) { $('msg').textContent = await r.text(); return; } } catch {}
+  $('msg').textContent = T().tooBig(MAX_IMPORT_MB);
+}
 async function importFile(f) {
   const isZip = /\.zip$/i.test(f.name || '') || /zip/.test(f.type || '');
   if (isMedia(f)) { $('msg').textContent = T().notText; return; }
   if (isZip) {
-    if (f.size > MAX_IMPORT_MB * (1 << 20) * 0.74) { $('msg').textContent = T().tooBig(MAX_IMPORT_MB); return; }
+    if (f.size > MAX_IMPORT_MB * (1 << 20) * 0.74) { showTooBig(); return; }
     importPayload(f.name, '', toBase64(await f.arrayBuffer()));
     return;
   }
-  if (f.size > MAX_IMPORT_MB * (1 << 20)) { $('msg').textContent = T().tooBig(MAX_IMPORT_MB); return; }
+  if (f.size > MAX_IMPORT_MB * (1 << 20)) { showTooBig(); return; }
   importPayload(f.name, await f.text());
 }
 
