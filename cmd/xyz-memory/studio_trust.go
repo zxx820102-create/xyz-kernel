@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -15,9 +16,12 @@ type studioTrustProof struct {
 	Volumes         int    `json:"volumes"`
 	VerifiedVolumes int    `json:"verified_volumes"`
 	FailedVolumes   int    `json:"failed_volumes"`
-	Records         int    `json:"records"`
-	VerifiedOK      bool   `json:"verified_ok"`
-	CheckedAt       string `json:"checked_at"`
+	// Records is null when any volume cannot be read: "could not count" must not read as "0 memories".
+	Records     *int     `json:"records"`
+	FailedFiles []string `json:"failed_files"`
+	ListError   bool     `json:"list_error"`
+	VerifiedOK  bool     `json:"verified_ok"`
+	CheckedAt   string   `json:"checked_at"`
 }
 
 func computeStudioTrust(dir string, key [32]byte) studioTrustProof {
@@ -26,23 +30,29 @@ func computeStudioTrust(dir string, key [32]byte) studioTrustProof {
 		Cipher:       "AES-256-GCM",
 		CheckedAt:    time.Now().UTC().Format(time.RFC3339),
 	}
+	proof.FailedFiles = []string{}
 	vols, err := listVaultVolumes(dir)
 	if err != nil {
+		proof.ListError = true
 		return proof
 	}
 	proof.Volumes = len(vols)
 	for _, v := range vols {
 		if _, oErr := openMemory(v, key); oErr != nil {
 			proof.FailedVolumes++
+			proof.FailedFiles = append(proof.FailedFiles, filepath.Base(v)) // file name only, never the directory
 		} else {
 			proof.VerifiedVolumes++
 		}
 	}
 	if proof.FailedVolumes == 0 {
 		if st, sErr := vaultStatsDir(dir, key); sErr == nil {
-			proof.Records = st.Total
+			n := st.Total
+			proof.Records = &n
 			proof.VerifiedOK = true
 		} else if proof.Volumes == 0 {
+			zero := 0
+			proof.Records = &zero
 			proof.VerifiedOK = true
 		}
 	}
