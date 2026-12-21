@@ -34,7 +34,7 @@ func portBusyError(listen string, err error) error {
 		return fmt.Errorf("端口 %s 被占用了（也许上一个 start 还开着？），所以没有启动，也没有换别的端口。换个数字再试：%s start --port 另一个数字；不写 --port 就由程序自己挑。\n"+
 			"Port %s is already in use (maybe an earlier start is still running), so nothing was started and no other port was tried. Pick another number: %s start --port OTHER_NUMBER, or leave --port out.", port, c, port, c)
 	}
-	return fmt.Errorf("不能在端口 %s 上启动：%v。换个数字再试：%s start --port 另一个数字\nCannot start on port %s: %v. Pick another number: %s start --port 另一个数字", port, err, c, port, err, c)
+	return fmt.Errorf("不能在端口 %s 上启动：%v。换个数字再试：%s start --port 另一个数字\nCannot start on port %s: %v. Pick another number: %s start --port OTHER_NUMBER", port, err, c, port, err, c)
 }
 
 // notePortBusy (候选措辞) says which port the default one was swapped for.

@@ -30,7 +30,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 3. 看到 `Verified & installed` 后，运行它最后打印的那条命令（形如 `~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。
 
-- 装完后，安装器会往 `~/.zshrc`（bash 用 `~/.bashrc` 或 `~/.bash_profile`，其他用 `~/.profile`）末尾加两行 PATH，先备份，并告诉你怎么撤回。
+- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。<!-- 候选措辞 -->
 - 不想让它改你的文件：把命令写成 `curl … | XYZ_NO_MODIFY_PATH=1 bash`。
 - 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份；钥匙丢了就再也打不开。
 - Windows 请[下载 .exe](#下载现成程序)。
