@@ -290,6 +290,8 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 		return runStatsDir(vaultRef{key: o.key, dir: o.dir}, key, out)
 	case "scan-garbled":
 		return runScanGarbled(o.dir, key, out)
+	case "suitcase":
+		return runSuitcaseWithKey(o, key, out)
 	case "studio":
 		return serveStudioAt(o.dir, key, o.listen, o.fixedPort, out, false)
 	case "mcp":
