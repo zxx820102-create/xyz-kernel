@@ -1,0 +1,51 @@
+name: "哪里觉得别扭 / Report a Friction (30s)"
+description: "告诉我们你在哪一秒卡住或觉得不顺手——每一条真实皱眉都会变成下一版的红绿回归测试。"
+title: "[Friction] "
+labels: ["small-xyz"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你愿意告诉我们哪里不顺手！**请绝对不要粘贴私人聊天原文、个人姓名路径或 2-of-3 恢复份额。**
+        Thank you for helping make XYZ calmer and easier. **Never paste private chats, personal paths, or recovery shares here.**
+
+        这个表单不会自动脱敏：你写的每个字都会原样公开，提交前请自己再读一遍。
+        This form does not redact anything: what you type is posted publicly as-is, so please re-read it before you submit.
+
+  - type: dropdown
+    id: moment
+    attributes:
+      label: "你是在哪一步觉得别扭的？ / Which moment felt awkward?"
+      options:
+        - "打开 / 安装 (Download, double-click, or start)"
+        - "导入 / 记下 (Import chat export or save a note)"
+        - "搜索 / 找回 (Search, context snippets, or date filter)"
+        - "备份 / 遗忘 (Recovery shares, sync, or forget)"
+        - "连接 AI / 交接 (Copy safe handoff or MCP)"
+        - "互助 / 疗愈 (Healing portal or mutual aid)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "你本来期待发生什么？ / What did you expect?"
+      placeholder: "例如：双击图标后 3 秒内直接弹出记忆室页面。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: "实际发生了什么？ / What actually happened?"
+      placeholder: "例如：系统提示无法打开，或者页面里找不到下一步按钮。"
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: "系统与版本（可选） / OS & Version (optional)"
+      placeholder: "例如：macOS arm64 / Windows 11 / v1.0.0-alpha.6"
+    validations:
+      required: false
