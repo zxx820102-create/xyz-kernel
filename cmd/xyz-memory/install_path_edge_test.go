@@ -63,4 +63,22 @@ func TestInstallWritesPathEdges(t *testing.T) {
 			t.Fatalf("xyz link missing: %q %v", dest, err)
 		}
 	})
+	t.Run("the output says which lines were added", func(t *testing.T) {
+		e := pthNew(t, "/bin/zsh")
+		pthWrite(t, filepath.Join(e.home, ".zshrc"), "export FOO=1\nalias ll='ls -l'") // 没有结尾换行：补一个换行后，新增的是第 3、4 行
+		if out := e.install(t); !strings.Contains(out, "第 3–4 行") {
+			t.Fatalf("must name the added lines:\n%s", out)
+		}
+		e = pthNew(t, "/bin/zsh")
+		if out := e.install(t); !strings.Contains(out, "第 1–2 行") {
+			t.Fatalf("a new file gets lines 1-2:\n%s", out)
+		}
+	})
+	t.Run("opt-out under fish prints fish syntax, not an export line", func(t *testing.T) {
+		e := pthNew(t, "/usr/bin/fish", "XYZ_NO_MODIFY_PATH=1")
+		out := e.install(t)
+		if !strings.Contains(out, "fish_add_path") || strings.Contains(out, "export PATH=") {
+			t.Fatalf("fish users need a fish command:\n%s", out)
+		}
+	})
 }
