@@ -33,8 +33,8 @@ var keySplitSelfDrillFn = verifyAll2Of3RecoveryPairs
 func buildHeirloomCards(shares [3]string) []heirloomCard {
 	places := []struct{ place, tip string }{
 		{"纸质笔记（放家里）", "手抄保存，不拍照不存网盘；单独 1 份无法解开任何东西。"},
-		{"最信任的家人或朋友", "电脑丢了时，这份加你手里另 1 份可运行 key-recover --s1 --s2 --dir 找回钥匙；记忆本身还需另有库文件夹的备份才打得开。"},
-		{"离线 U 盘或另一台常用设备", "3 份里任意保住 2 份即可找回钥匙（配合库备份打开记忆）；Studio 里的演练仅校验不写回。"},
+		{"最信任的家人或朋友", "电脑丢了时：这份＋你手里另 1 份＋库文件夹的备份，运行 key-recover --key 新钥匙文件路径 --s1 第一份 --s2 第二份 --dir 库文件夹 就能找回钥匙并打开记忆；没有库的备份，钥匙也找不回。"},
+		{"离线 U 盘或另一台常用设备", "3 份里任意保住 2 份，再加库文件夹的备份，就能找回钥匙并打开记忆（没有库备份连钥匙也找不回；Studio 里的演练仅校验不写回）。"},
 	}
 	out := make([]heirloomCard, 0, len(shares))
 	for i, sh := range shares {

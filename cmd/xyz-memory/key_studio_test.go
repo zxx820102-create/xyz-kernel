@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -44,6 +46,12 @@ func TestStudioKeySplitHeirloomCardsAndSelfDrill(t *testing.T) {
 		if c.Index != i+1 || c.Share != resp.Shares[i] {
 			t.Fatalf("card %d index/share mismatch: got %+v want share=%s", i, c, resp.Shares[i])
 		}
+	}
+	if !strings.Contains(resp.Cards[1].Tip, "--key") || !strings.Contains(resp.Cards[1].Tip, "没有库的备份") {
+		t.Fatalf("R64/R65: card 2 tip must include --key and vault backup requirement, got %q", resp.Cards[1].Tip)
+	}
+	if !strings.Contains(resp.Cards[2].Tip, "没有库备份") {
+		t.Fatalf("R65: card 3 tip must mention vault backup requirement, got %q", resp.Cards[2].Tip)
 	}
 
 	// Verify recovery endpoint also accepts cards[0] + cards[2] (simulating card #2 lost).
@@ -107,5 +115,9 @@ func TestStudioKeySplitRefusesToEmitSharesWhenSelfDrillFails(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("M3: expected 500 when self-drill fails, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if regexp.MustCompile(`[123]-[0-9a-f]{64}`).MatchString(body) || strings.Contains(body, `"shares"`) || strings.Contains(body, `"cards"`) {
+		t.Fatalf("M7: 500 error body leaked shares or cards: %s", body)
 	}
 }
