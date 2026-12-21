@@ -50,44 +50,6 @@ type suitcaseResult struct {
 	NextStep        string `json:"next_step"`
 }
 
-func parseSuitcase(args []string) (options, error) {
-	if len(args) == 0 || (args[0] != "pack" && args[0] != "restore") {
-		return options{}, errUsage
-	}
-	o := options{command: "suitcase", source: args[0]}
-	for i := 1; i < len(args); i++ {
-		if i+1 >= len(args) || args[i+1] == "" {
-			return options{}, errUsage
-		}
-		switch args[i] {
-		case "--key":
-			i++
-			o.key = args[i]
-		case "--dir":
-			i++
-			o.dir = args[i]
-		case "--out":
-			i++
-			o.out = args[i]
-		case "--in":
-			i++
-			o.in = args[i]
-		default:
-			return options{}, errUsage
-		}
-	}
-	if o.key == "" || o.dir == "" {
-		return options{}, errUsage
-	}
-	if o.source == "pack" && o.out == "" {
-		return options{}, errUsage
-	}
-	if o.source == "restore" && o.in == "" {
-		return options{}, errUsage
-	}
-	return o, nil
-}
-
 func containsKeyMaterial(data []byte, key [32]byte) bool {
 	if bytes.Contains(data, key[:]) {
 		return true
@@ -109,14 +71,17 @@ func isSafeSuitcaseMember(name string) bool {
 
 func packSuitcase(dir string, key [32]byte, outPath string) (suitcaseResult, error) {
 	if _, err := os.Stat(outPath); err == nil {
-		return suitcaseResult{}, fmt.Errorf("output suitcase already exists: %s (refusing to overwrite)", outPath)
+		return suitcaseResult{}, fmt.Errorf("输出箱子已存在，拒绝覆盖：%s / output suitcase already exists: %s (refusing to overwrite)", outPath, outPath)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".xyz-forget")); err == nil {
+		return suitcaseResult{}, errors.New("库里有一条删除还没做完，请先重跑 forget <ID> --yes 再打包 / unfinished forget (.xyz-forget) found; re-run forget <ID> --yes before packing")
 	}
 	vols, err := listVaultVolumes(dir)
 	if err != nil {
 		return suitcaseResult{}, err
 	}
 	if len(vols) == 0 {
-		return suitcaseResult{}, errors.New("no vol-*.xyze volumes found to pack")
+		return suitcaseResult{}, errors.New("没找到可打包的 vol-*.xyze 记忆卷 / no vol-*.xyze volumes found to pack")
 	}
 
 	var manifest suitcaseManifest
@@ -150,16 +115,18 @@ func packSuitcase(dir string, key [32]byte, outPath string) (suitcaseResult, err
 		blobs = append(blobs, suitcaseBlob{zipName: "vault/" + filepath.Base(v), raw: raw})
 	}
 
-	receiptPath := filepath.Join(dir, "forget-receipts.xyze")
-	if raw, err := os.ReadFile(receiptPath); err == nil && len(raw) > 0 {
-		if containsKeyMaterial(raw, key) {
-			return suitcaseResult{}, errors.New("refused: key material detected in receipt")
+	for _, rcName := range []string{"forget-receipts.xyze", "forget-receipts.jsonl"} {
+		receiptPath := filepath.Join(dir, rcName)
+		if raw, err := os.ReadFile(receiptPath); err == nil && len(raw) > 0 {
+			if containsKeyMaterial(raw, key) {
+				return suitcaseResult{}, errors.New("refused: key material detected in receipt")
+			}
+			sum := sha256.Sum256(raw)
+			manifest.Receipts = append(manifest.Receipts, suitcaseEntry{
+				Name: rcName, SHA256: hex.EncodeToString(sum[:]),
+			})
+			blobs = append(blobs, suitcaseBlob{zipName: "receipts/" + rcName, raw: raw})
 		}
-		sum := sha256.Sum256(raw)
-		manifest.Receipts = append(manifest.Receipts, suitcaseEntry{
-			Name: "forget-receipts.xyze", SHA256: hex.EncodeToString(sum[:]),
-		})
-		blobs = append(blobs, suitcaseBlob{zipName: "receipts/forget-receipts.xyze", raw: raw})
 	}
 
 	manBytes, err := json.MarshalIndent(manifest, "", "  ")
@@ -173,7 +140,7 @@ func packSuitcase(dir string, key [32]byte, outPath string) (suitcaseResult, err
 		Action: "pack", SuitcasePath: outPath, VaultDir: dir,
 		Volumes: len(manifest.Volumes), Receipts: len(manifest.Receipts),
 		TotalRecords: manifest.TotalRecords, KeyKeptSeparate: true,
-		NextStep: "钥匙未打入箱中：请用 key-split/key-recover 三张恢复卡或离线方式另行带去新电脑；还原后运行 xyz-memory studio --key FILE --dir DIR 打开。 / Key kept separate: transfer owner.key offline or via 2-of-3 key-split/key-recover; after restore run xyz-memory studio --key FILE --dir DIR.",
+		NextStep: "钥匙未打入箱中：新电脑若已有钥匙直接运行 suitcase restore --in 箱子 --key owner.key --dir 目录；若只有两张恢复卡，可运行 suitcase restore --in 箱子 --s1 卡1 --s2 卡2 --key owner.key --dir 目录一步还原。start 默认库在 <用户配置目录>/xyz-memory/vault，钥匙放旁边的 owner.key。 / Key kept separate: on the new machine run suitcase restore with --key (or --s1/--s2 --key to recover the key in one step). Default start vault is <UserConfigDir>/xyz-memory/vault with owner.key beside it.",
 	}, nil
 }
 
@@ -277,7 +244,28 @@ func readSuitcaseMembers(inPath string, key [32]byte) (suitcaseManifest, map[str
 	return man, files, nil
 }
 
+func validateSuitcaseManifestNames(man suitcaseManifest) error {
+	seenVol := make(map[string]bool, len(man.Volumes))
+	for _, v := range man.Volumes {
+		if !strings.HasPrefix(v.Name, "vol-") || !strings.HasSuffix(v.Name, ".xyze") || strings.Contains(v.Name, "/") || seenVol[v.Name] {
+			return fmt.Errorf("清单中的卷名不合法或重复：%s / invalid or duplicate volume name in manifest: %s", v.Name, v.Name)
+		}
+		seenVol[v.Name] = true
+	}
+	seenRc := make(map[string]bool, len(man.Receipts))
+	for _, rc := range man.Receipts {
+		if (rc.Name != "forget-receipts.xyze" && rc.Name != "forget-receipts.jsonl") || seenRc[rc.Name] {
+			return fmt.Errorf("清单中的回执名不合法或重复：%s / invalid or duplicate receipt name in manifest: %s", rc.Name, rc.Name)
+		}
+		seenRc[rc.Name] = true
+	}
+	return nil
+}
+
 func stageSuitcaseFiles(man suitcaseManifest, files map[string][]byte, key [32]byte, stageDir string) ([]string, int, error) {
+	if err := validateSuitcaseManifestNames(man); err != nil {
+		return nil, 0, err
+	}
 	var stagedNames []string
 	totalRecs := 0
 	for _, v := range man.Volumes {
@@ -349,33 +337,20 @@ func restoreSuitcase(inPath string, key [32]byte, dstDir string) (suitcaseResult
 	if err := core.MkdirPrivate(dstDir); err != nil {
 		return suitcaseResult{}, err
 	}
+	var moved []string
 	for _, name := range stagedNames {
 		if err := os.Rename(filepath.Join(stageDir, name), filepath.Join(dstDir, name)); err != nil {
+			for i := len(moved) - 1; i >= 0; i-- {
+				_ = os.Rename(filepath.Join(dstDir, moved[i]), filepath.Join(stageDir, moved[i]))
+			}
 			return suitcaseResult{}, err
 		}
+		moved = append(moved, name)
 	}
 	return suitcaseResult{
 		Action: "restore", SuitcasePath: inPath, VaultDir: dstDir,
 		Volumes: len(man.Volumes), Receipts: len(man.Receipts),
 		TotalRecords: totalRecs, KeyKeptSeparate: true,
-		NextStep: "已全部验签还原：运行 xyz-memory studio --key FILE --dir " + dstDir + " 打开；若包含遗忘回执可用 forget --verify-receipt 核对。 / Restored & verified: open with xyz-memory studio --key FILE --dir " + dstDir + ".",
+		NextStep: "已核对每卷哈希与条数并还原：运行 xyz-memory studio --key FILE --dir " + dstDir + " 打开（放进 <用户配置目录>/xyz-memory/vault 后可直接 xyz-memory start）。 / Checked hashes & counts and restored: open with xyz-memory studio --key FILE --dir " + dstDir + ".",
 	}, nil
-}
-
-func runSuitcaseWithKey(o options, key [32]byte, out io.Writer) error {
-	var (
-		res suitcaseResult
-		err error
-	)
-	if o.source == "pack" {
-		res, err = packSuitcase(o.dir, key, o.out)
-	} else {
-		res, err = restoreSuitcase(o.in, key, o.dir)
-	}
-	if err != nil {
-		return err
-	}
-	enc := json.NewEncoder(out)
-	enc.SetIndent("", "  ")
-	return enc.Encode(res)
 }

@@ -39,7 +39,7 @@ func TestSuitcasePackRestoreWithReceiptsAndNoKeyLeak(t *testing.T) {
 	if err != nil {
 		t.Fatalf("packSuitcase failed: %v", err)
 	}
-	if resPack.Volumes != 2 || resPack.Receipts != 1 || resPack.TotalRecords != 2 || !strings.Contains(resPack.NextStep, "key-split") {
+	if resPack.Volumes != 2 || resPack.Receipts != 1 || resPack.TotalRecords != 2 || !strings.Contains(resPack.NextStep, "suitcase restore") {
 		t.Fatalf("unexpected pack result: %+v", resPack)
 	}
 
@@ -141,18 +141,132 @@ func TestSuitcaseFailurePreservesExistingOutAndEmptyDest(t *testing.T) {
 		t.Fatalf("expected error on tampered record count")
 	}
 
-	// M1 & M6: zip containing .key or path traversal must reject.
-	for _, badName := range []string{"vault/owner.key", "../escape.xyze"} {
-		badZip := filepath.Join(root, "bad-"+filepath.Base(badName)+".zip")
-		f, _ := os.Create(badZip)
-		zw := zip.NewWriter(f)
-		w, _ := zw.Create(badName)
-		_, _ = w.Write([]byte("bad"))
-		_ = zw.Close()
-		_ = f.Close()
-		if _, err := restoreSuitcase(badZip, key, filepath.Join(root, "dst-bad-"+filepath.Base(badName))); err == nil {
-			t.Fatalf("expected rejection for malicious entry %s", badName)
+	// M1, M6, M12, M14: single-violation suitcases that STILL carry a valid manifest.json (anti-R60)!
+	addExtraZipEntry := func(srcZip, dstZip, entryName string, payload []byte) {
+		zr, _ := zip.OpenReader(srcZip)
+		defer zr.Close()
+		out, _ := os.Create(dstZip)
+		zw := zip.NewWriter(out)
+		for _, f := range zr.File {
+			rc, _ := f.Open()
+			var buf bytes.Buffer
+			_, _ = buf.ReadFrom(rc)
+			_ = rc.Close()
+			w, _ := zw.Create(f.Name)
+			_, _ = w.Write(buf.Bytes())
 		}
+		w, _ := zw.Create(entryName)
+		_, _ = w.Write(payload)
+		_ = zw.Close()
+		_ = out.Close()
+	}
+
+	// M1: valid suitcase + extra .key file -> must reject.
+	zipM1 := filepath.Join(root, "m1.zip")
+	addExtraZipEntry(goodZip, zipM1, "vault/extra.key", []byte("not-key-bytes"))
+	if _, err := restoreSuitcase(zipM1, key, filepath.Join(root, "dst-m1")); err == nil {
+		t.Fatalf("M1: expected rejection for .key entry inside valid suitcase")
+	}
+
+	// M6: valid suitcase + path traversal entry -> must reject.
+	zipM6 := filepath.Join(root, "m6.zip")
+	addExtraZipEntry(goodZip, zipM6, "../escape.xyze", []byte("x"))
+	if _, err := restoreSuitcase(zipM6, key, filepath.Join(root, "dst-m6")); err == nil {
+		t.Fatalf("M6: expected rejection for path traversal entry inside valid suitcase")
+	}
+
+	// M12: valid suitcase + renamed file containing raw key bytes -> must reject on restore!
+	zipM12 := filepath.Join(root, "m12.zip")
+	addExtraZipEntry(goodZip, zipM12, "vault/disguised.bin", key[:])
+	if _, err := restoreSuitcase(zipM12, key, filepath.Join(root, "dst-m12")); err == nil {
+		t.Fatalf("M12: expected rejection for hidden key bytes on restore")
+	}
+
+	// Duplicate volume name in manifest must be rejected before renaming (R22).
+	zipDup := filepath.Join(root, "dup.zip")
+	mutateZipManifest(t, goodZip, zipDup, func(m *suitcaseManifest) {
+		m.Volumes = append(m.Volumes, m.Volumes[0])
+		m.TotalRecords += m.Volumes[0].Records
+	})
+	dstDup := filepath.Join(root, "dst-dup")
+	_ = os.MkdirAll(dstDup, 0o700)
+	if _, err := restoreSuitcase(zipDup, key, dstDup); err == nil {
+		t.Fatalf("expected error on duplicate volume name in manifest")
+	}
+	if entries, _ := os.ReadDir(dstDup); len(entries) != 0 {
+		t.Fatalf("duplicate manifest left partial files: %v", entries)
+	}
+}
+
+func TestSuitcasePendingForgetLegacyReceiptAndTwoSharesCLIRestore(t *testing.T) {
+	root := t.TempDir()
+	srcDir := filepath.Join(root, "src")
+	_ = os.MkdirAll(srcDir, 0o700)
+	keyPath := filepath.Join(root, "owner.key")
+	if err := initialize(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r1 := makeRecord("text", hex.EncodeToString(make([]byte, 32)), "p1", "note", "新电脑两张卡恢复实测")
+	if _, err := ingestRecords(srcDir, key, []record{r1}, maxRecords, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// Unfinished forget (.xyz-forget) MUST block pack.
+	pending := filepath.Join(srcDir, ".xyz-forget")
+	_ = os.MkdirAll(pending, 0o700)
+	if _, err := packSuitcase(srcDir, key, filepath.Join(root, "blocked.zip")); err == nil {
+		t.Fatalf("expected pack refusal when .xyz-forget exists")
+	}
+	_ = os.RemoveAll(pending)
+
+	// Legacy forget-receipts.jsonl MUST be packed and restored alongside volumes.
+	if err := os.WriteFile(filepath.Join(srcDir, "forget-receipts.jsonl"), []byte(`{"id":"abc"}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Full CLI pack + CLI restore using ONLY suitcase + 2 shares (--s1 --s2) on a new machine!
+	zipPath := filepath.Join(root, "cli-move.zip")
+	var outPack bytes.Buffer
+	if err := run([]string{"suitcase", "pack", "--key", keyPath, "--dir", srcDir, "--out", zipPath}, strings.NewReader(""), &outPack, false, false); err != nil {
+		t.Fatalf("CLI suitcase pack failed: %v", err)
+	}
+	shares, err := splitKey2Of3(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newDir := filepath.Join(root, "new-machine-vault")
+	newKeyPath := filepath.Join(root, "new-owner.key")
+	var outRest bytes.Buffer
+	if err := run([]string{"suitcase", "restore", "--in", zipPath, "--dir", newDir, "--s1", shares[0], "--s2", shares[2], "--key", newKeyPath}, strings.NewReader(""), &outRest, false, false); err != nil {
+		t.Fatalf("CLI suitcase restore with 2 shares failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(newDir, "forget-receipts.jsonl")); err != nil {
+		t.Fatalf("legacy forget-receipts.jsonl missing after restore: %v", err)
+	}
+	recKey, err := loadKey(newKeyPath)
+	if err != nil || recKey != key {
+		t.Fatalf("recovered key mismatch: err=%v", err)
+	}
+	st, err := vaultStatsDir(newDir, recKey)
+	if err != nil || st.Total != 1 {
+		t.Fatalf("new-machine vault stats mismatch: total=%d err=%v", st.Total, err)
+	}
+
+	// R56: help suitcase works cleanly.
+	var outHelp bytes.Buffer
+	if err := run([]string{"help", "suitcase"}, strings.NewReader(""), &outHelp, false, false); err != nil {
+		t.Fatalf("help suitcase failed: %v", err)
+	}
+	if !strings.Contains(outHelp.String(), "suitcase pack") || !strings.Contains(outHelp.String(), "suitcase restore") {
+		t.Fatalf("unexpected help suitcase output: %q", outHelp.String())
+	}
+	// Bad args return usage error cleanly.
+	if _, err := parseSuitcase([]string{"bad"}); err == nil {
+		t.Fatalf("expected usage error on invalid suitcase subcommand")
 	}
 }
 
