@@ -4,6 +4,17 @@ All notable changes to `xyz-kernel` are documented here.
 
 ## [Unreleased]
 
+### Changed
+- **导入 ChatGPT / Claude 官方导出时保留时间、对话标题、会话**（`cmd/xyz-memory/direct_parsers.go`、`records.go`；坑 PIT-S1221-02）：记录多了三个可选键 `time`（UTC，精确到秒）、`title`、`conv`，只有导出里真有才写，不猜；同一段对话按写下的先后排。`id` 的算法没变。日期窗和同分排序对有 `time` 的记录按它自己的时间算，没有的仍按卷封存时间。搜索结果带 `title`、`conv`。
+- **重导同一个文件会给旧记录补上时间和标题**：同一 id 的两份只要六个固定键相等、可选键不互相矛盾就合并；补的内容写进一个新卷，旧卷不动；Studio 回报 `enriched`。六个固定键对不上仍报冲突。
+- **Studio 和 `import-folder` 认 ChatGPT 官方 `.zip`**（`export_zip.go`；PIT-S1221-04/05）：只解出 `conversations*.json`，条目 ≤ 10 万、单个文件 ≤ 128 MB、合计 ≤ 1 GB（按实际读到的字节算）。Studio 单次上限 8 → 64 MB，超限回 413 并写明上限和命令行办法；`import-folder` 不再悄悄跳过大文件。
+- **搜索封顶时明说「只显示前 N 条」**（PIT-S1221-06）。`total` 仍是库里总条数，`matched` 是命中数。
+
+### 已知限制
+- **带 `time`/`title`/`conv` 的卷，旧版 xyz-memory 和 `scripts/memory/memory_import.py` 读不了**（旧版只认六个键）。要退回旧版，先别导入 ChatGPT/Claude 导出，或留一份旧版的备份。`memory_import.py` 仍不写时间。
+- 导出里每次的对话序号会变，所以「这次导出」和「下次导出」里同一句话可能得到不同的 id、被存成两条；这不是这次改的。
+- 对话标题还不参与搜索，只随结果显示。
+
 ### Added
 - **Search with context, date windows and neighbours (`cmd/xyz-memory/`)**: new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. Dates mean when a record entered the vault (the volume's sealed time in its name), not when it was first written; alpha.2/3 volumes have no time and are reported as left out of a date window, never guessed. MCP search is unchanged (mainline limits only: 10 per call, short queries refused; no new parameters).
 

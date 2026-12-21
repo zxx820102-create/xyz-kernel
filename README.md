@@ -199,6 +199,7 @@ For batch folder import or structured ChatGPT/Claude ZIP exports:
 # Batch-import a local folder of notes or JSONL sessions into auto-sharded encrypted volumes
 ./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
 
+# An official ChatGPT .zip can go into the folder as is (or into Studio, up to 64 MB); each message keeps its time and conversation title
 # Preview & pipe official ChatGPT/Claude/Codex/Claude-Code exports (see scripts/memory/README.md)
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
@@ -271,7 +272,7 @@ xyz-kernel/
 
 | Area | Verified Today | Current Boundary / Experimental |
 | :--- | :--- | :--- |
-| **Encrypted Local Memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, exact + offline bilingual fuzzy/semantic recall, 5-source dedup, loopback Studio UI & read-only MCP | Large ZIP exports use `scripts/memory/memory_import.py`; deep embedding models optional later |
+| **Encrypted Local Memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, exact + offline bilingual fuzzy/semantic recall, 5-source dedup, loopback Studio UI & read-only MCP | An official ChatGPT ZIP imports directly (time and title kept); ZIP exports from other platforms use `scripts/memory/memory_import.py`; deep embedding models optional later |
 | **Portable `.xyz` v2.0 Capsules** | Bit-for-bit verified across Go, Python, zero-crate Rust, and Browser Web Crypto + Ed25519 signatures | External trust/PKI key distribution is left to the user or team |
 | **Multi-Agent & P2P Safety** | Frozen-ancestor CoW conflict detection, durable ledger idempotency, CRDT concurrent care offers, integer-unit escrow | Large-scale WAN federation & real-human pilot trials still ahead |
 | **Self-Evolution (`JEPA`, `ControlledAB`, `Tri-Spiral`)** | Online transition updates, frozen-baseline drift checks, honest A/B rejection when slower, privacy-gated wisdom promotion | Offline/synthetic workloads only; local benchmarks never auto-deploy |
