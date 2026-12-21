@@ -48,7 +48,7 @@ type forgottenSet struct {
 	idKey, legacyKey []byte
 	tags             map[string]bool
 	// covered: IDs whose forget listed the volumes it rewrote (staleVols).
-	covered, staleVols map[string]bool
+	covered, staleVols, unlisted map[string]bool
 }
 
 func newForgottenSet(key [32]byte, rows []forgetReceipt, fv forgetVolumes) *forgottenSet {
@@ -56,7 +56,10 @@ func newForgottenSet(key [32]byte, rows []forgetReceipt, fv forgetVolumes) *forg
 		return nil
 	}
 	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), tags: map[string]bool{},
-		covered: map[string]bool{}, staleVols: map[string]bool{}}
+		covered: map[string]bool{}, staleVols: map[string]bool{}, unlisted: map[string]bool{}}
+	for _, t := range fv.Unlisted {
+		s.unlisted[t] = true
+	}
 	for _, t := range fv.IDs {
 		s.covered[t] = true
 	}
@@ -87,9 +90,14 @@ func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 }
 
 // covers reports whether id's forget listed the volumes it rewrote. Such an
-// ID may be saved again; IDs forgotten by older builds have no list.
+// ID may be saved again; IDs forgotten by older builds have no list, nor do
+// those saved again by hand after such a forget (unlisted).
 func (s *forgottenSet) covers(id string) bool {
-	return s != nil && s.covered[childTag(s.idKey, id)]
+	if s == nil {
+		return false
+	}
+	tag := childTag(s.idKey, id)
+	return s.covered[tag] && !s.unlisted[tag]
 }
 
 // hides reports whether a copy of a forgotten id in one volume file stays

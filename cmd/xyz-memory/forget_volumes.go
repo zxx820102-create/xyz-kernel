@@ -14,6 +14,9 @@ import (
 type forgetVolumes struct {
 	IDs     []string `json:"id_hmac_sha256"`
 	Volumes []string `json:"volume_sha256"`
+	// Unlisted: IDs saved again by hand after an older build forgot them. Their
+	// earlier copies are in no list, so a later forget still hides them everywhere.
+	Unlisted []string `json:"unlisted_id_hmac_sha256,omitempty"`
 }
 
 func readForgetVolumes(dir string, key [32]byte) (forgetVolumes, error) {
@@ -26,7 +29,7 @@ func readForgetVolumes(dir string, key [32]byte) (forgetVolumes, error) {
 	if err != nil || !canonicalReceipt(raw, &fv) {
 		return fv, errPrivate
 	}
-	for _, s := range slices.Concat(fv.IDs, fv.Volumes) {
+	for _, s := range slices.Concat(fv.IDs, fv.Volumes, fv.Unlisted) {
 		if !digest.MatchString(s) {
 			return fv, errPrivate
 		}
@@ -59,9 +62,14 @@ func recordForgetVolumes(dir string, key [32]byte, id string, paths []string, ta
 			fv.Volumes = append(fv.Volumes, sum)
 		}
 	}
+	return writeForgetVolumes(dir, key, fv)
+}
+
+func writeForgetVolumes(dir string, key [32]byte, fv forgetVolumes) error {
 	slices.Sort(fv.IDs)
 	slices.Sort(fv.Volumes)
-	fv.IDs, fv.Volumes = slices.Compact(fv.IDs), slices.Compact(fv.Volumes)
+	slices.Sort(fv.Unlisted)
+	fv.IDs, fv.Volumes, fv.Unlisted = slices.Compact(fv.IDs), slices.Compact(fv.Volumes), slices.Compact(fv.Unlisted)
 	raw, err := json.Marshal(fv)
 	if err != nil || len(raw) > maxJSON {
 		return errPublish

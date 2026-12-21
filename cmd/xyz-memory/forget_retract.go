@@ -9,6 +9,24 @@ import (
 	"path/filepath"
 )
 
+// markUnlisted records IDs whose earlier copies no list names (see forgetVolumes).
+func markUnlisted(dir string, key [32]byte, known *forgottenSet, ids []string) error {
+	fv, err := readForgetVolumes(dir, key)
+	if err != nil {
+		return err
+	}
+	n := len(fv.Unlisted)
+	for _, id := range ids {
+		if !known.covers(id) {
+			fv.Unlisted = append(fv.Unlisted, receiptTag(key, "id", id))
+		}
+	}
+	if len(fv.Unlisted) == n {
+		return nil
+	}
+	return writeForgetVolumes(dir, key, fv)
+}
+
 // retractForget removes ids from the deletion receipt after the owner saved a
 // forgotten sentence again by hand. Format kept; with no row left the file is
 // removed, since an empty receipt file reads as damaged.
@@ -29,6 +47,12 @@ func retractForget(dir string, key [32]byte, ids []string) error {
 	rows, err := readForgetReceipts(dir, key)
 	if err != nil || len(rows) == 0 {
 		return err
+	}
+	// Marker first: a crash between the two steps leaves a harmless extra mark.
+	if known, err := loadForgotten(dir, key); err == nil {
+		if err := markUnlisted(dir, key, known, ids); err != nil {
+			return err
+		}
 	}
 	cur, old := filepath.Join(dir, forgetReceiptFile), filepath.Join(dir, legacyReceiptFile)
 	_, curErr := os.Lstat(cur)
