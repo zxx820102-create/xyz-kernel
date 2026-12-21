@@ -74,6 +74,7 @@ const I18N = {
     copy: '复制选中的内容',
     wisdom: '复制成经验摘要',
     failed: '复制成避坑摘要',
+    experience: '复制成经验卡（表格）',
     clear: '取消勾选',
     forgetOne: s => '忘记这条：' + s,
     forgetAsk: s => '要忘记的是这一条：「' + s + '」\n\n',
@@ -159,6 +160,7 @@ const I18N = {
     copy: 'Copy selected',
     wisdom: 'Copy as lesson summary',
     failed: 'Copy as pitfall summary',
+    experience: 'Copy as experience card (table)',
     clear: 'Clear selection',
     forgetOne: s => 'Forget: ' + s,
     forgetAsk: s => 'You are about to forget: "' + s + '"\n\n',
@@ -240,6 +242,7 @@ function applyLang() {
   $('copyBtn').textContent = t.copy;
   $('wisdomBtn').textContent = t.wisdom;
   $('failedBtn').textContent = t.failed;
+  $('experienceBtn').textContent = t.experience;
   $('clearBtn').textContent = t.clear;
   updateBar();
 }
