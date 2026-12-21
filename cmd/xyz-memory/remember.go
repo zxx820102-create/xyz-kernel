@@ -45,7 +45,8 @@ func parseRemember(args []string) (options, error) {
 }
 
 // runRemember saves one note with the same two steps as the Studio note box:
-// parseDirectInput("text", "note.md", …) and then ingestRecordsToDir.
+// parseDirectInput("text", "note.md", …) and then ingestRecords. Typing a
+// forgotten sentence again is the one way back in; batch paths never do it.
 func runRemember(o options, stdin io.Reader, out io.Writer) error {
 	raw := []byte(o.text)
 	if o.text == "-" {
@@ -75,10 +76,14 @@ func runRemember(o options, stdin io.Reader, out io.Writer) error {
 	if err != nil {
 		return errRememberSize
 	}
-	added, _, _, err := ingestRecordsToDir(o.dir, key, rows, maxRecords)
+	res, err := ingestRecords(o.dir, key, rows, maxRecords, true)
 	if err != nil {
 		return err
 	}
+	if len(res.Resaved) > 0 {
+		warn(resavedNotice)
+	}
+	added := res.Added
 	if added == 0 {
 		_, err = fmt.Fprintln(out, "这段已经记过，没有重复记。 / Already saved; nothing new was added.")
 	} else {

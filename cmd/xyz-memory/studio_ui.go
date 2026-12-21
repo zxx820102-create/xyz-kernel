@@ -117,21 +117,6 @@ const studioMarkup = `<!doctype html>
     <input type="file" id="file" hidden />
     <textarea id="note" aria-label="要记下的内容" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
     <div class="row">
-      <select id="src" aria-label="这段内容来自哪里">
-        <option value="text">Notes / 笔记摘录</option>
-        <option value="chatgpt">ChatGPT</option>
-        <option value="claude">Claude</option>
-        <option value="deepseek">DeepSeek</option>
-        <option value="kimi">Kimi</option>
-        <option value="qwen">Qwen / 通义千问</option>
-        <option value="doubao">Doubao / 豆包</option>
-        <option value="glm">GLM / 智谱</option>
-        <option value="gemini">Gemini</option>
-        <option value="grok">Grok</option>
-        <option value="muse">Muse</option>
-        <option value="codex">Codex</option>
-        <option value="claude-code">Claude Code</option>
-      </select>
       <button class="primary" id="saveBtn">存到这台电脑里</button>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>

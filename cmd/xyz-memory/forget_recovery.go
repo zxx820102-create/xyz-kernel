@@ -174,6 +174,10 @@ func checkForgetStage(stage string) error {
 		if !e.Type().IsRegular() {
 			return errPrivate
 		}
+		// Finder and AppleDouble litter, not ours; the final RemoveAll discards it.
+		if n == ".DS_Store" || strings.HasPrefix(n, "._") {
+			continue
+		}
 		if n == forgetPlanFile || n == forgetReceiptFile || n == legacyReceiptFile || forgetVolumeName(n) || strings.HasPrefix(n, "."+legacyReceiptFile+".tmp-") {
 			continue
 		}

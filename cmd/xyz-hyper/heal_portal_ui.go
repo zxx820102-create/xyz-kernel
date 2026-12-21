@@ -322,7 +322,7 @@ document.querySelectorAll('input[name="vis"]').forEach(el => {
     const pub = document.querySelector('input[name="vis"]:checked').value === 'pub';
     document.getElementById('visHint').textContent = pub
       ? '当前：放进本机星愿海，可供持本机令牌者查看与互助'
-      // 措辞 Zack 12-20 13:07 定稿
+      // 措辞已定稿（私密愿边界说明）
       : '当前：私密愿不进入星愿海，只会交给运行这个页面的程序保存；开了局域网模式时，那个程序可能在另一台机器上，而且是明文传输';
   });
 });

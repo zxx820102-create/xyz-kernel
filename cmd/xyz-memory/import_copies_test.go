@@ -24,7 +24,7 @@ func TestOrderKeepsTwoCopiesOfOneConversationApart(t *testing.T) {
 	}
 	a, b := build(zeroSHA, "cg:0:"), build(shaB, "cg:1:")
 	vol1, vol2 := filepath.Join("v", "a.vol"), filepath.Join("v", "b.vol")
-	snap, err := buildVaultSnapshot([]string{vol1, vol2}, map[string]cachedVol{vol1: {rows: a}, vol2: {rows: b}})
+	snap, err := buildVaultSnapshot([]string{vol1, vol2}, map[string]cachedVol{vol1: {rows: a}, vol2: {rows: b}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
