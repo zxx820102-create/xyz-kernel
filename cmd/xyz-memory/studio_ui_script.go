@@ -17,6 +17,12 @@ const I18N = {
     betaFirst: '先读上面的内测说明，点「我知道这是内测」，才能存。',
     betaOk: '好的，现在可以存了。内测说明会一直留在上面。',
     more: '更多（给懂电脑的人）',
+    stopBtn: '安全关闭',
+    stopTitle: '安全关闭本机记忆室：正在写的东西会先写完',
+    stopped: '已关闭',
+    stopConfirm: '要关闭本机记忆室吗？正在导入的会先写完再关。关了以后，这个页面就打不开了，要重新启动才能再用。',
+    stopFail: '没关成：',
+    stopNoReply: '没连上本机记忆室，不确定有没有关掉。请回到启动它的地方看一眼。',
     connectAI: '连接我的 AI',
     connectAITitle: '接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
     copyAICfg: '复制 MCP 配置 JSON',
@@ -103,6 +109,12 @@ const I18N = {
     betaFirst: 'Read the beta note above and press "I understand this is a beta" before saving.',
     betaOk: 'OK, you can save now. The beta note stays at the top.',
     more: 'More (for tech-savvy helpers)',
+    stopBtn: 'Stop',
+    stopTitle: 'Stop Studio safely: anything being written is finished first',
+    stopped: 'Stopped',
+    stopConfirm: 'Stop Studio? An import that is running is finished first. After that this page stops working until you start Studio again.',
+    stopFail: 'Not stopped: ',
+    stopNoReply: 'Could not reach Studio, so it is not certain it stopped. Please look at the place where you started it.',
     connectAI: 'Connect My AI',
     connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
     copyAICfg: 'Copy MCP Config JSON',
@@ -186,6 +198,7 @@ let lang = (function() {
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
 let activeSrc = '', aroundId = '', selected = new Set(), forgetVersion = 0;
+let studioStopped = false; // set once the server confirmed it is stopping
 let betaAck = false; // page memory only: asked again every time the page opens (RED P0-2)
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
@@ -200,6 +213,8 @@ function applyLang() {
   $('tBeta').textContent = t.beta;
   $('betaAckBtn').textContent = t.betaAck;
   $('moreBtn').textContent = t.more;
+  $('stopStudioBtn').textContent = studioStopped ? t.stopped : t.stopBtn;
+  $('stopStudioBtn').title = t.stopTitle;
   $('tSub').textContent = t.sub;
   $('connectAIBtn').textContent = t.connectAI;
   $('tConnectAI').textContent = t.connectAITitle;
