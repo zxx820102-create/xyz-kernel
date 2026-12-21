@@ -59,6 +59,13 @@ func (r ingestResult) blockedNotice(v vaultRef) string {
 		r.Blocked, progName, v.flags(), r.Blocked, progName, v.flags())
 }
 
+// 候选措辞，待 Zack 定。The preview of forgetting a copy that is hidden in an old volume.
+func forgottenCopyPreview(id string, vols []string, v vaultRef) string {
+	names := strings.Join(vols, "、")
+	return fmt.Sprintf("id=%s\n这条已经忘记过，但旧卷 %s 里还留着一份（读的时候不显示）。继续删会把它从旧卷里永久删除，没法撤销；如果这句是你之后自己重新记下的，也会一起删掉。想找回它，请先不要删，亲手运行 %s remember \"那句话\"%s 记一次。 / This memory was already forgotten, but an old volume (%s) still holds a copy (it is not shown). Going on deletes it from that volume permanently and cannot be undone; if you saved the sentence again yourself later, that copy goes too. To get it back, do not delete: run %s remember \"the sentence\"%s once yourself.\n%s\n",
+		id, names, progName, v.flags(), names, progName, v.flags(), forgetWarning)
+}
+
 // terminalNotice is for the owner's own terminal, so it may name IDs.
 func (r vaultSearchResult) terminalNotice(v vaultRef) string {
 	var b strings.Builder

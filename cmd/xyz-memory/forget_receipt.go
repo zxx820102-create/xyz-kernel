@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -54,6 +55,10 @@ func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
+	return newForgottenSet(key, rows), nil
+}
+
+func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
 	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), tags: map[string]bool{}}
 	for _, r := range rows {
 		if r.IDMAC != "" {
@@ -62,7 +67,7 @@ func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 			s.tags["legacy:"+r.LegacyMAC] = true
 		}
 	}
-	return s, nil
+	return s
 }
 
 func (s *forgottenSet) has(id string) bool {
@@ -144,12 +149,19 @@ func readForgetReceipts(dir string, key [32]byte) ([]forgetReceipt, error) {
 	return rows, nil
 }
 
+// errReceiptUnreadable pauses a forget that keeps a receipt. --no-receipt does not read it.
+// 候选措辞，待 Zack 定。
+var errReceiptUnreadable = errors.New("删除回执（forget-receipts.xyze）读不出来，所以带回执的 forget 先不做，什么都没改。要继续删：在同一条命令后面加 --no-receipt（不留回执，也不碰原来的回执）。 / The deletion receipt (forget-receipts.xyze) cannot be read, so forget with a receipt is paused and nothing changed. To go on deleting, run the same command with --no-receipt (no receipt is kept, and the old one is not touched).")
+
 func stageForgetReceipt(dir, stage string, key [32]byte, id string) error {
 	rows, err := readForgetReceipts(dir, key)
 	if err != nil {
-		return err
+		return errReceiptUnreadable
 	}
-	rows = append(rows, forgetReceipt{IDMAC: receiptTag(key, "id", id), Time: time.Now().UTC().Format(time.RFC3339Nano)})
+	// Clearing a hidden copy of an ID already forgotten keeps its one row.
+	if !newForgottenSet(key, rows).has(id) {
+		rows = append(rows, forgetReceipt{IDMAC: receiptTag(key, "id", id), Time: time.Now().UTC().Format(time.RFC3339Nano)})
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	for _, row := range rows {
