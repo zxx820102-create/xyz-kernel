@@ -1,4 +1,4 @@
-"""Five synthetic exports → isolated XYZE files → one private, deduplicated view.
+"""Eight synthetic exports → isolated XYZE files → one private, deduplicated view.
 Runs offline on Unix. The only fixture texts are created in this process.
 """
 import json
@@ -38,6 +38,19 @@ def samples(d):
     e.write_text(json.dumps({"type": "assistant", "uuid": "q", "message": {
         "role": "assistant", "content": [{"type": "text", "text": SENTINEL}]}}) + "\n", "utf-8")
     yield "claude-code", e
+    ds = d / "deepseek.json"
+    ds.write_text(json.dumps([{"id": "oral", "mapping": {"q": {"parent": None, "message": {
+        "fragments": [{"type": "REQUEST", "content": SENTINEL}]}}}}]), "utf-8")
+    yield "deepseek", ds
+    km = d / "kimi.json"
+    km.write_text(json.dumps([{"chat_id": "oral", "messages": [
+        {"id": "q", "role": "user", "content": SENTINEL}]}]), "utf-8")
+    yield "kimi", km
+    qw = d / "qwen.json"
+    qw.write_text(json.dumps([{"id": "oral", "chat": {"history": {"messages": {
+        "q": {"id": "q", "parentId": None, "role": "assistant", "content_list": [
+            {"phase": "answer", "content": SENTINEL}]}}}}}]), "utf-8")
+    yield "qwen", qw
     f = d / "selected.md"
     f.write_text(SENTINEL, "utf-8")
     yield "text", f
@@ -76,20 +89,21 @@ def main(d):
         cli("verify", "--key", other, "--in", path, refused=True)
         capsules.append(path)
         print("PASS", platform, "preview=1, sealed=1, wrong-key rejected")
+    total = len(capsules)
     cur = capsules[0]
     for i, f in enumerate(capsules[1:] + [capsules[0]], 2):
         merged = d / ("derived-%d.xyze" % i)
         cli("merge", "--key", key, "--in", cur, "--with", f, "--out", merged,
-            expected=min(i, 5))
+            expected=min(i, total))
         cur = merged
-    cli("verify", "--key", key, "--in", cur, expected=5)
+    cli("verify", "--key", key, "--in", cur, expected=total)
     cli("list", "--key", key, "--in", cur, refused=True)
     altered = bytearray(cur.read_bytes())
     altered[-1] ^= 1
     damaged = d / "altered.xyze"
     damaged.write_bytes(altered)
     cli("verify", "--key", key, "--in", damaged, refused=True)
-    print("PASS 5 distinct origins, duplicate reimport unchanged, edited capsule rejected")
+    print("PASS %d distinct origins, duplicate reimport unchanged, edited capsule rejected" % total)
 
 
 if __name__ == "__main__":
