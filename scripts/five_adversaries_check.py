@@ -54,7 +54,9 @@ def run_five_adversaries(binary: Path) -> dict[str, str]:
         env = os.environ.copy()
         env["HOME"] = td
         env["USERPROFILE"] = td
+        env["XDG_CONFIG_HOME"] = os.path.join(td, "xdg-config")
         env["XDG_DATA_HOME"] = os.path.join(td, "xdg-data")
+        env["AppData"] = os.path.join(td, "AppData")
         for proxy_var in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
             env.pop(proxy_var, None)
         env["NO_PROXY"] = "*"
