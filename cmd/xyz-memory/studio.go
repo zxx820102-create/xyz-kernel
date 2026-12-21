@@ -84,12 +84,23 @@ func requireStudioAuth(w http.ResponseWriter, r *http.Request, method, token str
 	return true
 }
 
+// studioSameOrigin is the Origin half of the gate, for every POST route.
+// A browser always sends Origin on a cross-site POST ("null" included), so a
+// foreign or null Origin is refused; no Origin means a non-browser client
+// (curl, the MCP bridge), which still needs the token.
+func studioSameOrigin(w http.ResponseWriter, r *http.Request) bool {
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 // A page on another local port shares the Studio cookie (SameSite ignores
 // ports). Writes therefore require a same-origin Origin when one is sent and an
 // application/json body, which a cross-origin page cannot send without CORS.
 func studioSameOriginJSON(w http.ResponseWriter, r *http.Request) bool {
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
-		http.Error(w, "forbidden", http.StatusForbidden)
+	if !studioSameOrigin(w, r) {
 		return false
 	}
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -249,7 +260,7 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 
 func handleStudioSelection(mu *sync.Mutex, dir string, key [32]byte, token string, fn func(string, [32]byte, []string) (string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodPost, token) {
+		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOrigin(w, r) {
 			return
 		}
 		var req struct {
