@@ -283,7 +283,12 @@ func forgetLikeOlderBuild(t *testing.T, f forgetFixture, id string) {
 	}
 	sum := sha256.Sum256([]byte(id))
 	line := `{"id_sha256":"` + hex.EncodeToString(sum[:]) + `","time":"2026-01-01T00:00:00Z"}` + "\n"
-	if err := os.WriteFile(filepath.Join(f.dir, legacyReceiptFile), []byte(line), 0o600); err != nil {
+	rf, err := os.OpenFile(filepath.Join(f.dir, legacyReceiptFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rf.Close()
+	if _, err := rf.WriteString(line); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -335,5 +340,46 @@ func TestForgetOlderBuildRememberFails(t *testing.T) {
 	}
 	if s, _ := vaultStatsDir(f.dir, f.key); s.Total != 3 {
 		t.Fatalf("total=%d", s.Total)
+	}
+}
+
+// Following the hint to run forget again on an ID an older build forgot must
+// not turn "always hidden" into "hidden only in the copies listed": a still
+// older copy put back afterwards stays hidden.
+func TestForgetAgainOnOlderBuildIDKeepsHidingEarlierCopies(t *testing.T) {
+	f := newForgetFixture(t)
+	a, b := f.rows[0], f.rows[1]
+	read := func() []byte {
+		raw, err := os.ReadFile(f.volumes(t)[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	earliest := read()
+	forgetLikeOlderBuild(t, f, b["id"])
+	middle := read()
+	forgetLikeOlderBuild(t, f, a["id"])
+	put := func(name string, raw []byte) {
+		if err := os.WriteFile(filepath.Join(f.dir, name), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("vol-20991231T000000Z-0badf00d.xyze", middle)
+	if _, err := forgetRecord(f.dir, f.key, a["id"]); err != nil {
+		t.Fatal(err)
+	}
+	put("vol-20991231T000001Z-0badf00e.xyze", earliest)
+	res, err := searchVaultDir(f.dir, f.key, "", "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range res.Matches {
+		if m.ID == a["id"] || m.ID == b["id"] {
+			t.Fatalf("a forgotten record came back after forgetting it again: %v", m.Text)
+		}
+	}
+	if len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != "vol-20991231T000001Z-0badf00e.xyze" {
+		t.Fatalf("the earliest copy should be named: %+v", res.StaleVolumes)
 	}
 }
