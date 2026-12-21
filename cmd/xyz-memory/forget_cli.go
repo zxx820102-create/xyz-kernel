@@ -13,6 +13,10 @@ const (
 	forgetWarningEN = "This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs."
 )
 
+// Candidate wording (候选措辞，待 Zack 定). Without a receipt nothing records the ID, so
+// a later read cannot tell that an old copy of the volume holds it.
+const noReceiptCaveat = "不留回执的提醒：没有回执，库就认不出这条。以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，而且不会有提示。 / No-receipt note: with no receipt the vault cannot recognise this memory. If an earlier copy of this volume (a backup or a folder copy) is put back later, it comes back, with no warning.\n"
+
 const forgetAbsentPreview = "本机库里没有这个 ID，什么都没删。 / No memory with this ID in the local vault; nothing was deleted."
 
 // errForgetPending ends a preview with a non-zero exit: nothing was deleted.
@@ -23,7 +27,7 @@ func forgetResultText(n int, receipt bool) string {
 	case n == 0:
 		return "本机库里没有这个 ID，删除了 0 条（可能之前已经删过）。 / Deleted 0: no memory with this ID in the local vault (it may have been deleted already).\n"
 	case !receipt:
-		return fmt.Sprintf("已删除 %d 条记忆，按 --no-receipt 没有留删除回执。 / Deleted %d memory; no receipt kept (--no-receipt).\n", n, n)
+		return fmt.Sprintf("已删除 %d 条记忆，按 --no-receipt 没有留删除回执。 / Deleted %d memory; no receipt kept (--no-receipt).\n", n, n) + noReceiptCaveat
 	}
 	return fmt.Sprintf("已删除 %d 条记忆。 / Deleted %d memory.\n", n, n) +
 		"删除回执（只有这条 ID 的校验值和时间，没有正文）存在库目录的 " + forgetReceiptFile + " 里，以后可用 --verify-receipt 核对。 / A deletion receipt (a keyed check value of the ID and the time, no text) is kept in " + forgetReceiptFile + " in the vault folder; check it later with --verify-receipt.\n"
@@ -82,6 +86,13 @@ func resolveForgetOptions(o options) (options, error) {
 	return o, nil
 }
 
+func previewCaveat(o options) string {
+	if o.noReceipt {
+		return noReceiptCaveat
+	}
+	return ""
+}
+
 func runForget(o options, key [32]byte, out io.Writer) error {
 	if o.verifyReceipt {
 		match, err := verifyForgetReceipt(o.dir, key, o.id)
@@ -97,7 +108,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 			return err
 		}
 		if r := snap.byID[o.id]; r != nil {
-			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n", o.id, r["source"], r["role"], forgetWarning); err != nil {
+			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n%s", o.id, r["source"], r["role"], forgetWarning, previewCaveat(o)); err != nil {
 				return err
 			}
 			return errForgetPending
