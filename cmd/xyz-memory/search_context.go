@@ -8,12 +8,12 @@ import (
 	"unicode"
 )
 
-// A record carries no time of its own (the six fields are fixed and the ID is a
-// hash over them). The only time a vault holds is the moment a volume was
-// sealed, written into its name: vol-20261220T182336Z-<hash>.xyze. So the
-// "record time" used for date windows is when the record entered the vault,
-// not when it was originally written. alpha.2/3 volumes (vol-0001.xyze) have
-// no time at all; they are reported as such, never given a guessed one.
+// A record from a ChatGPT or Claude export carries the time it was written (the
+// optional "time" key). Every other record has none, and then the only time a
+// vault holds is the moment its volume was sealed, written into the name:
+// vol-20261220T182336Z-<hash>.xyze, i.e. when it entered the vault. alpha.2/3
+// volumes (vol-0001.xyze) have no time at all; they are reported as such, never
+// given a guessed one.
 var volTimeRe = regexp.MustCompile("^vol-(\\d{8}T\\d{6}Z)-")
 
 func volumeTime(base string) (time.Time, bool) {
@@ -25,8 +25,12 @@ func volumeTime(base string) (time.Time, bool) {
 	return t, err == nil
 }
 
-// timeOf is the sealing time of the volume that holds id, if its name has one.
+// timeOf is the time the record was written when it says so, else the sealing
+// time of the volume that holds id, if its name has one.
 func (s *vaultSnapshot) timeOf(id string) (time.Time, bool) {
+	if t, err := time.Parse(timeLayout, s.byID[id]["time"]); err == nil {
+		return t, true
+	}
 	return volumeTime(s.volOf[id])
 }
 

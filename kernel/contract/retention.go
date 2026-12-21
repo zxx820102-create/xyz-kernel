@@ -9,7 +9,7 @@ import (
 
 // RetentionAdvisoryNotice is attached to every RetentionPlan to make explicit
 // that EvaluateRetention is a pure, non-executing planner. Deletion authority
-// belongs exclusively to the human owner (Zack), and local vault forgetting
+// belongs exclusively to the human owner, and local vault forgetting
 // carries documented exceptions (backups, exports, AI chat copies, APFS
 // snapshots, and old SSD blocks).
 const RetentionAdvisoryNotice = "advisory only: does not delete or modify any files; deletion requires owner approval and is subject to vault forget exceptions"

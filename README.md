@@ -198,6 +198,8 @@ Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-
 
 Confirm a deletion yourself, in your own terminal or in Studio; through MCP an AI can only hand you this command. An AI that can run commands on your computer (for example a coding agent with terminal access) can do whatever you can do there, including this command; whether it may is set by that AI app's permissions. Without `--yes` nothing is deleted: if the ID is in the vault, it shows the entry and the warning and exits non-zero. With `--yes` it deletes and says how many entries were removed. Unless you pass `--no-receipt`, it keeps a deletion receipt (a keyed check value of the ID and the time, no text) in `forget-receipts.xyze` in the vault folder; `--verify-receipt` checks it.
 
+What it covers and what it cannot: every read (search, stats, show, list, merge, export, MCP, Studio) compares each entry's ID with the receipt and hides a forgotten one, whichever volume or backup copy at the top of the vault folder it turns up in (a volume in a subfolder of the vault, opened directly with `show --in`, is not checked); you are told, and `forget` on that ID clears that copy for good. If you type a forgotten sentence again yourself (`remember`, or the Studio note box), it is saved again and its receipt row is taken back. Import, a dropped file and `import-folder` do not bring a forgotten entry back, and say how to save it by hand; one known gap: with `import-folder`, a file whose name only differs in letter case or Unicode form (for example NFD) can bring it back. Not covered: with `--no-receipt` nothing records the ID, so an earlier copy of that volume (a backup, a folder copy) put back later brings the entry back, with no warning. A sentence an older version forgot and that you then saved again with that older version stays hidden, because its receipt remains; run `remember` on it once by hand to get it back. Copies outside the vault folder, other computers, and a whole-folder restore that also rolls the receipt back are likewise not covered.
+
 This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs.
 
 Note: `forget` is in the ready-made programs from v1.0.0-alpha.5. The v1.0.0-alpha.3 binaries do not have it (running it only prints usage), and neither does the v1.0.0-alpha.4 tag (which has no ready-made programs). On those, build from source (the steps above, or `go install …@main` from the Developer row). `drop` in alpha.3 is not deletion (nor in any later version): it writes a copy without the entry, and the memory stays in its original volume.
@@ -205,8 +207,9 @@ Note: `forget` is in the ready-made programs from v1.0.0-alpha.5. The v1.0.0-alp
 For batch folder import or structured ChatGPT/Claude ZIP exports:
 ```bash
 # Batch-import a local folder of notes or JSONL sessions into auto-sharded encrypted volumes
-./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
+./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes
 
+# An official ChatGPT .zip can go into the folder as is (or into Studio, up to 64 MB); the time and title an export carries are stored with each message. Over the Studio limit, the page prints this command with your real key and folder to copy
 # Preview & pipe official ChatGPT/Claude/Codex/Claude-Code exports (see scripts/memory/README.md)
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
@@ -279,7 +282,7 @@ xyz-kernel/
 
 | Area | Tested today | Current boundary / not done yet |
 | :--- | :--- | :--- |
-| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual fuzzy matching, local and offline), 5-source dedup, local Studio, read-only MCP | Large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
+| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual fuzzy matching, local and offline), 5-source dedup, local Studio, read-only MCP | An official ChatGPT ZIP imports directly (time and title kept); very large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
 | **Portable `.xyz` v2.0 capsules** | Four verifiers (Go, Python, Rust, browser Web Crypto) plus Ed25519 signatures | How public keys are distributed and trusted is left to the user or team |
 | **Multi-agent & P2P collaboration** | Frozen-ancestor copy-on-write conflict detection, receipt idempotency, CRDT concurrent offers of help, integer-unit accounting that balances | Large-scale WAN federation and real-person pilots are not done |
 | **Evaluation & comparison (`JEPA`, `ControlledAB`)** | Online updates, frozen-baseline drift checks, rejection when slower, a promotion flow for sanitized wisdom capsules | Verified only on offline / synthetic workloads |

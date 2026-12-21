@@ -275,6 +275,127 @@ class Imports(unittest.TestCase):
         self.assertEqual(stats["code"], "batch_too_large_use_offset_and_limit")
         self.assertEqual(stats["unique"], 12)
 
+    def test_deepseek_fragments_zip_and_filters(self):
+        conv = {
+            "id": "ds-1",
+            "mapping": {
+                "root": {"parent": None, "message": None},
+                "n1": {"parent": "root", "message": {"fragments": [
+                    {"type": "REQUEST", "content": PRIVATE},
+                ]}},
+                "n2": {"parent": "n1", "message": {"fragments": [
+                    {"type": "THINK", "content": OMIT},
+                    {"type": "SEARCH", "content": OMIT},
+                    {"type": "RESPONSE", "content": "deepseek-reply"},
+                ]}},
+                "n3": {"parent": "n2", "message": {"role": "system", "content": OMIT}},
+                "n4": {"parent": "n3", "message": {"role": "assistant", "content": "plain-reply"}},
+            },
+        }
+        p = self.file("ds.json", [conv])
+        dry = self.invoke("deepseek", p, emit=False)
+        self.assertEqual(dry.returncode, 0)
+        self.assertNotIn(PRIVATE.encode(), dry.stdout)
+        self.assertEqual(json.loads(dry.stdout)["unique"], 3)
+        rows, stats = self.output("deepseek", p, p)
+        self.assertEqual([(r["role"], r["text"]) for r in rows],
+                         [("user", PRIVATE), ("assistant", "deepseek-reply"), ("assistant", "plain-reply")])
+        self.assertEqual(stats["excluded_nontext_blocks"], 4)
+        self.assertEqual(stats["excluded_system_or_tool"], 2)
+        self.assertEqual(stats["duplicates"], 3)
+        z = self.archive({"conversations.json": [conv]})
+        self.assertEqual([r["id"] for r in self.output("deepseek", z)[0]], [r["id"] for r in rows])
+        # Reject ChatGPT-shaped payload passed to --source deepseek and unknown fragment types.
+        self.refusal("deepseek", self.file("cg.json", [conversation(PRIVATE)]))
+        self.refusal("deepseek", self.file("bad_frag.json", [{"id": "ds-bad", "mapping": {
+            "n1": {"parent": None, "message": {"fragments": [{"type": "UNKNOWN", "content": OMIT}]}}
+        }}]))
+        self.refusal("deepseek", self.file("broken.json", b"{not-json"))
+
+    def test_kimi_roles_blocks_and_dedup(self):
+        conv = {
+            "chat_id": "kimi-1",
+            "messages": [
+                {"id": "m0", "role": "system", "content": OMIT},
+                {"id": "m1", "role": "human", "content": PRIVATE},
+                {"id": "m2", "parent_id": "m1", "role": "model", "blocks": [
+                    {"type": "think", "text": OMIT},
+                    {"type": "web_search", "text": OMIT},
+                    {"type": "text", "text": "kimi-answer"},
+                ]},
+                {"id": "m3", "role": "assistant", "content": "   "},
+            ],
+        }
+        p = self.file("kimi.json", [conv])
+        dry = self.invoke("kimi", p, emit=False)
+        self.assertEqual(dry.returncode, 0)
+        self.assertNotIn(PRIVATE.encode(), dry.stdout)
+        rows, stats = self.output("kimi", p, p)
+        self.assertEqual([(r["role"], r["text"]) for r in rows],
+                         [("user", PRIVATE), ("assistant", "kimi-answer")])
+        self.assertEqual(stats["excluded_system_or_tool"], 2)
+        self.assertEqual(stats["excluded_nontext_blocks"], 4)
+        self.assertEqual(stats["excluded_blank"], 2)
+        self.assertEqual(stats["duplicates"], 2)
+        # Fail-closed on unsupported role, ambiguous content+blocks, mixed schema, or malformed JSON.
+        self.refusal("kimi", self.file("bad_role.json", {"id": "k", "messages": [{"role": "alien", "content": PRIVATE}]}))
+        self.refusal("kimi", self.file("ambig.json", {"id": "k", "messages": [
+            {"role": "user", "content": PRIVATE, "blocks": [{"type": "text", "text": PRIVATE}]}
+        ]}))
+        self.refusal("kimi", self.file("mixed.json", [conversation(PRIVATE)]))
+        self.refusal("kimi", self.file("broken.json", b"["))
+
+    def test_qwen_history_and_content_list(self):
+        conv_history = {
+            "id": "qwen-1",
+            "chat": {
+                "history": {
+                    "messages": {
+                        "q1": {"id": "q1", "parentId": None, "role": "user", "content": PRIVATE},
+                        "q2": {"id": "q2", "parentId": "q1", "role": "assistant", "content_list": [
+                            {"phase": "think", "content": OMIT},
+                            {"phase": "web_search", "content": OMIT},
+                            {"phase": "answer", "content": "qwen-answer"},
+                        ]},
+                        "q3": {"id": "q3", "parentId": "q2", "role": "tool", "content": OMIT},
+                    }
+                }
+            },
+        }
+        conv_flat = {
+            "id": "qwen-2",
+            "messages": [
+                {"msg_id": "f1", "role": "human", "content": "flat-q"},
+                {"msg_id": "f2", "parent_id": "f1", "role": "model", "content": [
+                    {"type": "reasoning", "text": OMIT},
+                    {"type": "text", "text": "flat-a"},
+                ]},
+            ],
+        }
+        p = self.file("qwen.json", [conv_history, conv_flat])
+        dry = self.invoke("qwen", p, emit=False)
+        self.assertEqual(dry.returncode, 0)
+        self.assertNotIn(PRIVATE.encode(), dry.stdout)
+        rows, stats = self.output("qwen", p, p)
+        self.assertEqual([(r["role"], r["text"]) for r in rows],
+                         [("user", PRIVATE), ("assistant", "qwen-answer"),
+                          ("user", "flat-q"), ("assistant", "flat-a")])
+        self.assertEqual(stats["excluded_nontext_blocks"], 6)
+        self.assertEqual(stats["excluded_system_or_tool"], 2)
+        self.assertEqual(stats["duplicates"], 4)
+        # Provenance: same text across deepseek/kimi/qwen gets distinct IDs.
+        ds_p = self.file("same_ds.json", [{"id": "s1", "mapping": {"n1": {"parent": None, "message": {"role": "user", "content": PRIVATE}}}}])
+        km_p = self.file("same_km.json", [{"id": "s1", "messages": [{"id": "n1", "role": "user", "content": PRIVATE}]}])
+        qw_p = self.file("same_qw.json", [{"id": "s1", "messages": [{"id": "n1", "role": "user", "content": PRIVATE}]}])
+        ids = {self.output(s, path)[0][0]["id"] for s, path in (("deepseek", ds_p), ("kimi", km_p), ("qwen", qw_p))}
+        self.assertEqual(len(ids), 3)
+        # Fail-closed on unknown phase, unknown role, or malformed JSON.
+        self.refusal("qwen", self.file("bad_phase.json", [{"id": "q", "messages": [
+            {"role": "assistant", "content_list": [{"phase": "mystery", "content": OMIT}]}
+        ]}]))
+        self.refusal("qwen", self.file("bad_role.json", [{"id": "q", "messages": [{"role": "unknown", "content": PRIVATE}]}]))
+        self.refusal("qwen", self.file("broken.json", b'{"x":1,"x":2}'))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

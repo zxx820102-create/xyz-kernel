@@ -22,9 +22,11 @@ MAX_OUTPUT = 32 * MIB
 MAX_BATCH = 20000
 MAX_RECORDS = 200000
 SCHEMA = "xyz.memory.v1"
-SOURCES = ("chatgpt", "claude", "codex", "claude-code", "text")
+SOURCES = ("chatgpt", "claude", "codex", "claude-code", "deepseek", "kimi", "qwen", "text")
 FILE_TYPES = {"chatgpt": (".json", ".zip"), "claude": (".json",),
-              "codex": (".jsonl",), "claude-code": (".jsonl",), "text": (".txt", ".md")}
+              "codex": (".jsonl",), "claude-code": (".jsonl",),
+              "deepseek": (".json", ".zip"), "kimi": (".json",), "qwen": (".json",),
+              "text": (".txt", ".md")}
 CONVERSATIONS = re.compile(r"conversations(?:[-_](\d{1,8}))?\.json", re.ASCII)
 
 
@@ -165,6 +167,7 @@ NON_TEXT = {
     "video_asset_pointer", "file", "document", "attachment", "input_image", "input_file", "output_image",
     "tool_reference", "citation", "knowledge", "web_search", "code", "execution_output",
     "model_editable_context", "user_editable_context", "system_error", "thoughts", "reasoning_recap",
+    "think", "search", "web_search_call", "function_call", "reasoning_content",
     "tether_browsing_display", "tether_quote", "computer_output", "audio_transcription", "real_time_user_audio_video_asset_pointer"
 }
 INJECTED = re.compile(
@@ -287,15 +290,138 @@ class Importer:
             else:
                 self.add(where + [0], role, msg.get("text", ""))
 
+    def normalize_role(self, raw):
+        if raw in SKIP_ROLE:
+            self.skip("system_or_tool")
+            return None
+        mapped = {"user": "user", "human": "user", "assistant": "assistant", "model": "assistant"}.get(raw)
+        require(mapped is not None, "unsupported_role")
+        return mapped
+
+    def structured_blocks(self, where, role, parts, allowed):
+        require(isinstance(parts, list))
+        for index, part in enumerate(parts):
+            block = obj(part)
+            tag = block.get("type", block.get("phase", block.get("content_type")))
+            require(isinstance(tag, str), "unsupported_block")
+            low = tag.lower()
+            if low in NON_TEXT:
+                self.skip("nontext_blocks")
+                continue
+            require(low in allowed, "unsupported_block")
+            text = block.get("text") if "text" in block else block.get("content")
+            self.add(where + [index], role, text)
+
+    def deepseek(self, conversation, fallback):
+        require("chat_messages" not in conversation, "mixed_schema")
+        cid = label(conversation.get("id") or conversation.get("conversation_id"), fallback)
+        mapping = obj(conversation.get("mapping"))
+        for node_id, node in mapping.items():
+            where = [cid, label(node_id), label(obj(node).get("parent"), "")]
+            require("message" in node, "missing_message")
+            msg = node.get("message")
+            if msg is None:
+                self.skip("placeholder")
+                continue
+            msg = obj(msg)
+            require("author" not in msg, "mixed_schema")
+            if "fragments" in msg and msg["fragments"] is not None:
+                frags = msg["fragments"]
+                require(isinstance(frags, list))
+                for idx, frag in enumerate(frags):
+                    fobj = obj(frag)
+                    ftype = fobj.get("type")
+                    require(isinstance(ftype, str), "unsupported_block")
+                    upper = ftype.upper()
+                    if upper in ("THINK", "THINKING", "SEARCH", "REASONING", "TOOL", "FUNCTION"):
+                        self.skip("nontext_blocks")
+                        continue
+                    require(upper in ("REQUEST", "RESPONSE"), "unsupported_block")
+                    role = "user" if upper == "REQUEST" else "assistant"
+                    self.add(where + [idx], role, fobj.get("content"))
+            else:
+                role = self.normalize_role(msg.get("role"))
+                if role is None:
+                    continue
+                content = msg.get("content")
+                if isinstance(content, str):
+                    self.add(where + [0], role, content)
+                else:
+                    self.structured_blocks(where, role, content, {"text", "answer"})
+
+    def kimi(self, conversation, fallback):
+        require("mapping" not in conversation and "chat_messages" not in conversation, "mixed_schema")
+        cid = label(conversation.get("id") or conversation.get("chat_id") or conversation.get("conversation_id"), fallback)
+        messages = conversation.get("messages")
+        require(isinstance(messages, list))
+        for i, raw_msg in enumerate(messages):
+            msg = obj(raw_msg)
+            role = self.normalize_role(msg.get("role"))
+            if role is None:
+                continue
+            where = [cid, label(msg.get("id") or msg.get("message_id"), i), label(msg.get("parent_id"), "")]
+            require("content" in msg or "blocks" in msg, "missing_content")
+            has_content = msg.get("content") is not None and msg.get("content") != []
+            has_blocks = msg.get("blocks") is not None and msg.get("blocks") != []
+            require(not (has_content and has_blocks), "ambiguous_block")
+            if has_blocks:
+                self.structured_blocks(where, role, msg["blocks"], {"text"})
+            elif isinstance(msg.get("content"), str):
+                self.add(where + [0], role, msg["content"])
+            elif isinstance(msg.get("content"), list):
+                self.structured_blocks(where, role, msg["content"], {"text"})
+            else:
+                self.skip("blank")
+
+    def qwen(self, conversation, fallback):
+        require("chat_messages" not in conversation and "mapping" not in conversation, "mixed_schema")
+        cid = label(conversation.get("id") or conversation.get("chat_id") or conversation.get("conversation_id"), fallback)
+        if "chat" in conversation and isinstance(conversation["chat"], dict):
+            chat = obj(conversation["chat"])
+            if "history" in chat and isinstance(chat["history"], dict) and "messages" in chat["history"]:
+                pairs = list(obj(chat["history"]["messages"]).items())
+            else:
+                msgs = chat.get("messages")
+                require(isinstance(msgs, list))
+                pairs = list(enumerate(msgs))
+        else:
+            msgs = conversation.get("messages")
+            require(isinstance(msgs, list))
+            pairs = list(enumerate(msgs))
+        for key, raw_msg in pairs:
+            msg = obj(raw_msg)
+            role = self.normalize_role(msg.get("role"))
+            if role is None:
+                continue
+            where = [cid, label(msg.get("id") or msg.get("msg_id"), key),
+                     label(msg.get("parentId") or msg.get("parent_id"), "")]
+            require("content_list" in msg or "content" in msg, "missing_content")
+            has_cl = msg.get("content_list") is not None and msg.get("content_list") != []
+            if has_cl:
+                self.structured_blocks(where, role, msg["content_list"], {"text", "answer"})
+            elif isinstance(msg.get("content"), str):
+                self.add(where + [0], role, msg["content"])
+            elif isinstance(msg.get("content"), list):
+                self.structured_blocks(where, role, msg["content"], {"text", "answer"})
+            else:
+                self.skip("blank")
+
     def conversations(self, data, name):
         items = parse_json(data)
         if isinstance(items, dict):
             items = [items]
         require(isinstance(items, list), "unsupported_export")
+        handlers = {
+            "chatgpt": self.chatgpt,
+            "claude": self.claude,
+            "deepseek": self.deepseek,
+            "kimi": self.kimi,
+            "qwen": self.qwen,
+        }
+        handler = handlers[self.source]
         for i, item in enumerate(items):
             self.stats["conversations"] += 1
             fallback = [self.fingerprint, name, i]
-            handler = self.chatgpt if self.source == "chatgpt" else self.claude
             handler(obj(item), fallback)
 
     def claude_code(self, row, line):

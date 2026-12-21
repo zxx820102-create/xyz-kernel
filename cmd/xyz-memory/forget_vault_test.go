@@ -133,7 +133,7 @@ func TestForgetDefaultAndInvalid(t *testing.T) {
 	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData", "USERPROFILE"} {
 		t.Setenv(name, home)
 	}
-	for _, args := range [][]string{{}, {hash[:12], "--yes"}, {hash, hash}, {hash, "--yes", "--yes"}, {hash, "--key"}, {hash, "--dir", "x"}, {hash, "--key", "--yes"}, {hash, "--unknown"}, {hash, "--dir", "x", "--dir", "y"}, {hash, "--key", "x", "--dir", ""}} {
+	for _, args := range [][]string{{}, {hash[:7], "--yes"}, {hash, hash}, {hash, "--yes", "--yes"}, {hash, "--key"}, {hash, "--dir", "x"}, {hash, "--key", "--yes"}, {hash, "--unknown"}, {hash, "--dir", "x", "--dir", "y"}, {hash, "--key", "x", "--dir", ""}} {
 		if _, err := parse(append([]string{"forget"}, args...)); err == nil {
 			t.Fatalf("accepted invalid command %v", args)
 		}
@@ -186,7 +186,7 @@ func TestForgetConcurrent(t *testing.T) {
 		t.Fatalf("concurrent forget: %v, %v", e1, e2)
 	}
 	snap, err := defaultVaultCache.snapshot(f.dir, f.key)
-	if err != nil || len(snap.byID) != 1 || !sameRecord(snap.byID[f.rows[2]["id"]], f.rows[2]) {
+	if err != nil || len(snap.byID) != 1 || !maps.Equal(snap.byID[f.rows[2]["id"]], f.rows[2]) {
 		t.Fatal("lost update")
 	}
 	b, err := openMemory(filepath.Join(f.dir, "forget-receipts.xyze"), f.key)

@@ -184,6 +184,8 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 删除请你本人在自己的终端或 Studio 里确认；经由 MCP，AI 只能把这条命令交给你。能在你电脑上直接运行命令的 AI（比如开了终端权限的编程助手）能做你在这台电脑上能做的事，包括这条命令；让不让它做，看那个 AI 应用的权限设置。不带 `--yes` 什么都不删：库里有这个 ID 时，显示这条和下面的提醒，并以非 0 结束；带 `--yes` 才删，并写明删了几条。除非加 `--no-receipt`，会在库目录的 `forget-receipts.xyze` 里留一份删除回执（只有这条 ID 的校验值和时间，没有正文），用 `--verify-receipt` 核对。
 
+管得到、管不到：每一次读（search、stats、show、list、merge、导出、MCP、Studio）都拿每条的 ID 去比回执，已忘记的只要出现在库目录顶层的任一卷或备份里就不显示（库目录里子文件夹中的卷用 `show --in` 直接点名读时不核）；会告诉你，对那个 ID 再运行 `forget` 能把这份副本永久清掉。你自己亲手把已忘记的一句重新记下（`remember`，或 Studio 的笔记框），它会重新存下，并撤掉这条的回执行。import、拖进来的文件和 `import-folder` 带不回已忘记的条目，并告诉你怎么亲手记回；已知一处例外：`import-folder` 遇到文件名只差大小写或 Unicode 写法（如 NFD）的文件，可能把它带回来。管不到的：加 `--no-receipt` 就没有任何东西记着这条的 ID，之后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，删掉的这条会回来，而且没有提示。旧版 forget 过、又在旧版里重新记回的一句，因为回执还在，新版仍藏着它：亲手 `remember` 一次就能找回。库目录以外的副本、别的电脑、连回执一起回到旧版的整夹恢复，同样管不到。
+
 这条记忆会从本机删除，无法恢复。之前导出的文件、你自己做的备份、导入前的原始文件，不在本机库里，这次删除碰不到它们。曾经交给 AI 读过的内容，在 AI 那边的对话记录里，这里删不到。macOS 的 APFS 本地快照和 SSD 上的旧数据块，系统不保证马上擦掉。
 
 注意：现成程序从 v1.0.0-alpha.5 起才有 `forget`。v1.0.0-alpha.3 里没有它（运行只会打印用法），v1.0.0-alpha.4 标签里也没有（这个标签没有现成程序）。用的是这两个版本，请从源码编译（上面的步骤，或「会写代码的人」那行的 `go install …@main`）。`drop` 不是删除：它另写一份不含这条的副本，原来那一卷里的这条记忆还在。
@@ -191,8 +193,9 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 批量导入整夹笔记或官方导出包：
 ```bash
 # 一键批量导入整个本地文件夹（自动多卷加密）
-./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
+./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes
 
+# ChatGPT 官方导出的 .zip 可以直接放进文件夹（或拖进 Studio，上限 64 MB），导出里带的时间和标题会一起存下；超过 Studio 上限时页面会给出一条带你真实钥匙和库路径的命令，直接复制（上面这条里的 xyz-demo 路径只是演示）
 # 预览并安全管道导入 ChatGPT / Claude / Codex / Claude Code 官方导出（详见 scripts/memory/README.md）
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
@@ -250,7 +253,7 @@ make ci-local
 
 | 能力 | 今天已测过 | 当前边界 / 还没做到 |
 | :--- | :--- | :--- |
-| **本地加密多卷记忆（`.xyze`）** | 自动分卷、AES-256-GCM 加密存储、跨卷搜索（BM25 加中英模糊匹配，本地离线）、五来源去重、本机记忆室、只读 MCP | 大体积官方 ZIP 导出要走 `scripts/memory/memory_import.py`；还没有向量嵌入检索 |
+| **本地加密多卷记忆（`.xyze`）** | 自动分卷、AES-256-GCM 加密存储、跨卷搜索（BM25 加中英模糊匹配，本地离线）、五来源去重、本机记忆室、只读 MCP | ChatGPT 官方 ZIP 可直接导入（保留时间与标题）；体积很大的 ZIP 导出走 `scripts/memory/memory_import.py`；还没有向量嵌入检索 |
 | **便携 `.xyz` v2.0 胶囊** | Go、Python、Rust、浏览器 Web Crypto 四个验证程序 + Ed25519 验签 | 公钥怎么可信地分发，由用户或团队自己约定 |
 | **多智能体与 P2P 协作** | 冻结祖先的写时复制冲突检测、回执幂等去重、CRDT 并发互助候选、整数分账守恒 | 公网上的大规模联邦和真人试点还没做 |
 | **评测与对照（`JEPA` / `ControlledAB`）** | 在线更新、冻结基线的漂移检查、变慢就拒收、脱敏经验胶囊的晋级流程 | 只在合成 / 离线负载上验证过 |
