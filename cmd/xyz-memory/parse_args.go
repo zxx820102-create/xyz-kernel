@@ -113,7 +113,7 @@ func parseFlagPairs(args, allowed []string) (map[string]string, bool) {
 
 // optionsValid checks the shape of --id, --cosmos and the .xyze paths.
 func optionsValid(o options) bool {
-	if o.id != "" && !digest.MatchString(o.id) {
+	if o.id != "" && !(digest.MatchString(o.id) || (o.command == "show" && isIDRef(o.id))) {
 		return false
 	}
 	if o.cosmos != "" && filepath.Ext(o.cosmos) != ".xyz" {

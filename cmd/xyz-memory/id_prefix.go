@@ -62,6 +62,14 @@ func resolveIDPrefix(ids []string, ref string) (string, error) {
 	return "", &idAmbiguous{cands}
 }
 
+func rowIDs(rows []record) []string {
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r["id"]
+	}
+	return ids
+}
+
 // textHead 是原文开头最多 n 个字，控制字符和换行变成空格，只给确认「是不是这一条」用。
 func textHead(s string, n int) string {
 	r := []rune(strings.Join(strings.Fields(termSafe(s, false)), " "))

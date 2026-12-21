@@ -54,6 +54,12 @@ func diagnoseUsage(args []string) (zh, en string) {
 			return a + " 后面要跟一个值，什么都没做。", a + " needs a value; nothing was done."
 		}
 	}
+	if i := slices.Index(rest, "--id"); i >= 0 && i+1 < len(rest) && !digest.MatchString(rest[i+1]) {
+		if cmd == "drop" {
+			return "drop 的 --id 要写完整的 64 位 ID，短 ID 不行；什么都没删。", "drop needs the full 64-character --id, not a short one; nothing was dropped."
+		}
+		return "--id 要写 8 到 64 位的 ID（search 里 id: 后面那串）。", "--id must be 8 to 64 hex characters (the id: shown by search)."
+	}
 	if _, fixed := commandFlags[cmd]; fixed && cmd != "mcp" {
 		for _, f := range commandFlags[cmd] {
 			if !slices.Contains(rest, f) {
