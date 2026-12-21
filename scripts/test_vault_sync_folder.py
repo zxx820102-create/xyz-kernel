@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """End-to-end tests for scripts/vault_sync_folder.py using a real xyz-memory binary."""
 
+import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -9,14 +11,30 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vault_sync_folder import is_valid_volume_name, sync_vault_folders
+from vault_sync_folder import is_valid_volume_name, main as sync_main, sha256_file, sync_vault_folders
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def run_xyz(bin_path: Path, args: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [str(bin_path), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=30,
+    )
 
 
 class TestVaultSyncFolder(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        env_bin = os.environ.get("XYZ_MEMORY_BIN", "").strip()
+        if env_bin and Path(env_bin).is_file():
+            cls._tmp = None
+            cls.bin_path = Path(env_bin)
+            return
         cls._tmp = tempfile.TemporaryDirectory(prefix="xyz-sync-bin-")
         exe = "xyz-memory.exe" if os.name == "nt" else "xyz-memory"
         cls.bin_path = Path(cls._tmp.name) / exe
@@ -25,6 +43,8 @@ class TestVaultSyncFolder(unittest.TestCase):
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=120,
         )
         if res.returncode != 0:
@@ -32,7 +52,19 @@ class TestVaultSyncFolder(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
+        if cls._tmp is not None:
+            cls._tmp.cleanup()
+
+    def _init_key(self, key_path: Path) -> None:
+        res = run_xyz(self.bin_path, ["init-key", "--key", str(key_path)])
+        self.assertEqual(res.returncode, 0, res.stderr)
+
+    def _remember(self, key_path: Path, vault_dir: Path, text: str) -> str:
+        res = run_xyz(self.bin_path, ["remember", "--key", str(key_path), "--dir", str(vault_dir), text])
+        self.assertEqual(res.returncode, 0, res.stderr)
+        m = re.search(r"id=([0-9a-f]{64})", res.stdout)
+        self.assertIsNotNone(m, f"missing id in remember output: {res.stdout}")
+        return m.group(1)
 
     def test_volume_name_filter_skips_cloud_conflicts(self) -> None:
         self.assertTrue(is_valid_volume_name("vol-20261221T140000Z-a1b2c3d4.xyze"))
@@ -42,7 +74,7 @@ class TestVaultSyncFolder(unittest.TestCase):
         self.assertFalse(is_valid_volume_name("vol-1 (1).xyze"))
         self.assertFalse(is_valid_volume_name("vol-1 conflicted copy.xyze"))
 
-    def test_two_device_sync_verifies_and_blocks_tamper_and_key_leak(self) -> None:
+    def test_two_device_sync_verifies_permissions_and_blocks_tamper_and_keys(self) -> None:
         with tempfile.TemporaryDirectory(prefix="xyz-sync-e2e-") as td:
             root = Path(td)
             key_path = root / "owner.key"
@@ -52,58 +84,133 @@ class TestVaultSyncFolder(unittest.TestCase):
             dev_a.mkdir()
             dev_b.mkdir()
             cloud.mkdir()
+            self._init_key(key_path)
 
-            # Initialize key and write one encrypted note on Device A.
-            init = subprocess.run(
-                [str(self.bin_path), "init-key", "--key", str(key_path)],
-                capture_output=True, text=True, timeout=15,
-            )
-            self.assertEqual(init.returncode, 0, init.stderr)
+            self._remember(key_path, dev_a, "设备A记下的珍贵记忆")
 
-            rem = subprocess.run(
-                [str(self.bin_path), "remember", "--key", str(key_path), "--dir", str(dev_a), "设备A记下的珍贵记忆"],
-                capture_output=True, text=True, timeout=15,
-            )
-            self.assertEqual(rem.returncode, 0, rem.stderr)
-
-            # Dry-run from Device A plans 1 push without copying.
+            # Dry-run plans 1 push without copying.
             dry = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=False)
             self.assertEqual(len(dry["pushed"]), 1)
             self.assertEqual(list(cloud.glob("*.xyze")), [])
 
-            # Apply push from Device A -> cloud; owner.key MUST NOT appear in cloud.
+            # Apply push A -> cloud; owner.key MUST NOT appear in cloud.
             pushed = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
             self.assertEqual(len(pushed["pushed"]), 1)
             self.assertFalse((cloud / "owner.key").exists())
 
-            # Device B pulls verified volume from cloud.
+            # R46: simulate cloud/USB 0644 permissions on remote volume; Device B MUST still verify & pull!
+            cloud_vol = next(cloud.glob("vol-*.xyze"))
+            if os.name != "nt":
+                os.chmod(cloud_vol, 0o644)
             pulled = sync_vault_folders(self.bin_path, key_path, dev_b, cloud, apply=True)
-            self.assertEqual(len(pulled["pulled"]), 1)
-            self.assertEqual(len(list(dev_b.glob("*.xyze"))), 1)
+            self.assertEqual(pulled["pulled"], [cloud_vol.name])
+            self.assertEqual(pulled["rejected"], [])
 
-            # Inject a tampered volume into cloud alongside a new local note on Device A.
-            # R22: when ANY volume is rejected, NEITHER side may be mutated.
-            rem2 = subprocess.run(
-                [str(self.bin_path), "remember", "--key", str(key_path), "--dir", str(dev_a), "第二条新记忆不应在报错时半路写出"],
-                capture_output=True, text=True, timeout=15,
-            )
-            self.assertEqual(rem2.returncode, 0, rem2.stderr)
-            (dev_a / "forget-receipts.xyze").write_bytes(b"receipt-placeholder")
-            cloud_before = sorted(p.name for p in cloud.iterdir())
+            # M3: corrupt local volume MUST be rejected and NOT pushed.
+            corrupt_local = dev_a / "vol-corrupt-local.xyze"
+            corrupt_local.write_bytes(b"corrupt-local-bytes")
+            res_m3 = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            self.assertTrue(any("local-verify-failed" in x for x in res_m3["rejected"]))
+            self.assertFalse((cloud / corrupt_local.name).exists())
+            # M9: main() MUST return non-zero (1) when rejected!
+            rc_m9 = sync_main(["--binary", str(self.bin_path), "--key", str(key_path), "--local-dir", str(dev_a), "--sync-dir", str(cloud)])
+            self.assertEqual(rc_m9, 1)
+            corrupt_local.unlink()
 
-            bad_vol = cloud / "vol-20261221T150000Z-deadbeef.xyze"
-            bad_vol.write_bytes(b"corrupted-not-a-valid-encrypted-volume")
+            # R22: corrupt remote volume aborts ALL writes (even clean local note is not pushed).
+            self._remember(key_path, dev_a, "第二条新记忆不应在坏卷报错时写出")
+            bad_remote = cloud / "vol-corrupt-remote.xyze"
+            bad_remote.write_bytes(b"corrupted-not-a-valid-encrypted-volume")
             res_bad = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
             self.assertTrue(any("remote-verify-failed" in x for x in res_bad["rejected"]))
             self.assertEqual(res_bad["pushed"], [])
-            self.assertEqual(res_bad["skipped_receipts"], ["local:forget-receipts.xyze"])
-            self.assertFalse((dev_a / bad_vol.name).exists())
-            self.assertEqual(sorted(p.name for p in cloud.iterdir()), sorted(cloud_before + [bad_vol.name]))
+            self.assertFalse((dev_a / bad_remote.name).exists())
+            bad_remote.unlink()
 
-            # If a key accidentally lands in cloud folder, sync MUST refuse immediately.
-            (cloud / "owner.key").write_bytes(b"fake-key")
+            # M7 (recursive): any *.key (e.g. backup.key in a subdirectory) MUST refuse to run!
+            sub = cloud / "nested"
+            sub.mkdir()
+            (sub / "backup.key").write_bytes(b"fake-backup-key")
             with self.assertRaises(RuntimeError):
                 sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+
+    def test_forget_not_repulled_and_conflict_does_not_stall_clean_volumes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="xyz-sync-forget-") as td:
+            root = Path(td)
+            key_path = root / "owner.key"
+            dev_a = root / "dev-a"
+            dev_b = root / "dev-b"
+            cloud = root / "cloud"
+            src_docs = root / "docs"
+            for d in (dev_a, dev_b, cloud, src_docs):
+                d.mkdir()
+            self._init_key(key_path)
+
+            # 1) Single-record volume forgotten on A must NOT be re-pulled from cloud (R45).
+            id_single = self._remember(key_path, dev_a, "单条卷忘掉后不许被同步拉回")
+            sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            sync_vault_folders(self.bin_path, key_path, dev_b, cloud, apply=True)
+            f1 = run_xyz(self.bin_path, ["forget", id_single, "--yes", "--key", str(key_path), "--dir", str(dev_a)])
+            self.assertEqual(f1.returncode, 0, f1.stderr)
+            # M10: also test sync_dir having forget-receipts.xyze skipped cleanly!
+            (cloud / "forget-receipts.xyze").write_bytes((dev_a / "forget-receipts.xyze").read_bytes())
+
+            res_after_f1 = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            self.assertEqual(res_after_f1["pulled"], [])
+            self.assertEqual(len(res_after_f1["local_deleted_remote_kept"]), 1)
+            self.assertIn("sync:forget-receipts.xyze", res_after_f1["skipped_receipts"])
+            self.assertIn("local:forget-receipts.xyze", res_after_f1["skipped_receipts"])
+
+            # 2) Multi-record volume rewritten by forget creates hash-mismatch conflict:
+            # BOTH sides of the conflicting volume stay untouched (M2), AND new clean volume from B still arrives on A!
+            (src_docs / "a.txt").write_text("多条卷第一条留着", encoding="utf-8")
+            (src_docs / "b.txt").write_text("多条卷第二条要忘掉", encoding="utf-8")
+            imp = run_xyz(self.bin_path, ["import-folder", "--key", str(key_path), "--dir", str(dev_a), "--from", str(src_docs)])
+            self.assertEqual(imp.returncode, 0, imp.stderr)
+            multi_vol = next(dev_a.glob("vol-*.xyze"))
+            sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            sync_vault_folders(self.bin_path, key_path, dev_b, cloud, apply=True)
+
+            # Find record ID for "多条卷第二条要忘掉" via non-TTY MCP search on dev_a and forget it.
+            mcp_in = (
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+                + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "xyz_memory_search", "arguments": {"query": "多条卷第二条要忘掉"}}}) + "\n"
+            )
+            sr = subprocess.run(
+                [str(self.bin_path), "mcp", "--key", str(key_path), "--dir", str(dev_a)],
+                input=mcp_in,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=30,
+            )
+            m = re.search(r"\|\s*([0-9a-f]{12})\]", sr.stdout)
+            self.assertIsNotNone(m, f"expected 12-hex id in mcp search output: {sr.stdout}")
+            f2 = run_xyz(self.bin_path, ["forget", m.group(1), "--yes", "--key", str(key_path), "--dir", str(dev_a)])
+            self.assertEqual(f2.returncode, 0, f2.stderr)
+
+            local_sha_before = sha256_file(dev_a / multi_vol.name)
+            cloud_sha_before = sha256_file(cloud / multi_vol.name)
+
+            # Device B adds a brand-new note and pushes to cloud.
+            self._remember(key_path, dev_b, "设备B新写的一条记忆不应被冲突卷卡死")
+            sync_vault_folders(self.bin_path, key_path, dev_b, cloud, apply=True)
+
+            # Device A syncs: conflict volume untouched on both sides (M2), AND B's new volume pulled cleanly!
+            res_conf = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            self.assertTrue(any(multi_vol.name in c for c in res_conf["conflicts"]))
+            self.assertEqual(len(res_conf["pulled"]), 1)
+            self.assertEqual(sha256_file(dev_a / multi_vol.name), local_sha_before)
+            self.assertEqual(sha256_file(cloud / multi_vol.name), cloud_sha_before)
+
+            # 3) Copy-phase failure (directory colliding with target name in cloud) cleans up .sync.tmp & reports copy_errors without traceback!
+            self._remember(key_path, dev_a, "测试拷贝阶段目标撞目录不留tmp")
+            new_local = max(dev_a.glob("vol-*.xyze"), key=lambda p: p.stat().st_mtime_ns)
+            (cloud / new_local.name).mkdir()
+            res_ce = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            self.assertTrue(any(new_local.name in e for e in res_ce["copy_errors"]))
+            self.assertEqual(list(cloud.glob("*.sync.tmp")), [])
 
 
 if __name__ == "__main__":
