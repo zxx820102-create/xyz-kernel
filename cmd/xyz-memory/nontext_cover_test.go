@@ -44,7 +44,7 @@ func TestNonTextErrorPaths(t *testing.T) {
 	}
 	src := t.TempDir()
 	_ = os.WriteFile(filepath.Join(src, "v.wav"), fakeWAV(), 0o600)
-	if err := importFolderToDir(f.dir, src, "text", f.key, failingWriter{}); err == nil || errors.Is(err, errFormat) {
+	if err := importFolderToDir(vaultRef{dir: f.dir}, src, "text", f.key, failingWriter{}); err == nil || errors.Is(err, errFormat) {
 		t.Fatalf("import-folder hid a write error: %v", err)
 	}
 	if _, err := forgetVolumeEmpty(filepath.Join(f.dir, "vol-missing.xyze"), f.key); err == nil {
