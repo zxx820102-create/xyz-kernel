@@ -36,6 +36,11 @@ var conceptCorpus = []string{
 	"星期六十点北门看树的最终决定",
 	"跨窗口 handoff 必须核对最新存档行数",
 	"每晚写一行 gratitude 小记",
+	"time.sleep(5) 后重试",
+	"Promise.all 并发请求写法",
+	"car crash on the highway, still shaking",
+	"把猫带走了",
+	"下个月搬家到杭州",
 }
 
 func conceptVault(t *testing.T, texts []string) (string, [32]byte) {
@@ -114,6 +119,12 @@ func TestHumanConceptRecallTrueHitsAndNoStrays(t *testing.T) {
 		{"poly_time", "时间", nil, []string{"项目周报：本周工作"}},
 		{"poly_work", "work", nil, []string{"时间过得好快"}},
 		{"poly_friend", "friend", nil, []string{"I love this song"}},
+		{"poly_sleep", "insomnia", nil, []string{"time.sleep(5) 后重试"}},
+		{"poly_promise", "决定", nil, []string{"Promise.all 并发请求写法"}},
+		{"poly_crash_cn", "报错", nil, []string{"car crash on the highway, still shaking"}},
+		{"poly_crash_en", "error", nil, []string{"car crash on the highway, still shaking"}},
+		{"poly_move", "同步", nil, []string{"把猫带走了", "下个月搬家到杭州"}},
+		{"poly_move_rev", "搬家", nil, []string{"把猫带走了"}},
 		// 反例三：工作里的「压力测试」不能带出私人情绪日记，反过来也不行
 		{"stress_cn", "压力测试", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
 		{"stress_en", "stress test", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
