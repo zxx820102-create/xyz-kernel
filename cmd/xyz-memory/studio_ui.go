@@ -100,7 +100,7 @@ const studioMarkup = `<!doctype html>
   </div>
   <section class="card" id="keyWizCard" style="display:none">
     <div class="row" style="margin-top:0;justify-content:space-between">
-      <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额默认打码防旁窥，鼠标移到单份上再抄到纸上分开放）</strong>
+      <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）</strong>
       <button class="primary" id="genSharesBtn">生成 3 份恢复份额</button>
     </div>
     <div class="list" id="sharesOut"></div>
