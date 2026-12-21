@@ -113,7 +113,7 @@ func forgeCausalCartridge(rawInput string) ([]byte, error) {
 
 func handleStudioCosmosPack(dir, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodPost, token) {
+		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOrigin(w, r) {
 			return
 		}
 		var req struct {

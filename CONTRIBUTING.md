@@ -65,6 +65,12 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 
 Public data contributions are licensed under CC BY-SA 4.0; rows that quote Wikipedia also credit Wikipedia contributors.
 
+## 哪里觉得别扭 · Report a friction
+
+用起来哪一步别扭，可以开 [哪里觉得别扭](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=human_friction.yml) 表单，三个问题，约 30 秒。表单不会自动脱敏，写的内容原样公开，提交前请自己再读一遍，不要贴聊天原文、姓名路径和恢复份额。
+
+电脑上有 Python 3.9+ 的话，也可以先用 `python3 scripts/friction_card.py --moment open --expected "…" --actual "…"` 生成一张卡片再贴。脚本只遮常见形态的路径、邮箱、令牌和恢复份额，认不出姓名和聊天内容。没有 Python 就直接用表单。
+
 ## 5. 给 AI 助手 · For AI assistants
 
 如果你是 AI 助手，正在帮主人参与本项目：
