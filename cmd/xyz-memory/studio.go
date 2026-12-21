@@ -172,6 +172,8 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			Content  string `json:"content"`
 			// A zip is binary: the page sends it as base64, never as text.
 			ContentB64 string `json:"content_b64"`
+			// ByHand is sent only by the note box: the owner typing, not a dropped file.
+			ByHand bool `json:"by_hand"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStudioImport)).Decode(&req); err != nil {
 			var tooBig *http.MaxBytesError
@@ -190,7 +192,7 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 				return
 			}
 		}
-		rows, err := parseDirectInput(req.Source, req.Filename, raw)
+		rows, err := parseImportRows(req.ByHand, req.Source, req.Filename, raw)
 		if errors.Is(err, errNotText) {
 			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
 			return
@@ -200,13 +202,20 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		st, err := ingestRecordsEx(dir, key, rows, maxRecords)
+		res, err := ingestRecords(dir, key, rows, maxRecords, req.ByHand)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeStudioJSON(w, map[string]int{"added": st.Added, "skipped_dup": st.Skipped, "enriched": st.Enriched, "volumes_written": st.Written})
+		out := map[string]any{"added": res.Added, "skipped_dup": res.Skipped - res.Blocked, "enriched": res.Enriched, "volumes_written": res.Written, "kind": recognisedKind(rows), "found": len(rows)}
+		if n := len(res.Resaved); n > 0 {
+			out["resaved"] = n
+		}
+		if res.Blocked > 0 {
+			out["blocked_forgotten"] = res.Blocked
+		}
+		writeStudioJSON(w, out)
 	}
 }
 

@@ -311,7 +311,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if _, err := buildHandoffExcerpt(vaultDir, wrongKey, []string{sr.Matches[0].ID}); err == nil {
 		t.Fatalf("expected wrong-key excerpt error")
 	}
-	if err := runStatsDir(vaultDir, wrongKey, &out); err == nil {
+	if err := runStatsDir(vaultRef{dir: vaultDir}, wrongKey, &out); err == nil {
 		t.Fatalf("expected wrong-key stats-dir error")
 	}
 	if _, _, _, err := ingestRecordsToDir(vaultDir, wrongKey, []record{plainNote}, 0); err == nil {
@@ -359,13 +359,13 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if rWBad.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 on empty wisdom ids, got %d", rWBad.Code)
 	}
-	if err := importFolderToDir(vaultDir, filepath.Join(dir, "no-such-dir"), "text", key, &out); err == nil {
+	if err := importFolderToDir(vaultRef{dir: vaultDir}, filepath.Join(dir, "no-such-dir"), "text", key, &out); err == nil {
 		t.Fatalf("expected error on missing src folder")
 	}
 	emptyDir := filepath.Join(dir, "empty-src")
 	_ = os.MkdirAll(filepath.Join(emptyDir, "subdir"), 0o755)
 	_ = os.WriteFile(filepath.Join(emptyDir, "empty.md"), []byte(""), 0o600)
-	if err := importFolderToDir(vaultDir, emptyDir, "text", key, &out); err != errFormat {
+	if err := importFolderToDir(vaultRef{dir: vaultDir}, emptyDir, "text", key, &out); err != errFormat {
 		t.Fatalf("expected errFormat on empty src folder, got %v", err)
 	}
 	reqWUnauth := studioTestRequest(http.MethodPost, "/api/wisdom-capsule", strings.NewReader(`{"ids":["x"]}`))
