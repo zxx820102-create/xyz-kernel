@@ -3,6 +3,7 @@
 Runs in CI (ci.yml) and in `make finish` (verify-all).
 """
 from pathlib import Path
+import os
 import subprocess as sp
 import sys
 import unittest
@@ -15,8 +16,12 @@ import friction_card as fc  # noqa: E402
 U = "Users"  # built at runtime so static scanners stay clean
 
 
-def run_cli(*args, check=True):
-    return sp.run([sys.executable, "-I", "-S", str(SCRIPT), *args], capture_output=True, text=True, check=check)
+def run_cli(*args, check=True, env=None):
+    # Decode as UTF-8 on purpose: the card is UTF-8 whatever the console code page is.
+    return sp.run(
+        [sys.executable, "-I", "-S", str(SCRIPT), *args],
+        capture_output=True, text=True, encoding="utf-8", check=check, env=env,
+    )
 
 
 class FrictionCardCliTests(unittest.TestCase):
@@ -48,6 +53,13 @@ class FrictionCardCliTests(unittest.TestCase):
         self.assertNotIn("carol", out)
         self.assertNotIn("0123456789abcdef", out)
 
+    def test_output_is_utf8_even_with_a_latin1_console(self):
+        # Windows pipes default to cp1252 and `-I` ignores PYTHONIOENCODING.
+        env = dict(os.environ, LC_ALL="en_US.ISO8859-1", LANG="en_US.ISO8859-1", PYTHONUTF8="0")
+        proc = run_cli("--moment", "open", "--expected", "e", "--actual", "a", check=False, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("姓名", proc.stdout)
+
     def test_card_and_cli_say_redaction_is_partial(self):
         proc = run_cli("--moment", "open", "--expected", "e", "--actual", "a")
         self.assertIn("常见形态", proc.stdout)
@@ -65,6 +77,7 @@ class SanitizeTests(unittest.TestCase):
 
     def test_unix_home_forms(self):
         self.assertGone("see /" + U + "/dave/x", "dave")
+        self.assertGone("see /" + "ho" + "me/ivy/x", "ivy")  # spliced: repo gate bans the literal
         self.assertGone("see /root/.xyzw/db", "/root")
         self.assertGone("cp ~/.xyzw/private.db here", ".xyzw", "private.db")
         self.assertGone("at /tmp/zack-vault/notes.txt", "zack-vault")

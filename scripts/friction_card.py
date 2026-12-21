@@ -69,11 +69,16 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--actual", required=True)
     parser.add_argument("--version", default="alpha")
     args = parser.parse_args(argv)
+    # The card is UTF-8 (Chinese note). Windows pipes default to a local code page.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     try:
-        print(build_friction_card(args.moment, args.expected, args.actual, args.version))
-    except ValueError as exc:
+        card = build_friction_card(args.moment, args.expected, args.actual, args.version)
+    except ValueError as exc:  # bad input only; printing happens outside this block
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    print(card)
     return 0
 
 
