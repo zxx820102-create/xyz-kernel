@@ -96,7 +96,12 @@ nanosecond	cmd/xyz-hyper/multispectrum.go:39	-	无出处·待维护者定措辞	
 5000	cmd/xyz-hyper/warm_commons.go:36	代码常量，定义处自证	常量·非主张	maxWhyNodes         = 5000
 4096	cmd/xyz-hyper/heal_portal.go:255	-	常量·非主张	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 8799	cmd/xyz-hyper/heal_portal.go:351	-	常量·非主张	runHealingPortal(argOr(a, 2, "127.0.0.1:8799"), lan)
-8798	cmd/xyz-memory/studio.go:149	-	常量·非主张	listen = "127.0.0.1:8798"
+8798	cmd/xyz-memory/start_port.go:14	-	常量·非主张	const defaultStudioAddr = "127.0.0.1:8798"
+8800	cmd/xyz-memory/start_port.go:17	-	常量·非主张	--port 用法示例里的端口号，不是主张
+8800	cmd/xyz-memory/start_port.go:17	-	常量·非主张	同上（英文那一行）
+65535	cmd/xyz-memory/start_port.go:17	代码常量，端口号上限（TCP 协议）	常量·非主张	--port 提示里写明的上限
+65535	cmd/xyz-memory/start_port.go:17	代码常量，端口号上限（TCP 协议）	常量·非主张	--port 提示里写明的上限（英文那一行）
+65535	cmd/xyz-memory/start_port.go:22	代码常量，端口号上限（TCP 协议）	常量·非主张	n > 65535
 32700	cmd/xyz-memory/mcp.go:40	JSON-RPC 2.0 规范常量	常量·非主张	_ = enc.Encode(mcpResponse{JSONRPC: "2.0", Error: map[string]any{"code": -32700, "message": "parse error"}})
 2024	cmd/xyz-memory/mcp.go:60	MCP 协议版本常量	常量·非主张	"protocolVersion": "2024-11-05",
 32601	cmd/xyz-memory/mcp.go:94	JSON-RPC 2.0 规范常量	常量·非主张	Error: map[string]any{"code": -32601, "message": "method not found"},

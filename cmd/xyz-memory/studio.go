@@ -347,9 +347,15 @@ func studioAuthed(r *http.Request, token string) bool {
 }
 
 func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
+	return listenStudioAt(dir, key, listen, false, out, autoOpen)
+}
+
+// listenStudioAt: fixedPort means the person chose the port with --port, so it is never
+// swapped for another one, and the session is remembered so a later start finds it.
+func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
 	defaultPort := listen == ""
 	if defaultPort {
-		listen = "127.0.0.1:8798"
+		listen = defaultStudioAddr
 	}
 	if !isLoopbackAddr(listen) {
 		return nil, nil, errLoopback
@@ -361,13 +367,18 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	tok := hex.EncodeToString(raw[:])
 	ln, err := net.Listen("tcp", listen)
 	if err != nil && defaultPort {
-		ln, err = net.Listen("tcp", "127.0.0.1:0")
+		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err == nil {
+			notePortBusy(out, ln.Addr().String())
+		}
+	}
+	if err != nil && fixedPort {
+		return nil, nil, portBusyError(listen, err)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), tok)
-	if defaultPort {
+	if defaultPort || fixedPort {
 		writeStudioSession(dir, url, tok)
 	}
 	announceStudio(out, url, "XYZ 主权记忆室已就绪（仅本机）：%s\n", launcherReady, autoOpen)
@@ -397,7 +408,11 @@ func announceStudio(out io.Writer, url, cliLine, launchLine string, autoOpen boo
 }
 
 func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) error {
-	srv, ln, err := listenStudio(dir, key, listen, out, autoOpen)
+	return serveStudioAt(dir, key, listen, false, out, autoOpen)
+}
+
+func serveStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out io.Writer, autoOpen bool) error {
+	srv, ln, err := listenStudioAt(dir, key, listen, fixedPort, out, autoOpen)
 	if err != nil {
 		return err
 	}
