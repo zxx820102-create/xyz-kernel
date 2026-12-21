@@ -29,11 +29,11 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 3. 下载对应的程序和同一个 release 里的 `SHA256SUMS.txt`，核对 SHA-256。对不上就立即中止，什么都不装。
 4. 装到当前用户目录，不需要 sudo 或管理员：macOS / Linux 是 `~/.local/bin/xyz-memory`，Windows 是 `%LOCALAPPDATA%\Programs\xyz-memory\xyz-memory.exe`。
 5. 只在 macOS / Linux：再建一个短名 `xyz`，它是指向 `xyz-memory` 的链接，同一个程序。安全上只守两条：绝不覆盖已有文件（`ln -s` 不加 `-f`，安装目录里已有同名文件、链接或文件夹就不建）；PATH 里已有叫 xyz 的程序（含指向不存在之处的链接）就不建。另外在常见 shell 配置（`.zshrc` 等、`.bash_login`、fish 的 `config.fish`、`conf.d`、`functions/xyz.fish`、`fish_variables`）里看到 xyz 的 alias、函数或缩写也不建——这一步只是提示用，认不全也不影响安全：交互 shell 里 alias 和函数本来就压过 PATH 里的程序，建了链接也劫持不了它们。不建时说明是谁占的，原样不动；设 `XYZ_NO_SHORT_NAME=1` 也不建。Windows 安装器不建短名（离线包里有同字节的 `xyz.exe`，自己复制要记得以后两个一起换）。
-6. 这个目录还不在 PATH 里时，打印一行加进 PATH 的命令（只打印，不替你改）。最后提示下一步 `xyz-memory start`（建了短名就提示 `xyz start`，两条一样）。
+6. 这个目录还不在 PATH 里时（候选措辞），按你用的 shell 往对应配置文件（zsh 是 `~/.zshrc`，bash 是 `~/.bashrc`，认不出的用 `~/.profile`）末尾追加两行：一行以 `# added by xyz-memory install.sh` 开头的说明，一行 `export PATH=…`。追加前先把原文件复制成 `<文件>.xyz-bak-<UTC 时间>`；里面已经有这一行就不再加；写不了（读不了、只读、目录名含引号等）就只打印命令、不动文件。装完会写明加在哪、怎么撤回（删掉那两行）；设 `XYZ_NO_MODIFY_PATH=1` 就不改任何文件，只打印命令。无论哪种，都会给出「这个窗口里现在就用」的完整路径命令。最后提示下一步 `xyz-memory start`（建了短名就提示 `xyz start`，两条一样）。
 
 那里已经有一个 `xyz-memory` 时：和要装的逐字节相同，就不动程序文件、正常结束（macOS / Linux 上 `xyz` 没被占用时会补建短名链接）；不同（版本不同、认不出是什么程序都算），就停下、不下载程序、不动它，并打印已有和将装的版本。确定要换时加 `--force`（Windows 设 `XYZ_FORCE=1`），原文件会先改名成 `xyz-memory.bak-<UTC 时间>`（Windows 是 `xyz-memory.exe.bak-<UTC 时间>`）留在同一目录。
 
-安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件，加 `--force` 替换时多留一个上面说的备份，macOS / Linux 上 `xyz` 没被占用时多建一个 `xyz` 链接；下载用的临时目录用完即删。它不读也不写你的记忆数据。
+安装脚本只在安装目录里建目录（没有时）、先写一个临时文件再改名成程序文件，PATH 不在时往你的 shell 配置末尾追加两行（并留一个备份，见第 6 条），加 `--force` 替换时多留一个上面说的备份，macOS / Linux 上 `xyz` 没被占用时多建一个 `xyz` 链接；下载用的临时目录用完即删。它不读也不写你的记忆数据。
 
 ### 现在能装到哪个版本
 

@@ -13,6 +13,8 @@
 #   XYZ_BASE_URL     镜像根目录，结构同 GitHub 的 releases/download：<根>/<版本>/文件；
 #                    只收 https、file 或本机 http。镜像里的 SHA256SUMS.txt 只和镜像一样可信。
 #   XYZ_API_URL      查“最新版本”的地址，默认 GitHub API（测试用）
+#   XYZ_NO_MODIFY_PATH=1  不改 shell 配置：安装目录不在 PATH 时，默认往 shell 配置末尾追加带标记的两行（先备份），
+#                    装完会说明加在哪、怎么撤回；设了它就只打印命令。
 #   XYZ_NO_SHORT_NAME=1  不建短名 xyz（默认：xyz 没被占用时建 xyz -> xyz-memory 链接）
 # 参数：--force 替换已有的、和要装的不一样的 xyz-memory（管道运行时写 sh -s -- --force）。
 #   已有文件和要装的逐字节相同：程序文件不动，退出 0（xyz 没被占用时仍会补建短名链接）。
@@ -114,6 +116,76 @@ xyz_taken_by() {
   return 0
 }
 
+# 候选措辞：安装目录不在 PATH 时，替用户写进 shell 配置（先备份、不重复、可关、说清怎么撤回）。
+# 用 XYZ_NO_MODIFY_PATH=1 关掉；写不了就退回「只打印命令」。
+XYZ_PATH_MARK='# added by xyz-memory install.sh - delete this line and the next one to undo (XYZ_NO_MODIFY_PATH=1 skips it)'
+
+# 要写进哪个文件。
+pick_rc() {
+  case "${SHELL:-}" in
+    */zsh) say "$HOME/.zshrc" ;;
+    */bash) say "$HOME/.bashrc" ;;
+    *) say "$HOME/.profile" ;;
+  esac
+}
+
+# add_path_to_rc RC：0 = 写了；2 = 里面已经有这一行；1 = 不适合改（读写不了、目录名含引号等），原样不动。
+# 成功时 PATH_LINE 是写入的那一行，PATH_BAK 是备份文件（RC 原来不存在则为空）。
+add_path_to_rc() {
+  rc=$1; PATH_BAK=
+  nl='
+'
+  case "$INSTALL_DIR" in /*) ;; *) return 1 ;; esac
+  case "$INSTALL_DIR" in *'"'* | *'\'* | *'`'* | *"'"* | *'$'* | *"$nl"*) return 1 ;; esac
+  case "$INSTALL_DIR" in
+    "$HOME"/*) pe="\$HOME/${INSTALL_DIR#"$HOME"/}" ;;
+    *) pe=$INSTALL_DIR ;;
+  esac
+  PATH_LINE="export PATH=\"$pe:\$PATH\""
+  if [ -L "$rc" ] && [ ! -e "$rc" ]; then return 1; fi
+  if [ -e "$rc" ]; then
+    { [ -f "$rc" ] && [ -r "$rc" ] && [ -w "$rc" ]; } || return 1
+    if grep -Fqx -- "$PATH_LINE" "$rc" 2>/dev/null; then return 2; fi
+    PATH_BAK="$rc.xyz-bak-$(date -u +%Y%m%dT%H%M%SZ)"
+    if [ -e "$PATH_BAK" ] || [ -L "$PATH_BAK" ]; then PATH_BAK="$PATH_BAK.$$"; fi
+    if [ -e "$PATH_BAK" ] || [ -L "$PATH_BAK" ] || ! cp -p "$rc" "$PATH_BAK" 2>/dev/null; then PATH_BAK=; return 1; fi
+  else
+    mkdir -p "$(dirname "$rc")" 2>/dev/null || return 1
+  fi
+  {
+    # 原文件最后一行没有换行时先补一个，免得标记粘在用户那一行后面。
+    if [ -s "$rc" ] && [ -n "$(tail -c 1 "$rc")" ]; then printf '\n'; fi
+    printf '%s\n%s\n' "$XYZ_PATH_MARK" "$PATH_LINE"
+  } >>"$rc" 2>/dev/null || return 1
+}
+
+# 安装目录不在 PATH 里时的收尾：能写就写，再告诉他写在哪、怎么撤回；任何时候都给「这个窗口里现在就用」的完整路径。
+path_steps() {
+  rc=$(pick_rc)
+  st=1
+  if [ "${XYZ_NO_MODIFY_PATH:-}" != 1 ]; then
+    st=0; add_path_to_rc "$rc" || st=$?
+  fi
+  case "$st" in
+    0)
+      say "已把 PATH 写进 $rc 的最后两行 / Added to the end of $rc:"
+      say "  $XYZ_PATH_MARK"
+      say "  $PATH_LINE"
+      if [ -n "$PATH_BAK" ]; then say "原文件备份在 / Backup of the old file: $PATH_BAK"; fi
+      say "撤回 / Undo: 删掉上面那两行（或把备份复制回去）。 / Delete those two lines (or copy the backup back)."
+      say "以后不想让安装器改配置文件：装之前设 XYZ_NO_MODIFY_PATH=1。 / To keep the installer away from your shell files, set XYZ_NO_MODIFY_PATH=1."
+      say "新开的终端窗口里直接打 / In a new terminal window, just type: $1" ;;
+    2)
+      say "PATH 已经写在 $rc 里了，新开一个终端窗口就能用。 / PATH is already set up in $rc; open a new terminal window."
+      say "新开的终端窗口里直接打 / In a new terminal window, just type: $1" ;;
+    *)
+      say "$INSTALL_DIR 还不在 PATH 里（没有改你的配置文件）。想加的话（之后新开的终端生效）： / Not on PATH (no shell file was changed). To add it:"
+      say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc" ;;
+  esac
+  say "这个窗口里现在就用 / Right now in this window:"
+  say "  \"$TARGET\" start"
+}
+
 # 建短名（XYZ_NO_SHORT_NAME=1 跳过），再打印下一步。
 next_steps() {
   run=xyz-memory
@@ -141,16 +213,7 @@ next_steps() {
   case ":${PATH:-}:" in
     *":$INSTALL_DIR:"*)
       say "下一步 / Next: $next" ;;
-    *)
-      case "${SHELL:-}" in
-        */zsh) rc="$HOME/.zshrc" ;;
-        */bash) rc="$HOME/.bashrc" ;;
-        *) rc="$HOME/.profile" ;;
-      esac
-      say "$INSTALL_DIR 还不在 PATH 里。加进去（之后新开的终端生效）： / Add it to PATH:"
-      say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc"
-      say "下一步 / Next: $next"
-      say "（现在就用 / Or right now: \"$TARGET\" start）" ;;
+    *) path_steps "$next" ;;
   esac
 }
 

@@ -153,7 +153,7 @@ func TestInstallWritesPath(t *testing.T) {
 		}
 	})
 	t.Run("unknown shell falls back to .profile", func(t *testing.T) {
-		e := pthNew(t, "")
+		e := pthNew(t, "/usr/bin/tcsh") // 不能留空：macOS 的 /bin/sh 是 bash，会自己补上 SHELL
 		e.install(t)
 		rc := filepath.Join(e.home, ".profile")
 		if !strings.Contains(pthRead(t, rc), pthLine) {

@@ -99,7 +99,7 @@ func TestInstallShortName(t *testing.T) {
 			if dest, ok := linkTarget(home); err != nil || !ok || dest != "xyz-memory" {
 				t.Fatalf("want xyz -> xyz-memory: %q %v, %v, %s", dest, ok, err, out)
 			}
-			if read(t, filepath.Join(bin(home), "xyz")) != release || !strings.Contains(out, "Next: xyz start") ||
+			if read(t, filepath.Join(bin(home), "xyz")) != release || !strings.Contains(out, "xyz start") ||
 				!strings.Contains(out, "\""+filepath.Join(bin(home), "xyz-memory")+"\" start") || !strings.Contains(out, "rm \""+filepath.Join(bin(home), "xyz")+"\"") {
 				t.Fatalf("xyz must run the installed program and be the suggested command: %s", out)
 			}
@@ -157,7 +157,7 @@ func TestInstallShortName(t *testing.T) {
 				t.Fatalf("xyz-memory should still install: %v, %s", err, out)
 			}
 			noXYZ(t, home)
-			if read(t, filepath.Join(home, rc)) != body || !strings.Contains(out, rc) || !strings.Contains(out, "use xyz-memory") {
+			if !strings.HasPrefix(read(t, filepath.Join(home, rc)), body) || !strings.Contains(out, rc) || !strings.Contains(out, "use xyz-memory") {
 				t.Fatalf("rc must be named and left byte-identical: %s", out)
 			}
 		})
