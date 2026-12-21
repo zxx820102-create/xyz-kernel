@@ -58,7 +58,7 @@ type mcpClientGuide struct {
 // memory without editing JSON blind.
 func buildMCPConnectGuide(exePath, vaultDir string) map[string]any {
 	return map[string]any{
-		"config": buildMCPClientConfig(exePath, vaultDir),
+		"config":          buildMCPClientConfig(exePath, vaultDir),
 		"privacy_promise": "你的原始加密记忆库始终留在你本机；只有当你主动向某个 AI 提问检索时，才会按权限返回相关片段，且每次读取都会写进本机审计日志。",
 		"clients": []mcpClientGuide{
 			{
