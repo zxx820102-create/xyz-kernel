@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -179,6 +180,13 @@ func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
 	rows, err := decode(raw)
 	if err != nil {
 		return nil, err
+	}
+	if o.command != "import" && o.command != "verify" {
+		dirs := []string{filepath.Dir(o.in)}
+		if o.command == "merge" {
+			dirs = append(dirs, filepath.Dir(o.out))
+		}
+		rows = dropForgotten(key, rows, dirs...)
 	}
 	if o.command == "import" {
 		if len(rows) == 0 {
