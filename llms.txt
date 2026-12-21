@@ -10,11 +10,11 @@
 - 现在是预发布（alpha）版。不是医疗产品，不做任何健康或疗效承诺。
 
 ## 帮主人安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64）
-- 一行：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash`。它下载已发布的 v1.0.0-alpha.3，核对 SHA-256 后装到 `~/.local/bin/xyz-memory`，然后打印下一步命令（`~/.local/bin/xyz-memory start`）。看到 `Verified & installed` 才算装好；`curl` 没下载成功时整行也可能不报错。
+- 一行：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash`。它下载 GitHub 上最新发布的版本（含预发布，安装时打印 `Downloading … (版本号)`），核对 SHA-256 后装到 `~/.local/bin/xyz-memory`，然后打印下一步命令（`~/.local/bin/xyz-memory start`）。不论装的是哪个版本，`xyz` 没被占用时安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`）；被占用就不建、不动它。看到 `Verified & installed` 才算装好；`curl` 没下载成功时整行也可能不报错。
 - 如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本），安装会停下、不动它。不要自己加 `--force`（它会先把原文件留成 `xyz-memory.bak-<UTC 时间>` 再替换，但换下来的是主人的程序）：先告诉主人那里已有文件，由主人决定换目录（`… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`）、先挪走备份，还是替换。
-- Linux ARM 等表外平台没有现成程序，要从源码构建。
+- Linux ARM64 和 Windows ARM64 的现成程序从 v1.0.0-alpha.5 起才有；v1.0.0-alpha.3 没有，要从源码构建。
 - Windows：从 Releases 下载 `xyz-memory-windows-amd64.exe`，见 [README.md](README.md) 的 Download a ready-made program 一节。
-- alpha.3 里有 `start`、`key-split`、`import-folder`、`mcp`；没有 `remember`、`forget`、`--version`。这三个要从源码构建：Go ≥ 1.22，`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`。不要猜命令，也不要从别处找安装包。
+- 从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果安装打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建：Go ≥ 1.26，`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`。不要猜命令，也不要从别处找安装包。
 - 第一次 `start` 会自动生成钥匙。`key-split` 只在真终端里运行（TTY only），AI 代劳不了：请提醒主人自己运行并把 3 份恢复码放在 3 个地方。
 - 动主人的数据之前，先帮主人备份，说清楚要改什么，等主人点头再动。不经主人每一次明确同意，不读、不写主人的记忆库。
 
