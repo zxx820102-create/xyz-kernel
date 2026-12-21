@@ -4,11 +4,13 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vault_sync_folder import is_valid_volume_name, main as sync_main, sha256_file, sync_vault_folders
@@ -200,6 +202,8 @@ class TestVaultSyncFolder(unittest.TestCase):
             # Device A syncs: conflict volume untouched on both sides (M2), AND B's new volume pulled cleanly!
             res_conf = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
             self.assertTrue(any(multi_vol.name in c for c in res_conf["conflicts"]))
+            # N10: the conflict line still carries the local-forget hint for the user.
+            self.assertTrue(any("likely rewritten by local forget" in c for c in res_conf["conflicts"]))
             self.assertEqual(len(res_conf["pulled"]), 1)
             self.assertEqual(sha256_file(dev_a / multi_vol.name), local_sha_before)
             self.assertEqual(sha256_file(cloud / multi_vol.name), cloud_sha_before)
@@ -211,6 +215,75 @@ class TestVaultSyncFolder(unittest.TestCase):
             res_ce = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
             self.assertTrue(any(new_local.name in e for e in res_ce["copy_errors"]))
             self.assertEqual(list(cloud.glob("*.sync.tmp")), [])
+
+    def test_push_mid_write_failure_leaves_no_partial_volume(self) -> None:
+        # M6 guard: pushes MUST write to a ".{name}.sync.tmp" sibling and then os.replace()
+        # it into place (atomic_copy_volume). If a push instead wrote directly to the final
+        # cloud name and died halfway, the cloud would keep a truncated vol-*.xyze:
+        # other devices would fail all-or-nothing remote verify (no volume pulls at all),
+        # and the pushing device would report a permanent hash-mismatch conflict.
+        # Simulate a mid-copy OSError by swapping shutil.copyfile for "write half, raise".
+        with tempfile.TemporaryDirectory(prefix="xyz-sync-atomic-") as td:
+            root = Path(td)
+            key_path = root / "owner.key"
+            dev_a = root / "dev-a"
+            dev_b = root / "dev-b"
+            cloud = root / "cloud"
+            for d in (dev_a, dev_b, cloud):
+                d.mkdir()
+            self._init_key(key_path)
+
+            # Real product volumes (real vol-*.xyze names/shapes), two of them.
+            self._remember(key_path, dev_a, "原子写失败时这一卷照常推上去")
+            self._remember(key_path, dev_a, "写到一半失败的第二卷不许在云端留下半截")
+            vols = sorted(dev_a.glob("vol-*.xyze"))
+            self.assertEqual(len(vols), 2)
+            good, victim = vols
+
+            real_copyfile = shutil.copyfile
+
+            def half_write_then_fail(src, dst, *args, **kwargs):
+                # Match whether the product points copyfile at its tmp sibling
+                # (correct code: cloud/.{victim.name}.sync.tmp) or straight at the
+                # final cloud name (regression / mutation: cloud/{victim.name}).
+                if Path(dst).parent == cloud and victim.name in Path(dst).name:
+                    data = Path(src).read_bytes()
+                    Path(dst).write_bytes(data[: max(1, len(data) // 2)])
+                    raise OSError(28, "No space left on device (simulated mid-write failure)")
+                return real_copyfile(src, dst, *args, **kwargs)
+
+            with mock.patch.object(shutil, "copyfile", side_effect=half_write_then_fail):
+                rep = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+
+            # The failed push MUST NOT leave the final cloud name nor any .sync.tmp debris.
+            self.assertFalse((cloud / victim.name).exists(), "half-written volume leaked into cloud")
+            self.assertEqual(sorted(cloud.glob("*.sync.tmp")), [])
+            self.assertEqual(sorted(p.name for p in cloud.iterdir()), [good.name])
+
+            # Failure is reported as a push copy error (no traceback), and the other
+            # volume is still pushed intact.
+            self.assertTrue(
+                any(e.startswith("push-failed:") and victim.name in e for e in rep["copy_errors"]),
+                f"expected push-failed copy_errors for {victim.name}, got: {rep['copy_errors']}",
+            )
+            self.assertEqual(rep["pushed"], [good.name])
+            self.assertEqual(sha256_file(cloud / good.name), sha256_file(good))
+            self.assertEqual(rep["rejected"], [])
+            self.assertEqual(rep["conflicts"], [])
+
+            # Consequences guarded: device B can still pull the healthy volume (a partial
+            # cloud volume would trip all-or-nothing remote verify and block everything).
+            res_b = sync_vault_folders(self.bin_path, key_path, dev_b, cloud, apply=True)
+            self.assertEqual(res_b["pulled"], [good.name])
+            self.assertEqual(res_b["rejected"], [])
+
+            # And device A's next sync retries cleanly (no phantom hash-mismatch conflict,
+            # which is what a leftover partial cloud volume would cause forever).
+            res_retry = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
+            self.assertEqual(res_retry["conflicts"], [])
+            self.assertEqual(res_retry["pushed"], [victim.name])
+            self.assertTrue((cloud / victim.name).is_file())
+            self.assertEqual(sha256_file(cloud / victim.name), sha256_file(victim))
 
 
 if __name__ == "__main__":
