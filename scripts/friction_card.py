@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Zero-Leak User Friction Card Generator (Python 3.9+, stdlib only).
+"""User friction card generator (Python 3.9+, stdlib only).
 
-Turns a user's 1-sentence friction note into a sanitized, red-test-ready
-Markdown card for GitHub Issues without ever leaking local home paths, emails,
-ephemeral Studio tokens, or 2-of-3 recovery shares.
+Turns a user's 1-sentence friction note into a Markdown card for GitHub Issues
+and masks the COMMON forms of local paths, emails, Studio tokens and 2-of-3
+recovery shares. It does not recognise personal names or chat text, so read the
+card yourself before posting it. The GitHub Issue form does not run this script.
 """
 from __future__ import annotations
 
@@ -14,21 +15,32 @@ import sys
 
 MOMENTS = ("open", "import", "search", "backup_or_forget", "ai_handoff", "healing")
 
-# Build path-redaction patterns at runtime so static scanners stay clean.
-HOME_UNIX_RE = re.compile(r"(?:/" + "Users" + r"|/home)/[^/\s\"']+")
-HOME_WIN_RE = re.compile(r"[A-Za-z]:\\" + "Users" + r"\\[^\\\s\"']+")
-EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-TOKEN_RE = re.compile(r"(?i)(token=)([0-9a-f]{12,})")
-SHARE_RE = re.compile(r"\b[1-3]-[0-9a-fA-F]{16,}\b")
+NOTE = "只自动遮掉常见形态（路径、邮箱、令牌、恢复份额）；姓名和聊天内容认不出来，贴出前请自己再读一遍。"
+
+# Built at runtime so static scanners stay clean. Order matters: Windows/WSL
+# forms run before the Unix home pattern so no drive-letter stub is left behind.
+_U = "Users"
+_SEG = r"[^/\\\s\"']+"
+PATTERNS = (
+    (re.compile(r"(?:[A-Za-z]:[\\/]|/mnt/[A-Za-z]/)" + _U + r"[\\/]" + _SEG), "<HOME>"),
+    (re.compile(r"(?:/" + _U + r"|/home)/" + _SEG), "<HOME>"),
+    (re.compile(r"/root(?![\w-])"), "<HOME>"),
+    (re.compile(r"(?<![\w/~])~[A-Za-z0-9_-]*/[^\s\"']*"), "<HOME>"),
+    (re.compile(r"/tmp/" + _SEG), "<TMP>"),
+    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "<EMAIL>"),
+    (re.compile(r"\b[1-3]-[0-9a-fA-F]{16,}\b"), "<RECOVERY-SHARE-REDACTED>"),
+)
+# keeps the key, hides the value: token=..., token: ..., ?t=..., Bearer ...
+TOKEN_RE = re.compile(r"(?i)((?:\btoken\s*[=:]\s*)|(?:[?&]t=))([0-9a-f]{12,})")
+BEARER_RE = re.compile(r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]{12,}")
 
 
 def sanitize_text(raw: str) -> str:
     text = raw.strip()
-    text = HOME_UNIX_RE.sub("<HOME>", text)
-    text = HOME_WIN_RE.sub("<HOME>", text)
-    text = EMAIL_RE.sub("<EMAIL>", text)
     text = TOKEN_RE.sub(r"\1<REDACTED>", text)
-    text = SHARE_RE.sub("<RECOVERY-SHARE-REDACTED>", text)
+    text = BEARER_RE.sub(r"\1<REDACTED>", text)
+    for rx, tag in PATTERNS:
+        text = rx.sub(tag, text)
     return text
 
 
@@ -46,11 +58,12 @@ def build_friction_card(moment: str, expected: str, actual: str, version: str = 
         f"- **Expected**: {exp}\n"
         f"- **Actual**: {act}\n"
         f"- **Next Loop Step**: Turn into a red regression test -> minimal fix -> 3-OS CI green.\n"
+        f"- **Note**: {NOTE}\n"
     )
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Generate a zero-leak user friction card for GitHub Issues.")
+    parser = argparse.ArgumentParser(description="Generate a friction card for GitHub Issues (common path/email/token forms are masked; read it before posting).")
     parser.add_argument("--moment", choices=MOMENTS, required=True)
     parser.add_argument("--expected", required=True)
     parser.add_argument("--actual", required=True)

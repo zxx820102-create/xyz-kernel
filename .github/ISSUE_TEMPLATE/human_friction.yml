@@ -1,13 +1,16 @@
 name: "哪里觉得别扭 / Report a Friction (30s)"
 description: "告诉我们你在哪一秒卡住或觉得不顺手——每一条真实皱眉都会变成下一版的红绿回归测试。"
 title: "[Friction] "
-labels: ["small-xyz", "human-friction"]
+labels: ["small-xyz"]
 body:
   - type: markdown
     attributes:
       value: |
         感谢你愿意告诉我们哪里不顺手！**请绝对不要粘贴私人聊天原文、个人姓名路径或 2-of-3 恢复份额。**
         Thank you for helping make XYZ calmer and easier. **Never paste private chats, personal paths, or recovery shares here.**
+
+        这个表单不会自动脱敏：你写的每个字都会原样公开，提交前请自己再读一遍。
+        This form does not redact anything: what you type is posted publicly as-is, so please re-read it before you submit.
 
   - type: dropdown
     id: moment
