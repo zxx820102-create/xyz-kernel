@@ -37,7 +37,8 @@ def sha256_file(path: Path) -> str:
 
 
 def is_valid_volume_name(name: str) -> bool:
-    if not name.endswith(".xyze") or name.startswith("."):
+    """Match multivol.go listVaultVolumes: vol-*.xyze only, excluding cloud conflict copies."""
+    if not (name.startswith("vol-") and name.endswith(".xyze")):
         return False
     if CONFLICT_RE.search(name):
         return False
@@ -99,11 +100,15 @@ def sync_vault_folders(
         "already_synced": [],
         "rejected": [],
         "skipped_conflicts": [],
+        "skipped_receipts": [],
     }
 
     local_vols: dict[str, Path] = {}
     for p in sorted(local_dir.iterdir()):
         if not p.is_file():
+            continue
+        if p.name == "forget-receipts.xyze":
+            report["skipped_receipts"].append(f"local:{p.name}")
             continue
         if p.name.endswith(".xyze") and not is_valid_volume_name(p.name):
             report["skipped_conflicts"].append(f"local:{p.name}")
@@ -115,13 +120,19 @@ def sync_vault_folders(
     for p in sorted(sync_dir.iterdir()):
         if not p.is_file():
             continue
+        if p.name == "forget-receipts.xyze":
+            report["skipped_receipts"].append(f"sync:{p.name}")
+            continue
         if p.name.endswith(".xyze") and not is_valid_volume_name(p.name):
             report["skipped_conflicts"].append(f"sync:{p.name}")
             continue
         if is_valid_volume_name(p.name):
             remote_vols[p.name] = p
 
-    # 1. Push local volumes missing from sync_dir
+    # Plan & verify ALL candidate copies first (R22: fail-closed, touch nothing if any volume fails).
+    planned_pushes: list[tuple[str, Path]] = []
+    planned_pulls: list[tuple[str, Path]] = []
+
     for name, src in local_vols.items():
         if name in remote_vols:
             if sha256_file(src) == sha256_file(remote_vols[name]):
@@ -132,20 +143,26 @@ def sync_vault_folders(
         if not verify_volume(binary, key_path, src):
             report["rejected"].append(f"local-verify-failed:{name}")
             continue
-        if apply:
-            atomic_copy_volume(src, sync_dir / name)
-        report["pushed"].append(name)
+        planned_pushes.append((name, src))
 
-    # 2. Pull verified remote volumes missing from local_dir
     for name, src in remote_vols.items():
         if name in local_vols:
             continue
         if not verify_volume(binary, key_path, src):
             report["rejected"].append(f"remote-verify-failed:{name}")
             continue
-        if apply:
-            atomic_copy_volume(src, local_dir / name)
-        report["pulled"].append(name)
+        planned_pulls.append((name, src))
+
+    # Only mutate disk when zero rejections occurred (all-or-nothing R22 guarantee).
+    if not report["rejected"]:
+        for name, src in planned_pushes:
+            if apply:
+                atomic_copy_volume(src, sync_dir / name)
+            report["pushed"].append(name)
+        for name, src in planned_pulls:
+            if apply:
+                atomic_copy_volume(src, local_dir / name)
+            report["pulled"].append(name)
 
     return report
 

@@ -36,6 +36,8 @@ class TestVaultSyncFolder(unittest.TestCase):
 
     def test_volume_name_filter_skips_cloud_conflicts(self) -> None:
         self.assertTrue(is_valid_volume_name("vol-20261221T140000Z-a1b2c3d4.xyze"))
+        self.assertFalse(is_valid_volume_name("forget-receipts.xyze"))
+        self.assertFalse(is_valid_volume_name("random.xyze"))
         self.assertFalse(is_valid_volume_name("owner.key"))
         self.assertFalse(is_valid_volume_name("vol-1 (1).xyze"))
         self.assertFalse(is_valid_volume_name("vol-1 conflicted copy.xyze"))
@@ -79,12 +81,24 @@ class TestVaultSyncFolder(unittest.TestCase):
             self.assertEqual(len(pulled["pulled"]), 1)
             self.assertEqual(len(list(dev_b.glob("*.xyze"))), 1)
 
-            # Inject a tampered volume into cloud — Device A must reject it fail-closed.
+            # Inject a tampered volume into cloud alongside a new local note on Device A.
+            # R22: when ANY volume is rejected, NEITHER side may be mutated.
+            rem2 = subprocess.run(
+                [str(self.bin_path), "remember", "--key", str(key_path), "--dir", str(dev_a), "第二条新记忆不应在报错时半路写出"],
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(rem2.returncode, 0, rem2.stderr)
+            (dev_a / "forget-receipts.xyze").write_bytes(b"receipt-placeholder")
+            cloud_before = sorted(p.name for p in cloud.iterdir())
+
             bad_vol = cloud / "vol-20261221T150000Z-deadbeef.xyze"
             bad_vol.write_bytes(b"corrupted-not-a-valid-encrypted-volume")
             res_bad = sync_vault_folders(self.bin_path, key_path, dev_a, cloud, apply=True)
             self.assertTrue(any("remote-verify-failed" in x for x in res_bad["rejected"]))
+            self.assertEqual(res_bad["pushed"], [])
+            self.assertEqual(res_bad["skipped_receipts"], ["local:forget-receipts.xyze"])
             self.assertFalse((dev_a / bad_vol.name).exists())
+            self.assertEqual(sorted(p.name for p in cloud.iterdir()), sorted(cloud_before + [bad_vol.name]))
 
             # If a key accidentally lands in cloud folder, sync MUST refuse immediately.
             (cloud / "owner.key").write_bytes(b"fake-key")
