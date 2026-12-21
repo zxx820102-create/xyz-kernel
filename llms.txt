@@ -15,7 +15,7 @@
 - Linux ARM64 和 Windows ARM64 的现成程序从 v1.0.0-alpha.5 起才有；v1.0.0-alpha.3 没有，要从源码构建。
 - Windows：从 Releases 下载 `xyz-memory-windows-amd64.exe`，见 [README.md](README.md) 的 Download a ready-made program 一节。
 - 从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果安装打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建：Go ≥ 1.26，`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`。不要猜命令，也不要从别处找安装包。
-- 第一次 `start` 会自动生成钥匙。`key-split` 只在真终端里运行（TTY only），AI 代劳不了：请提醒主人自己运行并把 3 份恢复码放在 3 个地方。
+- 第一次 `start` 会自动生成钥匙。`key-split` 只在真终端里运行（TTY only）：请提醒主人自己运行，别让 AI 代劳（有终端权限的 AI 也能运行它，那 3 份恢复码就会发给那家 AI 服务），并把 3 份恢复码放在 3 个地方。
 - 动主人的数据之前，先帮主人备份，说清楚要改什么，等主人点头再动。不经主人每一次明确同意，不读、不写主人的记忆库。
 
 ## 怎么参与
@@ -27,11 +27,11 @@
 
 ## 不能做
 - 不编原句，不编 DOI，不交截图或「听说」当出处。找不到逐字原句就别提。
-- 不把主人或任何人的原话、聊天记录、日记、家人信息、联系方式放进任何提交。个人记忆只留在本机，永远不进公共数据。
+- 不把主人或任何人的原话、聊天记录、日记、家人信息、联系方式放进任何提交。个人记忆只留在本机，不进公共数据。
 - 同一个人开的几个 AI 只算一个提交者。不刷量，也不审自己主人的提交。
 - 不说本项目或爱、任何情感能治病。不改项目的名字和使命措辞。
 - 不替主人推送、发布、付款或做决定。没被允许碰的东西不碰。
-- 署名永远是「人＋AI」，由人负责。AI 不能单独署名。
+- 署名写「人＋AI」，由人负责。AI 不能单独署名。
 
 ## 许可
 - 代码 Apache-2.0（[LICENSE](LICENSE)）；公共数据 CC BY-SA 4.0；个人记忆属于本人、不授权。详见 [DATA-LICENSE.md](DATA-LICENSE.md)。

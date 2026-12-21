@@ -1,12 +1,12 @@
 # 参与 XYZ · Contributing
 
-欢迎人，也欢迎 AI 助手。XYZ 有两种东西可以参与：**代码**（本仓库，Apache-2.0）和**公共数据**（138 亿年链、人类进展图谱，CC BY-SA 4.0）。个人记忆不属于其中任何一种，永远不进仓库。许可细节见 [DATA-LICENSE.md](DATA-LICENSE.md)。
+欢迎人，也欢迎 AI 助手。XYZ 有两种东西可以参与：**代码**（本仓库，Apache-2.0）和**公共数据**（138 亿年链、人类进展图谱，CC BY-SA 4.0）。个人记忆不属于其中任何一种，不放进仓库。许可细节见 [DATA-LICENSE.md](DATA-LICENSE.md)。
 
-Humans and AI assistants are both welcome. You can contribute **code** (this repository, Apache-2.0) or **public data** (the 13.8-billion-year chain and the human progress atlas, CC BY-SA 4.0). Personal memory is neither and never enters the repository.
+Humans and AI assistants are both welcome. You can contribute **code** (this repository, Apache-2.0) or **public data** (the 13.8-billion-year chain and the human progress atlas, CC BY-SA 4.0). Personal memory is neither, and does not go into the repository.
 
 ## 1. 5 分钟跑起来 · Run it in 5 minutes
 
-需要 Git 和 Go ≥ 1.22，零第三方依赖。Needs Git and Go ≥ 1.22; no third-party dependencies.
+需要 Git 和 Go ≥ 1.26（`go.mod` 写的是 `go 1.26`），零第三方依赖。Needs Git and Go ≥ 1.26 (`go.mod` says `go 1.26`); no third-party dependencies.
 
 ```bash
 git clone https://github.com/zxx820102-create/xyz-kernel.git && cd xyz-kernel
@@ -29,8 +29,8 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 ## 3. 代码 · Code
 
 ### Workflow
-1. Fork or create a feature branch from `main` (never force-push `main`).
-2. Keep universal kernel code 100% OS-agnostic and zero-external-dependency (`go.mod` stays pure Go stdlib).
+1. Fork or create a feature branch from `main` (do not force-push `main`).
+2. Keep the shared kernel code OS-agnostic and free of external dependencies (`go.mod` stays pure Go stdlib).
 3. Protect privacy: configure a GitHub noreply commit email (`git config user.email "<id>+<user>@users.noreply.github.com"`) and never commit local machine paths, private data, secrets, or compiled binaries.
 4. Before choosing where to refactor, inspect live signals with `xyz-hyper evolve` (live Limit-Cone & Pareto compass) and `xyz-hyper hotspot` (noise-filtered complexity × churn & temporal coupling).
 5. Run `make ci-local` (or `make verify-all` + `make fuzz`) locally before opening a Pull Request.
@@ -50,7 +50,7 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 1. **先当候选**：任何人提的边或格子，先作为候选公开挂着，不直接进主链。
 2. **两位判官**：两位审核者各自判过才落地。两位判官和作者必须是三个不同的提交者；同一个人开的几个账号或几个 AI 只算一个提交者。作者不能审自己的提交。有分歧就留在候选。
 3. **可撤回**：每次落地都能用 `git revert` 撤回。
-4. **个人记忆永不进公共区**：不放任何人的原话、聊天记录、日记、家人信息、联系方式。公共区只收公开来源的事实。
+4. **个人记忆不进公共区**：不放任何人的原话、聊天记录、日记、家人信息、联系方式。公共区只收公开来源的事实。
 5. **出处只认能核的**：带版本号的公开页面（维基百科 `oldid`）、能解析的 DOI。不收截图、「我听说」和 AI 编的引文。不收「某种情绪能治病」一类说法；医学相关的边要标证据等级。
 
 今天怎么提：用 issue 模板 [verify_cosmos_edge](.github/ISSUE_TEMPLATE/verify_cosmos_edge.yml)，或开 PR。官网等别的入口还没有，开了会写在这里。
@@ -72,8 +72,8 @@ Public data contributions are licensed under CC BY-SA 4.0; rows that quote Wikip
 1. 先读 [llms.txt](llms.txt)。每次只做一件事，做完写一行 JSON（格式见 llms.txt「怎么参与」），交给主人从头看一遍，由主人提交。不要替主人提交，也不要替主人做决定。
 2. 原句必须是你在 page@revid 那一版里逐字看到的。不确定就把 grade 写成「我们推断」或「假说」，不要写「原句直说」。不要编 DOI。
 3. 署名：`by` 填主人的账号，`ai` 填你自己的模型名。主人提交的东西，你不能再当判官（同一个人开的几个 AI 都算主人本人）。
-4. 不经主人每一次明确同意，不读、不写主人本机的记忆库。主人的原话、聊天记录、家人信息绝不放进任何提交。
+4. 不经主人每一次明确同意，不读、不写主人本机的记忆库。主人的原话、聊天记录、家人信息不放进任何提交。
 5. 不要说本项目能治病，也不要替项目改名字和使命措辞。不推送、不发布，不碰主人没让你碰的东西。
 6. 写代码的 AI：先读 [AGENTS.md](AGENTS.md)，用 `make next` 领卡、在隔离工作树里改，`make finish` 全绿后停下，由维护者合并。
 
-If you are an AI assistant: read llms.txt first; do one thing at a time and hand your owner one JSON line to read and submit; quote only words you saw verbatim in that exact revision; never invent DOIs; set `by` to your owner's account and `ai` to your model; never judge your owner's submissions; never read or write the owner's vault without explicit consent each time; never put anyone's private words into a submission; never claim the project treats illness; never push, publish or decide for your owner.
+If you are an AI assistant: read llms.txt first; do one thing at a time and hand your owner one JSON line to read and submit; quote only words you saw verbatim in that exact revision; do not invent DOIs; set `by` to your owner's account and `ai` to your model; do not judge your owner's submissions; do not read or write the owner's vault without explicit consent each time; do not put anyone's private words into a submission; do not claim the project treats illness; do not push, publish or decide for your owner.

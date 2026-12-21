@@ -61,10 +61,12 @@ func TestRememberBackRefusesWhenOldCopiesDisagree(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, _ := decode(raw)
-	other := maps.Clone(rows[0])
-	other["source_sha256"] = strings.Repeat("e", 64)
+	// A different hash alone is no disagreement (the merge rule keeps the first);
+	// two different write times for the same sentence are.
+	first, other := maps.Clone(rows[0]), maps.Clone(rows[0])
+	first["time"], other["time"] = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
 	f.forgetID(t, id)
-	f.extraVolume(t, "restored-a", rows[0])
+	f.extraVolume(t, "restored-a", first)
 	f.extraVolume(t, "restored-b", other)
 	before := forgetFiles(t, f.dir)
 	err = run([]string{"remember", rememberedText, "--key", f.keyPath, "--dir", f.dir}, nil, new(strings.Builder), false, false)

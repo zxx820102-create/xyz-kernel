@@ -42,7 +42,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
-  start [--no-open]              zero-flag quickstart (auto-creates local key & vault, opens Studio)
+  start [--no-open] [--port N]   zero-flag quickstart (auto-creates local key & vault, opens Studio; --port picks the port)
   install-launcher --beta        put a double-click launcher on the macOS desktop (beta; prints no token)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
@@ -146,7 +146,7 @@ func commandHelp(cmd string) string {
 type options struct {
 	forgetOptions
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos, text string
-	noOpen, yes, verifyReceipt                                                       bool
+	noOpen, yes, verifyReceipt, fixedPort                                            bool
 	sa                                                                               searchArgs
 }
 
@@ -259,10 +259,13 @@ func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) err
 		return serveMCP(vd, k, cosmosPath, stdin, out)
 	}
 	autoOpen := shouldAutoOpen(outTTY, o.noOpen)
-	if o.listen == "" && tryReuseRunningStudio(vd, out, autoOpen) {
+	if (o.listen == "" && tryReuseRunningStudio(vd, out, autoOpen)) || (o.fixedPort && tryReuseOnPort(vd, o.listen, out, autoOpen)) {
 		return nil
 	}
-	return serveStudio(vd, k, o.listen, out, autoOpen)
+	if !launchMode() {
+		fmt.Fprint(out, startKeepOpenNote())
+	}
+	return serveStudioAt(vd, k, o.listen, o.fixedPort, out, autoOpen)
 }
 
 func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
@@ -280,7 +283,7 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	case "scan-garbled":
 		return runScanGarbled(o.dir, key, out)
 	case "studio":
-		return serveStudio(o.dir, key, o.listen, out, false)
+		return serveStudioAt(o.dir, key, o.listen, o.fixedPort, out, false)
 	case "mcp":
 		return serveMCP(o.dir, key, o.cosmos, stdin, out)
 	}

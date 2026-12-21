@@ -12,7 +12,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,7 +20,8 @@ import (
 )
 
 var (
-	errDirConflict = errors.New("conflicting record with same id across volumes")
+	// 候选措辞：真冲突时说清发生了什么和怎么办。
+	errDirConflict = errors.New("同一条记录在库里有两份，正文或时间对不上，这一步先停下了，库里的东西没有被改动。怎么办：先别删库；如果是刚导入的文件引起的，把它单独放进一个新文件夹再试，或到 GitHub 提个问题并附上这一行。 / Two copies of the same record disagree (text or time), so this step stopped and nothing in your vault was changed. What to do: do not delete the vault; if a file you just imported caused it, try that file alone in a new folder, or open a GitHub issue with this line.")
 	errLoopback    = errors.New("studio only listens on loopback (127.0.0.1, localhost, or [::1])")
 )
 
@@ -35,7 +35,9 @@ type vaultSearchItem struct {
 	// MCP search keeps its old shape. Text stays whole: Snippet is a view of it.
 	Snippet []searchSpan `json:"snippet,omitempty"`
 	Cut     bool         `json:"cut,omitempty"`
-	Time    string       `json:"time,omitempty"` // when the volume was sealed (UTC); empty = unknown
+	Time    string       `json:"time,omitempty"`  // when the record was written if the export said so, else when its volume was sealed (UTC); empty = unknown
+	Title   string       `json:"title,omitempty"` // conversation title from the export
+	Conv    string       `json:"conv,omitempty"`  // conversation id from the export
 	Self    bool         `json:"self,omitempty"`
 }
 
@@ -101,10 +103,13 @@ func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string 
 }
 
 // ingestResult: Blocked counts records skipped because they were forgotten
-// (they are also in Skipped); Resaved lists forgotten IDs the owner saved again by hand.
+// (they are also in Skipped); Resaved lists forgotten IDs the owner saved again
+// by hand. Enriched counts records already in the vault that gained a time,
+// title or conversation from this import: they are written again (append-only,
+// the old volume is untouched) but are not new records, so not in Added.
 type ingestResult struct {
-	Added, Skipped, Written, Blocked int
-	Resaved                          []string
+	Added, Skipped, Enriched, Written, Blocked int
+	Resaved                                    []string
 }
 
 // errRetract: the sentence was forgotten, saving it again needs its receipt row
@@ -126,10 +131,11 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 	if err != nil {
 		return res, err
 	}
-	fresh, err := planIngest(snap, incoming, byHand, &res)
+	fresh, enriched, err := planIngest(snap, incoming, byHand, &res)
 	if err != nil {
 		return res, err
 	}
+	res.Enriched = len(enriched)
 	// Retract before writing: if it fails nothing was saved and nothing changed.
 	if len(res.Resaved) > 0 && retractForget(dir, key, res.Resaved) != nil {
 		return ingestResult{}, errRetract
@@ -148,20 +154,27 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 		if err = seal(volPath, key, raw); err != nil {
 			return res, err
 		}
-		res.Added += end - start
+		for _, r := range fresh[start:end] {
+			if !enriched[r["id"]] {
+				res.Added++
+			}
+		}
 		res.Written++
 		start = end
 	}
 	return res, nil
 }
 
-// planIngest decides which incoming records are new. It fills the counters in res.
-func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult) ([]record, error) {
+// planIngest decides which incoming records are new, which only add a time,
+// title or conversation to a stored one (enriched; the merged record is what is
+// written), and which are skipped. It fills the counters in res.
+func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult) ([]record, map[string]bool, error) {
 	existing := maps.Clone(snap.byID)
 	var fresh []record
+	enriched := map[string]bool{}
 	for _, r := range incoming {
 		if !r.valid() {
-			return nil, errFormat
+			return nil, nil, errFormat
 		}
 		if snap.forgotten.has(r["id"]) {
 			if !byHand {
@@ -175,24 +188,35 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 			// record under one ID would lock the vault; copies that disagree
 			// with each other would too, so nothing is done then.
 			if olds := snap.hiddenRows[r["id"]]; len(olds) > 0 {
-				if slices.ContainsFunc(olds, func(o record) bool { return !sameRecord(o, olds[0]) }) {
-					return nil, errDirConflict
+				acc := olds[0]
+				for _, o := range olds[1:] {
+					var ok bool
+					if acc, ok = mergeRecords(acc, o); !ok {
+						return nil, nil, errDirConflict
+					}
 				}
 				res.Added++
 				continue
 			}
 		}
 		if prev, exists := existing[r["id"]]; exists {
-			if !sameRecord(prev, r) {
-				return nil, errDirConflict
+			merged, ok := mergeRecords(prev, r)
+			if !ok {
+				return nil, nil, errDirConflict
 			}
-			res.Skipped++
+			if len(merged) == len(prev) {
+				res.Skipped++
+				continue
+			}
+			existing[r["id"]] = merged
+			enriched[r["id"]] = true
+			fresh = append(fresh, merged)
 			continue
 		}
 		existing[r["id"]] = r
 		fresh = append(fresh, r)
 	}
-	return fresh, nil
+	return fresh, enriched, nil
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
@@ -306,6 +330,9 @@ func makeRecord(source, srcSHA, pos, role, text string) record {
 }
 
 func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
+	if isZip(raw) {
+		return parseExportZip(source, bytes.NewReader(raw), int64(len(raw)))
+	}
 	if looksNonText(raw) {
 		return nil, errNotText
 	}
@@ -366,8 +393,28 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 	return []record{makeRecord(source, srcSHA, "file:"+filename, "note", text)}, nil
 }
 
-func sameRecord(a, b record) bool {
-	return maps.Equal(a, b)
+// mergeRecords is the one conflict rule for two copies of the same id: the
+// fixed fields must be equal, and an optional key present in both must agree.
+// Two keys are not part of what the record says and never conflict; the first
+// copy's value is kept: source_sha256 is where the copy came from (the id
+// already covers source, position, role and text, so a newer export of the same
+// chats keeps the first hash), and title is a name the user may have changed on
+// the platform between two exports. The time must still agree.
+// The result carries every key either copy has, so a later import of the same
+// file can add a time to a record an older version stored without one.
+func mergeRecords(a, b record) (record, bool) {
+	out := make(record, len(a)+len(b))
+	maps.Copy(out, a)
+	for k, v := range b {
+		if prev, ok := out[k]; ok {
+			if prev != v && k != "source_sha256" && k != "title" {
+				return nil, false
+			}
+			continue
+		}
+		out[k] = v
+	}
+	return out, true
 }
 
 func runImportDir(ref vaultRef, key [32]byte, stdin io.Reader, out io.Writer) error {

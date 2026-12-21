@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 type volCacheKey struct {
@@ -174,9 +176,11 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 				continue
 			}
 			if prev, exists := snap.byID[id]; exists {
-				if !sameRecord(prev, r) {
+				merged, ok := mergeRecords(prev, r)
+				if !ok {
 					return nil, errDirConflict
 				}
+				snap.byID[id] = merged
 				continue
 			}
 			snap.byID[id] = r
@@ -195,7 +199,36 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 	if len(snap.byID) > 0 {
 		snap.avgDocLen = float64(totalToks) / float64(len(snap.byID))
 	}
+	snap.orderConversationsByTime()
 	return snap, nil
+}
+
+// orderConversationsByTime puts the records of one conversation (same conv and
+// the same source file, each with a time) in the order they were written. Two
+// exports of one conversation stay two groups: mixing them would cut each in half. A record whose time was added
+// later by a re-import still sits where an older version stored it, in random
+// node-ID order. Only the slots those records already hold are reused, so
+// everything else keeps its place; equal times keep their stored order.
+func (s *vaultSnapshot) orderConversationsByTime() {
+	slots := map[string][]int{}
+	for i, id := range s.order {
+		r := s.byID[id]
+		if _, err := time.Parse(timeLayout, r["time"]); err == nil && r["conv"] != "" {
+			key := r["conv"] + "\x00" + r["source_sha256"]
+			slots[key] = append(slots[key], i)
+		}
+	}
+	for _, at := range slots {
+		ids := make([]string, len(at))
+		for n, i := range at {
+			ids[n] = s.order[i]
+		}
+		sort.SliceStable(ids, func(a, b int) bool { return s.byID[ids[a]]["time"] < s.byID[ids[b]]["time"] })
+		for n, i := range at {
+			s.order[i] = ids[n]
+			s.seq[ids[n]] = i
+		}
+	}
 }
 
 // hitBefore 是所有搜索入口（CLI、Studio、MCP）共用的唯一次序：分数高的在前；

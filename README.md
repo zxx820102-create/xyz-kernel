@@ -21,13 +21,34 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
-**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行；Linux ARM64 从 v1.0.0-alpha.5 起）**：下载 GitHub 上最新发布的版本（含预发布），核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64；Linux ARM64 从 v1.0.0-alpha.5 起）**：三步，每步一行。
+
+1. 打开终端：macOS 按 ⌘＋空格，输入「终端」，回车；Linux 一般按 Ctrl＋Alt＋T。
+2. 把下面这一行整行粘进去，回车（会下载最新版、核对 SHA-256，装到 `~/.local/bin/xyz-memory`）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
 ```
 
-然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份。Windows 请[下载 .exe](#download-a-ready-made-program)。安装时会打印 `Downloading … (版本号)`。从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建（Go ≥ 1.26：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。不论装的是哪个版本，`xyz` 这个名字没被别的程序、链接或别名占用时，安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`，两个名字都能用；占用了就不建，请照旧用 `xyz-memory`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+3. 看到 `Verified & installed` 后，运行它最后打印的那条命令（形如 `~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。
+
+- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。<!-- 候选措辞 -->
+- 不想让它改你的文件：把命令写成 `curl … | XYZ_NO_MODIFY_PATH=1 bash`。
+- 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份；钥匙丢了就再也打不开。
+- Windows 请[下载 .exe](#download-a-ready-made-program)。
+
+**下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。
+
+- 提示「command not found（找不到命令）」时，直接运行完整路径：`~/.local/bin/xyz-memory start`。
+- 每次启动的链接都会换新，上次的旧链接作废。
+- 这个终端窗口要一直开着，关掉它记忆室就停了；想固定端口：`start --port 数字`。
+
+<details>
+<summary>更多安装细节：版本差异、已有同名文件、换安装目录、短名 xyz</summary>
+
+安装时会打印 `Downloading … (版本号)`。从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建（Go ≥ 1.26：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。不论装的是哪个版本，`xyz` 这个名字没被别的程序、链接或别名占用时，安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`，两个名字都能用；占用了就不建，请照旧用 `xyz-memory`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+
+</details>
 
 **名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变；从 v1.0.0-alpha.5 起另有短名 `xyz`，是同一个程序。
 
@@ -39,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 This is a pre-release (alpha). Do not keep your only copy here. It is not a medical product.
 
-**Install (macOS on Apple silicon or Intel / Linux x86_64, one line; Linux ARM64 from v1.0.0-alpha.5)**: the command above downloads the newest release published on GitHub (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. Run the command it prints (`~/.local/bin/xyz-memory start`) and back up your key with `key-split` right away. On Windows, download the .exe below. The installer prints `Downloading … (version)`. From v1.0.0-alpha.5 the ready-made program has `start`, `remember`, `forget`, `--version`, `key-split`, `import-folder` and `mcp`. If it prints v1.0.0-alpha.3, that release has no `remember`, `forget` or `--version`; for those, build from source (Go ≥ 1.26, `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`). Whichever version it installs, if nothing on your machine (program, link or alias) already uses the name `xyz`, the installer also adds the short name `xyz` in the same directory (a link to `xyz-memory`; both names work; if `xyz` is taken it is left alone, keep using `xyz-memory`). It is installed only when you see `Verified & installed` (if `curl` fails, the line can still exit without an error). If a different file already exists at `~/.local/bin/xyz-memory` (any version, including a newer source build), the installer stops and leaves it untouched; an identical one is left as is. Find out what that file is first. To keep it, install elsewhere with `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash` (the variable goes before `bash`), or move it somewhere safe yourself and rerun the plain line. Only if you are sure you do not need it, end the line with `| bash -s -- --force`: it first keeps the old file as `xyz-memory.bak-<UTC time>`, then installs the new one (regular files only).
+**Install (macOS on Apple silicon or Intel / Linux x86_64; Linux ARM64 from v1.0.0-alpha.5)**: three steps. 1) Open a terminal (macOS: press ⌘+Space, type Terminal, press Enter). 2) Paste the one-line command above and press Enter: it downloads the newest release (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. 3) When you see `Verified & installed`, run the last command it prints (like `~/.local/bin/xyz-memory start`). If that directory is not on your PATH, the installer appends two marked lines to your shell file (`~/.zshrc`; for bash the first existing of `~/.bash_profile`, `~/.bash_login`, `~/.profile` on macOS or `~/.bashrc` on Linux; its own file for fish; csh/tcsh get a printed command only), keeps a backup and tells you how to undo it; set `XYZ_NO_MODIFY_PATH=1` to stop it. The first run creates your key: open a second terminal window and back it up with `key-split` right away. Next time, open a terminal and run `xyz start` again (or `xyz-memory start`; if the shell says command not found, run `~/.local/bin/xyz-memory start`): every start prints a new link and the old link stops working; keep that window open, because closing it stops Studio. On Windows, download the .exe below. Versions, an existing file at the same path, another install directory and the short name `xyz` are in [docs/INSTALL.md](docs/INSTALL.md).
 
 **Names**: XYZ is the open-source kernel and file format, for developers and AI agents; 星际疗愈 is the app and website for people. The repository `xyz-kernel` and the command `xyz-memory` keep their names; from v1.0.0-alpha.5 there is also the short name `xyz` for the same program.
 
@@ -47,14 +68,14 @@ Developer details start below. 开发者细节从这里往下。
 
 ---
 
-## Why Now? (Today's Fragmented AI vs. With XYZ)
+## Compared with relying on each AI's own memory
 
-| Today's Fragmented AI | With `xyz-kernel` |
+| Each AI's built-in memory | With `xyz-kernel` |
 | :--- | :--- |
-| Memory locked inside ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | Encrypted locally in auto-sharded `.xyze` volumes under your own key — zero lock-in, works offline |
-| Switching models means re-explaining your entire life and project from scratch | Local **MCP server** + 1-click **Sanitized Handoff Excerpt** carry context to another AI (the excerpt holds only entries you tick; MCP can search every entry) |
-| Every AI agent repeats the same dead ends or silently breaks another team's work | **Evidence Circuit** (`make evidence`) + **Controlled A/B** + **Tri-Spiral Router** keep only proven gains and save failed lessons |
-| Public trust relies on promises from a single company | **Zero external Go dependencies** + 4 independent `.xyz` v2.0 verifiers (Go, Python, zero-crate Rust, Browser Web Crypto) |
+| Memory is spread across ChatGPT, Claude, DeepSeek, Kimi, Qwen, Grok, Cursor, or one cloud account | After import it lives in an encrypted folder on your computer (`.xyze` volumes, AES-256-GCM) under your own `owner.key` file, and you can search it offline. The data is local files, and the `.xyz` container format has a public spec ([XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md)), so reading it does not depend on one company's service |
+| Switching models means re-explaining your background and decisions | A local read-only **MCP server**, or tick a few entries in Studio and copy a **sanitized handoff excerpt** into another AI (the excerpt holds only the entries you tick; MCP can search every entry) |
+| Several agents edit one codebase and overwrite each other, or just say "it got better" | Changes must pass the `make evidence` regression check and non-author review before merging; a controlled A/B check that shows no gain is not accepted, and the failure is kept |
+| Reliability rests on a vendor's word | `go.mod` has no third-party dependencies; `.xyz` v2.0 has four independent verifiers (Go, Python, Rust, browser) you can run yourself |
 
 ---
 
@@ -70,55 +91,39 @@ The percentage only measures connectivity, not how much is understood or proven.
 
 ---
 
-## Spiral Evolution Toward a Shared Future for Humanity
+## Ideas for later
 
-XYZ is designed as a peaceful, borderless public commons that evolves in three compounding spirals:
-- **Spiral 1 — Sovereign Personal Memory (Today)**: Every individual keeps their cross-AI memory encrypted on their own device (`xyz-memory start` + `mcp`), free from vendor lock-in.
-- **Spiral 2 — Mutual-Aid Guilds & Domain Adapters (Growing Now)**: Families, clinics, educators, researchers, and developers exchange privacy-stripped **Wisdom Capsules** (problem + method + falsifier) and build adapters via GitHub Discussions & PRs.
-- **Spiral 3 — Planetary Co-Evolution Commons (Long Horizon)**: Mistakes caught once are encoded into permanent regression circuits so humanity stops repeating them; breakthroughs verified across OSes and models flow peacefully back down to every person on Earth.
+Longer-term ideas (the three-spiral outline, the collaboration model, hardware and network plans) are in [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md). They are ideas, not promises; what works today is what the install steps and commands above describe.
 
 ---
 
-## Why XYZ Exists
+## What problem it addresses
 
-Your most valuable thoughts, decisions, and work are currently fragmented across ChatGPT, Claude, Codex, local coding agents, and scattered files. Switch apps, switch models, or lose an account, and your continuity breaks.
+Your chats with AI and your own notes are spread across different platforms. Change accounts, apps or models, or lose a service that shuts down, and you have to gather them again. `xyz-kernel` keeps them in one folder on your computer, and tries to use open, checkable pieces to do it:
 
-`xyz-kernel` provides an open, zero-dependency foundation for four concrete guarantees:
-- **Remember & Find (`xyz-memory`)**: Migrate exports from ChatGPT, Claude, Claude Code, Codex, and plain Markdown into AES-256-GCM encrypted, automatically multi-volume sharded `.xyze` vaults (`vol-0001.xyze`, ...) with cross-volume search and source-preserving deduplication.
-- **Verify Anywhere (`.xyz` v2.0)**: Bit-for-bit portable signed capsules verified identically by four independent implementations (Go, Python, zero-crate Rust, and Browser Web Crypto).
-- **Stay in Control**: Loopback-only local Studio (`127.0.0.1`), HttpOnly session cookies, per-owner revocation, and selective sanitized Markdown handoff/wisdom capsules (auto-redacting emails, local paths, and phone numbers).
-- **Co-Evolve Without Breaking (`Small / Medium / Large XYZ`)**: Personal nodes evolve freely locally, share only privacy-stripped falsifiable wisdom capsules upward, and require non-author verification, controlled A/B checks, and our tamper-proof regression circuit (`make evidence`) before entering the shared core.
+- **Remember & find (`xyz-memory`)**: import exports from ChatGPT, Claude, Claude Code, Codex and plain notes into AES-256-GCM encrypted, multi-volume `.xyze` vaults (volumes are named like `vol-<UTC time>-<hash>.xyze`), search across volumes (BM25 ranking plus bilingual fuzzy matching), keep sources and remove duplicates.
+- **Verify it yourself (`.xyz` v2.0)**: an open container format with four independent verifiers (Go, Python, Rust with no third-party crates, and browser Web Crypto) and Ed25519 signatures.
+- **You stay in control**: Studio binds only to `127.0.0.1` and signs you in with a random token and an `HttpOnly` cookie; you can tick entries to make a sanitized excerpt or wisdom capsule (emails, local paths and phone numbers are masked). The vault file stays on your computer; whatever you let an AI read is sent to that AI service.
+- **Changes get checked**: before reaching the main branch, a change passes the `make evidence` regression check, a real A/B comparison and non-author review (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
-- **Why `.xyz` vs `.xyze`?** Both share the **exact same `.xyz` capsule format** underneath. `.xyze` (`E` = Encrypted) wraps it in AES-256-GCM and uses a distinct extension as a **visual safety guardrail**, so you never accidentally share a private encrypted memory file (`.xyze`) thinking it is a public verifiable capsule (`.xyz`).
-
----
-
-## Four Pillars of Real Engineering Built Into the Codebase
-
-Every capability below is implemented in pure standard-library code and guarded by automated regression circuits:
-
-- **Zero-Dependency Cryptography & 4-Language Verification**: Pure stdlib Ed25519 signatures, AES-256-GCM encryption at rest, forward-secret handshakes ([pfs_handshake.go](kernel/pfs_handshake.go)), two-level Merkle roots ([portable_capsule.go](kernel/portable_capsule.go)), verified bit-for-bit identically across Go, Python, a **zero-crate pure Rust inner verifier** ([verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs)), and offline Browser Web Crypto ([xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)).
-- **Crash-Safe Storage, Compression & Git Interop**: Sharded mmap WAL with atomic append ([sharded_mmap_wal.go](kernel/sharded_mmap_wal.go), [wal_append.go](kernel/wal_append.go)), compress-on-write DAG mesh ([compressed_dag_mesh.go](kernel/compressed_dag_mesh.go)), durable-first publish and mid-log corruption detection, bounded auto-resizing Bloom/flat index ([nano_bloom_lookup.go](kernel/nano_bloom_lookup.go)), Hebbian predictive cache ([predictive_hebbian_cache.go](kernel/predictive_hebbian_cache.go)), and bidirectional Git ↔ `.xyz` signed capsule bridge ([git_bridge.go](cmd/xyz-hyper/git_bridge.go)).
-- **Conflict-Safe Multi-Agent & Sovereign Collaboration**: Frozen-ancestor zero-copy CoW branches ([cow_agent_layer.go](kernel/cow_agent_layer.go)), pausable durable VM runtime with external receipt idempotency ([durable_runtime.go](kernel/durable_runtime.go)), bitemporal 4-tier revocable sovereignty ([bitemporal_sovereignty.go](kernel/bitemporal_sovereignty.go), [consent_capability.go](kernel/consent_capability.go)), CRDT concurrent care offers ([p2p_care_offers.go](kernel/p2p_care_offers.go)), exact integer-unit escrow ([care_bounty_units.go](kernel/care_bounty_units.go)), and E2EE burn-after-read messaging ([sovereign_messaging.go](kernel/sovereign_messaging.go)).
-- **Self-Awareness & Honest Co-Evolution**: Live hardware Limit-Cone compass ([limit_cone_live.go](kernel/limit_cone_live.go)) respecting CAP/FLP/Godel/No-Cloning impossibility walls, noise-filtered Git complexity hotspot & temporal coupling analyzer ([hotspot_git.go](cmd/xyz-hyper/hotspot_git.go)), online-updating JEPA world model with drift guardrails ([jepa_world_model.go](kernel/jepa_world_model.go)), honest reject-on-regression Controlled A/B evolution ([ab_evolution.go](kernel/ab_evolution.go)), tamper-proof evidence circuit ([evidence_gate.py](scripts/evidence_gate.py)), and Small/Medium/Large XYZ Tri-Spiral router ([tri_spiral.go](kernel/tri_spiral.go)).
+- **Why `.xyz` vs `.xyze`?** Both share the same `.xyz` capsule format underneath. `.xyze` (`E` = Encrypted) wraps it in AES-256-GCM and uses a different extension as a reminder: a `.xyze` file is private, so do not share it as if it were a public verifiable `.xyz` capsule.
 
 ---
 
-## Small / Medium / Large XYZ Tri-Spiral & Global GitHub Collaboration
+## Where things are in the code
 
-Inspired by Linux maintainer trees, Rust RFCs, and Kubernetes SIGs, XYZ lets billions of individuals evolve freely without ever breaking the shared core:
+This is a directory index, not a promise of capability; what each file does, and how well, is whatever its tests show. Most of it lives in `kernel/`, and the ready-made `xyz-memory` does not necessarily use it.
 
-```mermaid
-flowchart LR
-  S["Small XYZ · Personal Node\nLocal encrypted .xyze · Custom workflows"]
-  M["Medium XYZ · Domain / Team Guild\nGitHub Discussions / PRs · Sanitized Wisdom + Non-Author Review"]
-  L["Large XYZ · Universal Core\nmain branch · make evidence + 3-OS CI + Controlled A/B"]
-  S -->|"Distill sanitized Wisdom Capsule\n(privacy gate + falsifier)"| M
-  M -->|"Independent review + real A/B gain\n(rejected ideas saved as FailedLessons)"| L
-  L -->|"Peaceful downward absorption\n(never overwrites local customization)"| S
-```
+- **Encryption & verification**: Ed25519 signatures, AES-256-GCM encryption, a forward-secret handshake ([pfs_handshake.go](kernel/pfs_handshake.go)), two-level Merkle roots ([portable_capsule.go](kernel/portable_capsule.go)); the Python verifier ([verify_xyz_v2.py](verifiers/python/verify_xyz_v2.py)), the pure Rust verifier ([verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs)) and the browser Web Crypto page ([xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)).
+- **Storage & search**: a sharded mmap write-ahead log with atomic append ([sharded_mmap_wal.go](kernel/sharded_mmap_wal.go), [wal_append.go](kernel/wal_append.go)), a compress-on-write DAG ([compressed_dag_mesh.go](kernel/compressed_dag_mesh.go)), a Bloom-filter index ([nano_bloom_lookup.go](kernel/nano_bloom_lookup.go)), a predictive cache ([predictive_hebbian_cache.go](kernel/predictive_hebbian_cache.go)), and conversion between Git and `.xyz` capsules ([git_bridge.go](cmd/xyz-hyper/git_bridge.go)).
+- **Collaboration & consent**: copy-on-write branches ([cow_agent_layer.go](kernel/cow_agent_layer.go)), a pausable durable runtime ([durable_runtime.go](kernel/durable_runtime.go)), revocable consent records ([bitemporal_sovereignty.go](kernel/bitemporal_sovereignty.go), [consent_capability.go](kernel/consent_capability.go)), CRDT concurrent offers of help ([p2p_care_offers.go](kernel/p2p_care_offers.go)), integer-unit accounting ([care_bounty_units.go](kernel/care_bounty_units.go)), and end-to-end encrypted messages ([sovereign_messaging.go](kernel/sovereign_messaging.go)).
+- **Measurement & comparison**: a live hardware-limit reading ([limit_cone_live.go](kernel/limit_cone_live.go)), a Git complexity-hotspot and temporal-coupling analyzer ([hotspot_git.go](cmd/xyz-hyper/hotspot_git.go)), an online-learning prediction model ([jepa_world_model.go](kernel/jepa_world_model.go)), A/B comparison ([ab_evolution.go](kernel/ab_evolution.go)), the evidence-check script ([evidence_gate.py](scripts/evidence_gate.py)) and a layered router ([tri_spiral.go](kernel/tri_spiral.go)).
 
-Join via GitHub **Discussions** or filter Issues by `good first issue`, `small-xyz`, `medium-xyz`, `large-xyz`, `memory-adapter`, and `ai-agent-ready`.
+---
+
+## How to work together
+
+Collaborate through GitHub Issues, Discussions and PRs; a first-timer can start from an issue labelled `good first issue`. Rules and steps are in [CONTRIBUTING.md](CONTRIBUTING.md); the small / medium / large layered-collaboration outline is in [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md).
 
 ---
 
@@ -172,17 +177,20 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 # 2. One-word launch (auto-creates private key & vault in your OS config dir, opens Studio on 127.0.0.1)
 ./bin/xyz-memory start
 
-# Optional: split your key into 3 offline 2-of-3 recovery shares (give 1 to family, 1 on paper, 1 on USB!)
+# Optional: split your key into 3 offline recovery shares (any 2 restore it; 1 alone cannot) — e.g. 1 with family, 1 on paper, 1 on USB
 # Run it in a real terminal (it refuses to print shares when piped). Use the key path for your system:
 #   macOS:   ~/Library/Application Support/xyz-memory/owner.key
 #   Linux:   ${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key
 #   Windows: %AppData%\xyz-memory\owner.key
 ./bin/xyz-memory key-split --key "$HOME/Library/Application Support/xyz-memory/owner.key"   # macOS example
+
+# Lost the key? Rebuild it from any 2 of the 3 shares. It writes the new key file only after the rebuilt key opens your vault:
+./bin/xyz-memory key-recover --s1 "<share 1>" --s2 "<share 2>" --key "$HOME/Library/Application Support/xyz-memory/owner.key"
 ```
 
 `start` needs no flags. The lower-level `studio` command (and `mcp`) needs both `--key FILE` and `--dir DIR`; the vault that `start` uses sits next to the key, in a `vault` folder. If you are unsure, just use `start`.
 
-Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
+Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable by keyword (Chinese or English), and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
 `xyz-memory remember "text"` (or `add`) saves one note into the vault that `start` uses, through the same path as the Studio note box, and prints its ID. Put `-` in place of the text to read it from stdin: run `xyz-memory remember -`, type the text, then press Ctrl-D (on Windows, Ctrl-Z then Enter). Typed this way, the text never appears on the command line, so it stays out of your shell history and `ps`. Piping it in with `echo` or `printf` still leaves it in your history.
 
@@ -201,12 +209,13 @@ For batch folder import or structured ChatGPT/Claude ZIP exports:
 # Batch-import a local folder of notes or JSONL sessions into auto-sharded encrypted volumes
 ./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
 
+# An official ChatGPT .zip can go into the folder as is (or into Studio, up to 64 MB); the time and title an export carries are stored with each message. Over the Studio limit, the page prints this command with your real key and folder to copy
 # Preview & pipe official ChatGPT/Claude/Codex/Claude-Code exports (see scripts/memory/README.md)
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
 
-### Connect to Any AI App (Claude, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, DeepSeek, Kimi, Qwen, Grok, Muse)
-- **Local MCP Clients** (Claude Desktop, Cursor, Antigravity, Codex, Windsurf, Zed, Cline, Roo Code, OpenCode): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults. Your data is stored on this computer; every entry the AI reads is sent to that AI's service (for Claude Desktop, Cursor and other cloud models, to that company, under its retention rules). Searches need at least 2 characters and return at most 10 entries; one connection can read at most 100 different entries, and for more you open Studio on this computer. Even with `XYZ_MCP_ALLOW_FORGET=1` the AI cannot delete: it can only hand you the `forget` command to run yourself. That handoff tool appears only when `XYZ_MCP_AUDIT_LOG` is set too (the config Studio generates already sets it), so every such call leaves an audit line (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
+### Connect to your AI app
+- **Local MCP clients** (for example Claude Desktop and Cursor; Antigravity, Codex, Windsurf, Zed, Cline, Roo Code and OpenCode are set up the same way, but we have not tested each one): run `xyz-memory` as a read-only local MCP stdio server so your AI can search your encrypted `.xyze` vaults. Your data is stored on this computer; every entry the AI reads is sent to that AI's service (for Claude Desktop, Cursor and other cloud models, to that company, under its retention rules). Searches need at least 2 characters and return at most 10 entries; one connection can read at most 100 different entries, and for more you open Studio on this computer. Even with `XYZ_MCP_ALLOW_FORGET=1` the AI cannot delete: it can only hand you the `forget` command to run yourself. That handoff tool appears only when `XYZ_MCP_AUDIT_LOG` is set too (the config Studio generates already sets it), so every such call leaves an audit line (0-flag `["mcp"]` reuses `start`'s default vault, or pass `--key` and `--dir` for a custom vault):
 ```json
 {
   "mcpServers": {
@@ -217,34 +226,34 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
   }
 }
 ```
-- **Dual-Ark Cosmic History (`--cosmos cosmos.xyz`)**: Drop a verified public 138Ga ADR 0005 `cosmos.xyz` capsule next to your `vault/` folder (or pass `--cosmos FILE.xyz`) to unlock read-only `xyz_cosmos_reach` / `xyz_cosmos_path` MCP tools and the offline **138Ga Cosmic Causal Ruler** panel in Studio — strictly isolated from your encrypted `.xyze` private memory.
-- **Conflict-Free Cloud/Folder Sync**: Each encrypted volume is written as an immutable `vol-<UTC>-<hash>.xyze` chunk, so syncing your `vault/` folder via iCloud, Dropbox, OneDrive, or Syncthing across devices never collides.
+- **Mounting the public 13.8-billion-year data (`--cosmos cosmos.xyz`)**: put a public `cosmos.xyz` capsule (packed per ADR 0005) next to your `vault/` folder, or pass `--cosmos FILE.xyz`, and `xyz-memory mcp` gains the read-only `xyz_cosmos_reach` / `xyz_cosmos_path` tools; Studio can open the matching panel. It is a separate public dataset, not your private memory.
+- **Syncing across devices**: each volume is written once as a `vol-<UTC>-<hash>.xyze` file whose name carries the time and a hash, so when you put `vault/` in iCloud, Dropbox, OneDrive or Syncthing, volumes written on different devices do not share a name. We have not tested each sync service; if two devices write at the same time, keep an eye on it yourself.
 - **One-line install**. macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh`; Windows: `irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex`. Both verify SHA-256 before installing; see [docs/INSTALL.md](docs/INSTALL.md).
-- **Verified install (macOS / Linux)**. `bash scripts/install.sh` checks `SHA256SUMS.txt` before installing to `~/.local/bin/xyz-memory`. If a different `xyz-memory` is already there (any version, including a newer source build), installation stops and leaves it untouched; an identical one is left as is. Use `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` to keep both, or `bash scripts/install.sh --force` to replace a regular file; the old file is first kept as `xyz-memory.bak-<UTC time>`. The installer prints the exact command to start the new copy. It also adds the short name `xyz` (a link to `xyz-memory`, same program). It never overwrites an existing file (`ln -s` without `-f`) and skips the link when `xyz` is already on PATH (a link that points nowhere counts). It also skips it when it spots an `xyz` alias, function or abbreviation in the usual shell config files; that scan is only a courtesy and can miss some, which is harmless because in your interactive shell an alias or function always wins over a program on PATH. If typing `xyz` runs something else, remove the link and keep typing `xyz-memory`. It never edits your shell config. Scripts and MCP configs should keep `xyz-memory`.
-- **Web & Mobile AI Clients** (ChatGPT, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Claude Web, Perplexity, Muse): open `xyz-memory start`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** to paste only what you approve.
+- **Verified install (macOS / Linux)**. `bash scripts/install.sh` checks `SHA256SUMS.txt` before installing to `~/.local/bin/xyz-memory`. If a different `xyz-memory` is already there (any version, including a newer source build), installation stops and leaves it untouched; an identical one is left as is. Use `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` to keep both, or `bash scripts/install.sh --force` to replace a regular file; the old file is first kept as `xyz-memory.bak-<UTC time>`. The installer prints the exact command to start the new copy. It also adds the short name `xyz` (a link to `xyz-memory`, same program). It does not overwrite an existing file (`ln -s` without `-f`) and skips the link when `xyz` is already on PATH (a link that points nowhere counts). It also skips it when it spots an `xyz` alias, function or abbreviation in the usual shell config files; that scan is only a courtesy and can miss some, which is harmless because in your interactive shell an alias or function always wins over a program on PATH. If typing `xyz` runs something else, remove the link and keep typing `xyz-memory`. Making the short name does not edit your shell config; only when the install directory is not on PATH does the installer append two PATH lines to one shell file (with a backup and undo instructions; set `XYZ_NO_MODIFY_PATH=1` to skip it). Scripts and MCP configs should keep `xyz-memory`.
+- **Web & Mobile AI Clients** (ChatGPT, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Claude Web, Perplexity, Muse): open `xyz-memory start`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** and paste it. Once pasted, that text is with that AI service.
 - **AI Crawler Index**: see [llms.txt](llms.txt) and [AGENTS.md](AGENTS.md).
 
 ---
 
-## Full Kernel & Verification CLI (`xyz-hyper`)
+## Full Kernel & Check CLI (`xyz-hyper`)
 
 ```bash
 # Build the unified kernel CLI
 make build
 
-# Run the tamper-proof mandatory regression & 5-source memory evidence circuit
+# Run the mandatory regression checks and the 5-source memory evidence check
 make evidence
 
-# Run the family oral-history "leave XYZ and keep your data" acceptance drill
+# Run the end-to-end tests for the family oral-history handoff (includes a standalone Python reader, to check the handed-over data can be read without XYZ)
 bash scripts/family_handoff.sh
 
-# Run full local self-certification (vet, -race, coverage ratchet, 0 deadcode, 0 doctor findings, 4-lang verify, 4-OS build, fuzz)
+# Run the full local checks (vet, -race, coverage ratchet, 0 deadcode, 0 doctor findings, 4-language verify, 4-OS build, fuzz)
 make ci-local
 
-# Launch the Warm Mutual-Aid PWA (/ and minimalist /sanctuary) using the printed local token link
+# Launch the local web app (wishes, bounties, guilds, DMs; opens on this machine only, sign in with the token link it prints)
 ./bin/xyz-hyper app
 
-# Inspect live hardware Limit-Cone compass & noise-filtered Git complexity hotspots
+# Local hardware-limit reading; Git complexity hotspots and temporal coupling (experimental)
 ./bin/xyz-hyper evolve
 ./bin/xyz-hyper hotspot
 ```
@@ -257,7 +266,7 @@ make ci-local
 
 ```text
 xyz-kernel/
-├── cmd/xyz-memory/    # Local Sovereign Memory Studio, auto multi-volume .xyze vaults, wisdom distiller
+├── cmd/xyz-memory/    # Local memory Studio, auto multi-volume .xyze vaults, wisdom capsules
 ├── cmd/xyz-hyper/     # Unified kernel CLI: app, heal, evolve, hotspot, doctor, gate, pack/verify, git-seal
 ├── kernel/            # Zero-dependency Go core (storage, .xyz v2.0, consent, P2P CRDT offers, tri-spiral, JEPA)
 ├── verifiers/         # Independent .xyz v2.0 verifiers: Python, zero-crate Rust, Browser Web Crypto
@@ -269,23 +278,31 @@ xyz-kernel/
 
 ---
 
-## Honest Status: What Works Today vs. Experimental
+## Honest Status: what works today and what does not
 
-| Area | Verified Today | Current Boundary / Experimental |
+| Area | Tested today | Current boundary / not done yet |
 | :--- | :--- | :--- |
-| **Encrypted Local Memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, exact + offline bilingual fuzzy/semantic recall, 5-source dedup, loopback Studio UI & read-only MCP | Large ZIP exports use `scripts/memory/memory_import.py`; deep embedding models optional later |
-| **Portable `.xyz` v2.0 Capsules** | Bit-for-bit verified across Go, Python, zero-crate Rust, and Browser Web Crypto + Ed25519 signatures | External trust/PKI key distribution is left to the user or team |
-| **Multi-Agent & P2P Safety** | Frozen-ancestor CoW conflict detection, durable ledger idempotency, CRDT concurrent care offers, integer-unit escrow | Large-scale WAN federation & real-human pilot trials still ahead |
-| **Self-Evolution (`JEPA`, `ControlledAB`, `Tri-Spiral`)** | Online transition updates, frozen-baseline drift checks, honest A/B rejection when slower, privacy-gated wisdom promotion | Offline/synthetic workloads only; local benchmarks never auto-deploy |
+| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual fuzzy matching, local and offline), 5-source dedup, local Studio, read-only MCP | An official ChatGPT ZIP imports directly (time and title kept); very large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
+| **Portable `.xyz` v2.0 capsules** | Four verifiers (Go, Python, Rust, browser Web Crypto) plus Ed25519 signatures | How public keys are distributed and trusted is left to the user or team |
+| **Multi-agent & P2P collaboration** | Frozen-ancestor copy-on-write conflict detection, receipt idempotency, CRDT concurrent offers of help, integer-unit accounting that balances | Large-scale WAN federation and real-person pilots are not done |
+| **Evaluation & comparison (`JEPA`, `ControlledAB`)** | Online updates, frozen-baseline drift checks, rejection when slower, a promotion flow for sanitized wisdom capsules | Verified only on offline / synthetic workloads |
+
+### Known limits
+
+- The key `owner.key` is a file on the same computer with no passphrase: anyone or anything that can read your account's files can open the vault, and losing it means the vault cannot be opened again.
+- Over MCP the AI can search every entry (there is no per-entry consent), and whatever it finds is sent to that AI service.
+- The ready-made programs are not notarized by Apple; on first run macOS shows a "cannot verify" dialog and Windows shows SmartScreen.
+- The v1.0.0-alpha.3 ready-made program has no `remember`, `forget` or `--version`; the v1.0.0-alpha.4 tag has no ready-made programs.
+- This is a pre-release (alpha); do not keep your only copy here. If you find a problem, please tell us in [Issues](https://github.com/zxx820102-create/xyz-kernel/issues).
 
 ---
 
-## Contributing (Humans & AI Agents)
+## Contributing (humans & AI agents)
 
-Every human engineer and every AI agent (Claude, ChatGPT, Codex, Gemini, Cursor, OpenCode) follows the exact same verifiable contract:
+People and AI assistants follow the same reproducible rules:
 - Start with [AGENTS.md](AGENTS.md), [docs/START-HERE.md](docs/START-HERE.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
-- Keep `go.mod` at **zero external dependencies**, `doctor --all` at **0 findings**, `deadcode` at **0 unreachable**, and **0 private leaks**.
-- Read [docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md), and [SECURITY.md](SECURITY.md).
+- Hard requirements: `go.mod` stays at **zero third-party dependencies**, `doctor --all` at **0 findings**, `deadcode` at **0 unreachable**, and **0 private leaks**.
+- Further reading: [docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md), and [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -295,3 +312,17 @@ Every human engineer and every AI agent (Claude, ChatGPT, Codex, Gemini, Cursor,
 - [CONTRIBUTING.md](CONTRIBUTING.md): run it in 5 minutes, first issues, rules for AI assistants and for public data.
 - [llms.txt](llms.txt): the short version for AI assistants.
 - License: code [Apache-2.0](LICENSE); public data (the 13.8-billion-year chain, the human progress atlas) CC BY-SA 4.0; personal memory belongs to its owner and is not licensed. See [DATA-LICENSE.md](DATA-LICENSE.md).
+
+---
+
+## Standing on whose shoulders
+
+This project mostly puts together things others built first. What the code actually uses:
+
+- **Go standard library**: `crypto/aes`, `crypto/cipher` (AES-GCM), `crypto/sha256`, `crypto/hmac`, `crypto/ed25519`, `compress/gzip`. `xyz-memory` uses only the Go standard library, with no third-party dependencies.
+- **Standards and specifications**: AES-GCM (NIST SP 800-38D), SHA-256 (FIPS 180-4), HMAC (RFC 2104), Ed25519 (RFC 8032), gzip (RFC 1952), JSON-RPC 2.0 and the Model Context Protocol (MCP; the read-only `xyz-memory mcp` uses it to talk to AI clients).
+- **Algorithms**: Okapi BM25 (search ranking, `xyz-memory`); Shamir secret sharing over GF(2^8) (the 3 recovery shares from `key-split`); Merkle trees (the `.xyz` container). Used only in `kernel/`: X25519 and HKDF (the forward-secret handshake), Reed–Solomon error correction, Bloom filters, CRDTs.
+- **Data**: the original sentences in the 13.8-billion-year chain come from public Wikipedia revisions; thanks to Wikipedia's contributors, credited under CC BY-SA (see [DATA-LICENSE.md](DATA-LICENSE.md)).
+- Thanks as well to everyone who has reported a problem or suggested a change.
+
+If you do any of these pieces better in your own project, that counts as this going right.
