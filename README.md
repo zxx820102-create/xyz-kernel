@@ -207,6 +207,7 @@ For batch folder import or structured ChatGPT/Claude ZIP exports:
 # Batch-import a local folder of notes or JSONL sessions into auto-sharded encrypted volumes
 ./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
 
+# An official ChatGPT .zip can go into the folder as is (or into Studio, up to 64 MB); the time and title an export carries are stored with each message. Over the Studio limit, the page prints this command with your real key and folder to copy
 # Preview & pipe official ChatGPT/Claude/Codex/Claude-Code exports (see scripts/memory/README.md)
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
@@ -279,7 +280,7 @@ xyz-kernel/
 
 | Area | Tested today | Current boundary / not done yet |
 | :--- | :--- | :--- |
-| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual fuzzy matching, local and offline), 5-source dedup, local Studio, read-only MCP | Large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
+| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual fuzzy matching, local and offline), 5-source dedup, local Studio, read-only MCP | An official ChatGPT ZIP imports directly (time and title kept); very large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
 | **Portable `.xyz` v2.0 capsules** | Four verifiers (Go, Python, Rust, browser Web Crypto) plus Ed25519 signatures | How public keys are distributed and trusted is left to the user or team |
 | **Multi-agent & P2P collaboration** | Frozen-ancestor copy-on-write conflict detection, receipt idempotency, CRDT concurrent offers of help, integer-unit accounting that balances | Large-scale WAN federation and real-person pilots are not done |
 | **Evaluation & comparison (`JEPA`, `ControlledAB`)** | Online updates, frozen-baseline drift checks, rejection when slower, a promotion flow for sanitized wisdom capsules | Verified only on offline / synthetic workloads |

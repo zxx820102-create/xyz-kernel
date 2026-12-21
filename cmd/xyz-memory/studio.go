@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,7 +21,7 @@ import (
 
 const (
 	studioCookieName = "xyz_memory_studio"
-	maxStudioImport  = 8 << 20
+	maxStudioImport  = 64 << 20
 	maxStudioForget  = 1 << 10
 	// 候选措辞
 )
@@ -147,6 +148,19 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 	}
 }
 
+// handleStudioImportHelp gives the page the same over-the-limit text the server
+// sends with a 413: the page stops a big file itself, before any upload, and
+// still owes the person the command with this vault's real key and folder.
+func handleStudioImportHelp(dir, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !requireStudioAuth(w, r, http.MethodGet, token) {
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(tooBigMessage(dir)))
+	}
+}
+
 func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
@@ -156,12 +170,27 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			Source   string `json:"source"`
 			Filename string `json:"filename"`
 			Content  string `json:"content"`
+			// A zip is binary: the page sends it as base64, never as text.
+			ContentB64 string `json:"content_b64"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStudioImport)).Decode(&req); err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				http.Error(w, tooBigMessage(dir), http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		rows, err := parseDirectInput(req.Source, req.Filename, []byte(req.Content))
+		raw := []byte(req.Content)
+		if req.ContentB64 != "" {
+			var derr error
+			if raw, derr = base64.StdEncoding.DecodeString(req.ContentB64); derr != nil {
+				http.Error(w, "content_b64 不是有效的 base64，先没有存。 / content_b64 is not valid base64; nothing was saved.", http.StatusBadRequest)
+				return
+			}
+		}
+		rows, err := parseDirectInput(req.Source, req.Filename, raw)
 		if errors.Is(err, errNotText) {
 			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
 			return
@@ -171,13 +200,13 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+		st, err := ingestRecordsEx(dir, key, rows, maxRecords)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeStudioJSON(w, map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+		writeStudioJSON(w, map[string]int{"added": st.Added, "skipped_dup": st.Skipped, "enriched": st.Enriched, "volumes_written": st.Written})
 	}
 }
 
@@ -233,67 +262,6 @@ func handleStudioSelection(mu *sync.Mutex, dir string, key [32]byte, token strin
 	}
 }
 
-func handleStudioCosmosStatus(dir, token string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodGet, token) {
-			return
-		}
-		paths := discoverCausalCapsules(dir)
-		if len(paths) == 0 {
-			writeStudioJSON(w, map[string]any{"attached": false})
-			return
-		}
-		cartridges := make([]map[string]any, 0, len(paths))
-		for _, p := range paths {
-			vc, err := loadVerifiedCosmosForVault(dir, p)
-			if err != nil {
-				writeStudioJSON(w, map[string]any{"attached": false, "error": err.Error()})
-				return
-			}
-			cartridges = append(cartridges, cosmosSummaryMap(vc))
-		}
-		out := map[string]any{"attached": true, "cartridges": cartridges}
-		for k, v := range cartridges[0] {
-			out[k] = v
-		}
-		writeStudioJSON(w, out)
-	}
-}
-
-func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodGet, token) {
-			return
-		}
-		target := strings.TrimSpace(r.URL.Query().Get("target"))
-		if target == "" {
-			http.Error(w, "target is required", http.StatusBadRequest)
-			return
-		}
-		mode := r.URL.Query().Get("mode")
-		if mode == "" {
-			mode = "B"
-		}
-		paths := discoverCausalCapsules(dir)
-		if len(paths) == 0 {
-			http.Error(w, "no cosmos.xyz capsule attached", http.StatusNotFound)
-			return
-		}
-		cartName, p, err := resolveCosmosPathForVault(dir, paths, strings.TrimSpace(r.URL.Query().Get("capsule")), target, mode)
-		if err != nil {
-			code := http.StatusNotFound
-			if strings.Contains(err.Error(), "cosmos capsule") || strings.Contains(err.Error(), "trusted signer") {
-				code = http.StatusBadRequest
-			}
-			http.Error(w, err.Error(), code)
-			return
-		}
-		w.Header().Set("X-XYZ-Cartridge", cartName)
-		writeStudioJSON(w, p)
-	}
-}
-
-// Match the literal HTTP authority without resolving it or accepting all of 127/8.
 func validStudioHost(host string) bool {
 	if _, port, err := net.SplitHostPort(host); err == nil {
 		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
@@ -311,6 +279,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/capabilities", handleStudioCapabilities(dir, token))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
+	mux.HandleFunc("/api/import-help", handleStudioImportHelp(dir, token))
 	mux.HandleFunc("/api/forget", handleStudioForget(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))

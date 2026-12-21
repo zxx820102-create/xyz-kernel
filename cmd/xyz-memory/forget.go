@@ -41,7 +41,7 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 		if idx < 0 {
 			continue
 		}
-		if found != nil && !sameRecord(found, rows[idx]) {
+		if _, ok := mergeRecords(found, rows[idx]); found != nil && !ok {
 			return nil, errDirConflict
 		}
 		found = rows[idx]

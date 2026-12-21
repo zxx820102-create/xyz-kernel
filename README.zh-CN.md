@@ -193,6 +193,7 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 # 一键批量导入整个本地文件夹（自动多卷加密）
 ./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
 
+# ChatGPT 官方导出的 .zip 可以直接放进文件夹（或拖进 Studio，上限 64 MB），导出里带的时间和标题会一起存下；超过 Studio 上限时页面会给出一条带你真实钥匙和库路径的命令，直接复制（上面这条里的 xyz-demo 路径只是演示）
 # 预览并安全管道导入 ChatGPT / Claude / Codex / Claude Code 官方导出（详见 scripts/memory/README.md）
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```
@@ -250,7 +251,7 @@ make ci-local
 
 | 能力 | 今天已测过 | 当前边界 / 还没做到 |
 | :--- | :--- | :--- |
-| **本地加密多卷记忆（`.xyze`）** | 自动分卷、AES-256-GCM 加密存储、跨卷搜索（BM25 加中英模糊匹配，本地离线）、五来源去重、本机记忆室、只读 MCP | 大体积官方 ZIP 导出要走 `scripts/memory/memory_import.py`；还没有向量嵌入检索 |
+| **本地加密多卷记忆（`.xyze`）** | 自动分卷、AES-256-GCM 加密存储、跨卷搜索（BM25 加中英模糊匹配，本地离线）、五来源去重、本机记忆室、只读 MCP | ChatGPT 官方 ZIP 可直接导入（保留时间与标题）；体积很大的 ZIP 导出走 `scripts/memory/memory_import.py`；还没有向量嵌入检索 |
 | **便携 `.xyz` v2.0 胶囊** | Go、Python、Rust、浏览器 Web Crypto 四个验证程序 + Ed25519 验签 | 公钥怎么可信地分发，由用户或团队自己约定 |
 | **多智能体与 P2P 协作** | 冻结祖先的写时复制冲突检测、回执幂等去重、CRDT 并发互助候选、整数分账守恒 | 公网上的大规模联邦和真人试点还没做 |
 | **评测与对照（`JEPA` / `ControlledAB`）** | 在线更新、冻结基线的漂移检查、变慢就拒收、脱敏经验胶囊的晋级流程 | 只在合成 / 离线负载上验证过 |

@@ -5,7 +5,55 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
+	"unicode/utf8"
 )
+
+// withMeta adds the time, title and conversation an export carries. Only what is
+// really there is written: a missing or unreadable time stays missing, never guessed.
+func withMeta(r record, t time.Time, title, conv string) record {
+	if !t.IsZero() {
+		if s := t.UTC().Format(timeLayout); validTime(s) {
+			r["time"] = s
+		}
+	}
+	title = strings.TrimSpace(title)
+	if len(title) > maxTitle {
+		title = title[:maxTitle]
+		for !utf8.ValidString(title) {
+			title = title[:len(title)-1]
+		}
+	}
+	if title != "" {
+		r["title"] = title
+	}
+	if convRe.MatchString(conv) {
+		r["conv"] = conv
+	}
+	return r
+}
+
+// unixTime keeps the fraction of a second: it only decides the order of two
+// messages inside one second. What is stored (withMeta) is whole seconds.
+func unixTime(v any) time.Time {
+	f, ok := v.(float64)
+	if !ok || f <= 0 || f >= 1<<32 {
+		return time.Time{}
+	}
+	sec := int64(f)
+	return time.Unix(sec, int64((f-float64(sec))*1e9)).UTC()
+}
+
+func isoTime(v any) time.Time {
+	s, _ := v.(string)
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return time.Time{}
+	}
+	return t.UTC()
+}
+
+func str(v any) string { s, _ := v.(string); return s }
 
 // tryParsePlatformExportJSON directly parses ChatGPT or Claude conversations.json exports
 // in pure Go stdlib so everyday users can drag-and-drop them straight into Studio.
@@ -21,17 +69,24 @@ func tryParsePlatformExportJSON(source, srcSHA string, raw []byte) ([]record, bo
 	var out []record
 	for ci, conv := range list {
 		if mapping, ok := conv["mapping"].(map[string]any); ok {
-			out = append(out, extractChatGPTMapping(source, srcSHA, ci, mapping)...)
+			out = append(out, extractChatGPTMapping(source, srcSHA, ci, mapping, str(conv["title"]), firstNonEmpty(str(conv["conversation_id"]), str(conv["id"])))...)
 			continue
 		}
 		if msgs, ok := conv["chat_messages"].([]any); ok {
-			out = append(out, extractClaudeMessages(source, srcSHA, ci, msgs)...)
+			out = append(out, extractClaudeMessages(source, srcSHA, ci, msgs, str(conv["name"]), str(conv["uuid"]))...)
 		}
 	}
 	return out, len(out) > 0
 }
 
-func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[string]any) []record {
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[string]any, title, conv string) []record {
 	if source == "text" {
 		source = "chatgpt"
 	}
@@ -41,7 +96,11 @@ func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[strin
 	}
 	sort.Strings(nodeIDs)
 
-	var out []record
+	type timed struct {
+		r record
+		t time.Time
+	}
+	var got []timed
 	for _, nid := range nodeIDs {
 		node, _ := mapping[nid].(map[string]any)
 		msg, _ := node["message"].(map[string]any)
@@ -63,13 +122,27 @@ func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[strin
 		}
 		text := strings.Join(buf, "\n")
 		if text != "" && len(text) <= maxText {
-			out = append(out, makeRecord(source, srcSHA, fmt.Sprintf("cg:%d:%s", convIdx, nid), role, text))
+			t := unixTime(msg["create_time"])
+			got = append(got, timed{withMeta(makeRecord(source, srcSHA, fmt.Sprintf("cg:%d:%s", convIdx, nid), role, text), t, title, conv), t})
 		}
+	}
+	// Node IDs are random, so ID order says nothing: put the conversation in the
+	// order it was written. Messages with no time follow, in ID order.
+	sort.SliceStable(got, func(i, j int) bool {
+		a, b := got[i].t, got[j].t
+		if a.IsZero() != b.IsZero() {
+			return !a.IsZero()
+		}
+		return !a.IsZero() && a.Before(b)
+	})
+	out := make([]record, len(got))
+	for i, g := range got {
+		out[i] = g.r
 	}
 	return out
 }
 
-func extractClaudeMessages(source, srcSHA string, convIdx int, msgs []any) []record {
+func extractClaudeMessages(source, srcSHA string, convIdx int, msgs []any, title, conv string) []record {
 	if source == "text" {
 		source = "claude"
 	}
@@ -87,7 +160,7 @@ func extractClaudeMessages(source, srcSHA string, convIdx int, msgs []any) []rec
 		}
 		text := claudeMessageText(m)
 		if text != "" && len(text) <= maxText {
-			out = append(out, makeRecord(source, srcSHA, fmt.Sprintf("cl:%d:%d", convIdx, mi), role, text))
+			out = append(out, withMeta(makeRecord(source, srcSHA, fmt.Sprintf("cl:%d:%d", convIdx, mi), role, text), isoTime(m["created_at"]), title, conv))
 		}
 	}
 	return out
