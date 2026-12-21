@@ -408,11 +408,19 @@ func announceStudio(out io.Writer, url, cliLine, launchLine string, autoOpen boo
 }
 
 func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) error {
-	return serveStudioAt(dir, key, listen, false, out, autoOpen)
+	srv, ln, err := listenStudio(dir, key, listen, out, autoOpen)
+	if err != nil {
+		return err
+	}
+	return srv.Serve(ln)
 }
 
+// serveStudioAt is serveStudio for a port the person chose with --port.
 func serveStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out io.Writer, autoOpen bool) error {
-	srv, ln, err := listenStudioAt(dir, key, listen, fixedPort, out, autoOpen)
+	if !fixedPort {
+		return serveStudio(dir, key, listen, out, autoOpen)
+	}
+	srv, ln, err := listenStudioAt(dir, key, listen, true, out, autoOpen)
 	if err != nil {
 		return err
 	}
