@@ -24,12 +24,13 @@ const (
 	maxZipEntries int = 1e5       // entries in the zip (real exports hold thousands of images)
 )
 
+// 候选措辞：下面这些给用户看的报错都待 Zack 定。
 var (
 	convFileRe   = regexp.MustCompile("(?i)^conversations(-[0-9]+)?\\.json$")
 	errZipBad    = errors.New("这个 zip 打不开，可能没下载完整。原文件没有动，先没有存。 / This zip cannot be opened; it may be incomplete. Your original is untouched and nothing was saved.")
 	errZipNoConv = errors.New("这个 zip 里没找到 conversations.json（ChatGPT 的官方导出里有）。请确认拖进来的是 ChatGPT「导出数据」发来的那个 zip；先没有存。 / No conversations.json in this zip (ChatGPT's official export has one). Nothing was saved.")
 	errZipRead   = errors.New("zip 里的 conversations.json 读不懂，先没有存。 / conversations.json in this zip could not be read. Nothing was saved.")
-	errZipMany   = fmt.Errorf("这个 zip 里的文件超过 %d 个，不像 ChatGPT 的导出，先没有存。 / This zip holds more than %d entries, which an export does not; nothing was saved.", maxZipEntries, maxZipEntries)
+	errZipMany   = fmt.Errorf("这个 zip 里的文件超过 %d 个，不像 ChatGPT 的导出，先没有存。 / This zip holds more than %d entries, which does not look like an export; nothing was saved.", maxZipEntries, maxZipEntries)
 	errZipBig    = fmt.Errorf("zip 里的 conversations.json 解压后超过 %d MB，现在一次读不了，先没有存（原文件没动）。怎么办：目前还没有更大的读法，欢迎到 GitHub 提个问题告诉我们这个大小。 / conversations.json is over %d MB unzipped and cannot be read in one go yet. Nothing was saved; your original is untouched.", maxExportJSON>>20, maxExportJSON>>20)
 )
 

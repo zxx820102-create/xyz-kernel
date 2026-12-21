@@ -4,6 +4,8 @@ package main
 // and studioScriptLogic (rendering and actions) in studio_ui_script_logic.go. Concatenated bytes are unchanged.
 const studioScript = studioScriptI18N + studioScriptLogic
 
+// 候选措辞：本次新增或改过的页面用字（hits、stats、shown、tooBig、dateNote，
+// 以及导入后「补上了时间或标题」的提示）都待 Zack 定。
 const studioScriptI18N = `<script>
 const I18N = {
   zh: {

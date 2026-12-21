@@ -189,7 +189,7 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 # 一键批量导入整个本地文件夹（自动多卷加密）
 ./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
 
-# ChatGPT 官方导出的 .zip 可以直接放进文件夹（或拖进 Studio，上限 64 MB），会保留每条的时间和对话标题；更大的放文件夹里用上面这条命令
+# ChatGPT 官方导出的 .zip 可以直接放进文件夹（或拖进 Studio，上限 64 MB），导出里带的时间和标题会一起存下；超过 Studio 上限时页面会给出一条带你真实钥匙和库路径的命令，直接复制（上面这条里的 xyz-demo 路径只是演示）
 # 预览并安全管道导入 ChatGPT / Claude / Codex / Claude Code 官方导出（详见 scripts/memory/README.md）
 python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.zip
 ```

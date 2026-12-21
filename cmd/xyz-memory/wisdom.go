@@ -113,6 +113,7 @@ func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note 
 		return rows, note, err
 	}
 	if fi.Size() > maxExportJSON {
+		// 候选措辞
 		return nil, fmt.Sprintf("没存：%s 有 %d MB，超过一次能读的 %d MB；原文件没动。 / Skipped %s (%d MB): over the %d MB limit; your original is untouched.\n", e.Name(), fi.Size()>>20, maxExportJSON>>20, e.Name(), fi.Size()>>20, maxExportJSON>>20), errFormat
 	}
 	raw, err := os.ReadFile(p)
