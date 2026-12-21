@@ -48,6 +48,7 @@ async function doSearch() {
   const notes = [];
   if (aroundId) notes.push(T().aroundNote);
   else if (d.matched > (d.matches || []).length) notes.push(T().shown(d.matches.length, d.matched));
+  else if (d.matched && $('q').value.trim()) notes.push(T().hits(d.matched));
   if (d.undated) notes.push(T().undated(d.undated));
   note.append(notes.join(' '));
   if (aroundId) {
@@ -96,7 +97,10 @@ async function doSearch() {
     const label = document.createElement('label');
     label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
     forget.onclick = () => forgetMemory(m.id, forget, omit.checked, m.text);
-    meta.append(s, role, when, near, forget, label);
+    const parts = [s, role];
+    if (m.title) { const ti = document.createElement('span'); ti.textContent = '《' + m.title + '》'; parts.push(ti); }
+    parts.push(when, near, forget, label);
+    meta.append(...parts);
     const txt = document.createElement('div'); txt.className = 'text';
     const fill = whole => {
       txt.replaceChildren();
