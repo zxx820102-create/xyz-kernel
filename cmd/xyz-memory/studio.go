@@ -172,13 +172,13 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+		st, err := ingestRecordsEx(dir, key, rows, maxRecords)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeStudioJSON(w, map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+		writeStudioJSON(w, map[string]int{"added": st.Added, "skipped_dup": st.Skipped, "enriched": st.Enriched, "volumes_written": st.Written})
 	}
 }
 

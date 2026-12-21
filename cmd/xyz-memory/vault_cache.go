@@ -132,9 +132,11 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol) (*vaultSnaps
 		for _, r := range loaded[vp].rows {
 			id := r["id"]
 			if prev, exists := snap.byID[id]; exists {
-				if !sameRecord(prev, r) {
+				merged, ok := mergeRecords(prev, r)
+				if !ok {
 					return nil, errDirConflict
 				}
+				snap.byID[id] = merged
 				continue
 			}
 			snap.byID[id] = r

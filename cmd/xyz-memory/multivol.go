@@ -34,7 +34,7 @@ type vaultSearchItem struct {
 	// MCP search keeps its old shape. Text stays whole: Snippet is a view of it.
 	Snippet []searchSpan `json:"snippet,omitempty"`
 	Cut     bool         `json:"cut,omitempty"`
-	Time    string       `json:"time,omitempty"` // when the volume was sealed (UTC); empty = unknown
+	Time    string       `json:"time,omitempty"`  // when the record was written if the export said so, else when its volume was sealed (UTC); empty = unknown
 	Self    bool         `json:"self,omitempty"`
 }
 
@@ -96,33 +96,53 @@ func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string 
 }
 
 func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
+	st, err := ingestRecordsEx(dir, key, incoming, perVol)
+	return st.Added, st.Skipped, st.Written, err
+}
+
+// ingestStats: Enriched counts records already in the vault that gained a time,
+// title or conversation from this import. They are written again (append-only,
+// the old volume is untouched) but are not new records.
+type ingestStats struct{ Added, Skipped, Enriched, Written int }
+
+func ingestRecordsEx(dir string, key [32]byte, incoming []record, perVol int) (st ingestStats, err error) {
+	added, skipped, written := 0, 0, 0
 	if perVol <= 0 || perVol > maxRecords {
 		perVol = maxRecords
 	}
 	if err = core.MkdirPrivate(dir); err != nil {
-		return 0, 0, 0, errPublish
+		return st, errPublish
 	}
 	existing, _, _, err := loadAllVolumeRecords(dir, key)
 	if err != nil {
-		return 0, 0, 0, err
+		return st, err
 	}
 	var fresh []record
+	enriched := map[string]bool{}
 	for _, r := range incoming {
 		if !r.valid() {
-			return 0, 0, 0, errFormat
+			return st, errFormat
 		}
 		if prev, exists := existing[r["id"]]; exists {
-			if !sameRecord(prev, r) {
-				return 0, 0, 0, errDirConflict
+			merged, ok := mergeRecords(prev, r)
+			if !ok {
+				return st, errDirConflict
 			}
-			skipped++
+			if len(merged) == len(prev) {
+				skipped++
+				continue
+			}
+			existing[r["id"]] = merged
+			enriched[r["id"]] = true
+			fresh = append(fresh, merged)
 			continue
 		}
 		existing[r["id"]] = r
 		fresh = append(fresh, r)
 	}
+	st.Skipped, st.Enriched = skipped, len(enriched)
 	if len(fresh) == 0 {
-		return 0, skipped, 0, nil
+		return st, nil
 	}
 	for start := 0; start < len(fresh); {
 		end := start + perVol
@@ -135,17 +155,21 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 			raw, eErr = encodeRows(fresh[start:end])
 		}
 		if eErr != nil {
-			return added, skipped, written, eErr
+			return ingestStats{added, skipped, st.Enriched, written}, eErr
 		}
 		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
 		if err = seal(volPath, key, raw); err != nil {
-			return added, skipped, written, err
+			return ingestStats{added, skipped, st.Enriched, written}, err
 		}
-		added += end - start
+		for _, r := range fresh[start:end] {
+			if !enriched[r["id"]] {
+				added++
+			}
+		}
 		written++
 		start = end
 	}
-	return added, skipped, written, nil
+	return ingestStats{added, skipped, st.Enriched, written}, nil
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
@@ -318,6 +342,22 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 
 func sameRecord(a, b record) bool {
 	return maps.Equal(a, b)
+}
+
+// mergeRecords is the one conflict rule for two copies of the same id: the six
+// fixed fields must be equal, and an optional key present in both must agree.
+// The result carries every key either copy has, so a later import of the same
+// file can add a time to a record an older version stored without one.
+func mergeRecords(a, b record) (record, bool) {
+	out := make(record, len(a)+len(b))
+	maps.Copy(out, a)
+	for k, v := range b {
+		if prev, ok := out[k]; ok && prev != v {
+			return nil, false
+		}
+		out[k] = v
+	}
+	return out, true
 }
 
 func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) error {
