@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 )
 
 func parseSuitcase(args []string) (options, error) {
@@ -71,10 +72,14 @@ func runSuitcase(o options, out io.Writer) error {
 			return rErr
 		}
 		res, err = restoreSuitcase(o.in, key, o.dir)
-		if err == nil {
-			if wErr := writePrivateBytes(o.key, key[:]); wErr != nil {
-				return wErr
+		if err != nil {
+			if strings.Contains(err.Error(), "failed decryption") {
+				return fmt.Errorf("两张恢复卡拼出的钥匙打不开这个箱子（请核对有没有抄错一位或拿错批次），原箱和钥匙未动 / recovered key from the two shares cannot open this suitcase (check for a typo or mismatched shares); nothing was written: %w", err)
 			}
+			return err
+		}
+		if wErr := writePrivateBytes(o.key, key[:]); wErr != nil {
+			return fmt.Errorf("记忆已还原到 %s，但写钥匙文件失败；两张恢复卡还在，可用 key-recover --key %s --s1 卡1 --s2 卡2 --dir %s 补写钥匙 / vault restored to %s, but writing key failed; run key-recover to save the key: %w", o.dir, o.key, o.dir, o.dir, wErr)
 		}
 	} else {
 		key, kErr := loadKey(o.key)

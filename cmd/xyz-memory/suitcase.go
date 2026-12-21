@@ -39,6 +39,8 @@ type suitcaseBlob struct {
 
 const maxSuitcaseEntry = 64 << 20
 
+var suitcaseRenameFn = os.Rename
+
 type suitcaseResult struct {
 	Action          string `json:"action"`
 	SuitcasePath    string `json:"suitcase_path"`
@@ -74,7 +76,7 @@ func packSuitcase(dir string, key [32]byte, outPath string) (suitcaseResult, err
 		return suitcaseResult{}, fmt.Errorf("输出箱子已存在，拒绝覆盖：%s / output suitcase already exists: %s (refusing to overwrite)", outPath, outPath)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".xyz-forget")); err == nil {
-		return suitcaseResult{}, errors.New("库里有一条删除还没做完，请先重跑 forget <ID> --yes 再打包 / unfinished forget (.xyz-forget) found; re-run forget <ID> --yes before packing")
+		return suitcaseResult{}, errors.New("库里有一条删除还没做完，请把上次那条 forget 命令原样再跑一次后再打包 / unfinished forget (.xyz-forget) found; re-run your last forget command before packing")
 	}
 	vols, err := listVaultVolumes(dir)
 	if err != nil {
@@ -117,16 +119,24 @@ func packSuitcase(dir string, key [32]byte, outPath string) (suitcaseResult, err
 
 	for _, rcName := range []string{"forget-receipts.xyze", "forget-receipts.jsonl"} {
 		receiptPath := filepath.Join(dir, rcName)
-		if raw, err := os.ReadFile(receiptPath); err == nil && len(raw) > 0 {
-			if containsKeyMaterial(raw, key) {
-				return suitcaseResult{}, errors.New("refused: key material detected in receipt")
+		raw, err := os.ReadFile(receiptPath)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
 			}
-			sum := sha256.Sum256(raw)
-			manifest.Receipts = append(manifest.Receipts, suitcaseEntry{
-				Name: rcName, SHA256: hex.EncodeToString(sum[:]),
-			})
-			blobs = append(blobs, suitcaseBlob{zipName: "receipts/" + rcName, raw: raw})
+			return suitcaseResult{}, fmt.Errorf("删除回执 %s 读不出来，先修好权限再打包 / forget receipt %s is unreadable; fix permissions before packing: %w", rcName, rcName, err)
 		}
+		if len(raw) == 0 {
+			continue
+		}
+		if containsKeyMaterial(raw, key) {
+			return suitcaseResult{}, errors.New("refused: key material detected in receipt")
+		}
+		sum := sha256.Sum256(raw)
+		manifest.Receipts = append(manifest.Receipts, suitcaseEntry{
+			Name: rcName, SHA256: hex.EncodeToString(sum[:]),
+		})
+		blobs = append(blobs, suitcaseBlob{zipName: "receipts/" + rcName, raw: raw})
 	}
 
 	manBytes, err := json.MarshalIndent(manifest, "", "  ")
@@ -202,7 +212,7 @@ func ensureEmptyDestDir(dstDir string) error {
 		return err
 	}
 	if len(entries) > 0 {
-		return fmt.Errorf("destination vault directory %s is not empty; refusing to overwrite", dstDir)
+		return fmt.Errorf("目标库目录 %s 不是空的，拒绝覆盖 / destination vault directory %s is not empty; refusing to overwrite", dstDir, dstDir)
 	}
 	return nil
 }
@@ -339,7 +349,7 @@ func restoreSuitcase(inPath string, key [32]byte, dstDir string) (suitcaseResult
 	}
 	var moved []string
 	for _, name := range stagedNames {
-		if err := os.Rename(filepath.Join(stageDir, name), filepath.Join(dstDir, name)); err != nil {
+		if err := suitcaseRenameFn(filepath.Join(stageDir, name), filepath.Join(dstDir, name)); err != nil {
 			for i := len(moved) - 1; i >= 0; i-- {
 				_ = os.Rename(filepath.Join(dstDir, moved[i]), filepath.Join(stageDir, moved[i]))
 			}

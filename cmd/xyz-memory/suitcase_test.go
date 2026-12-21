@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -190,8 +191,8 @@ func TestSuitcaseFailurePreservesExistingOutAndEmptyDest(t *testing.T) {
 	})
 	dstDup := filepath.Join(root, "dst-dup")
 	_ = os.MkdirAll(dstDup, 0o700)
-	if _, err := restoreSuitcase(zipDup, key, dstDup); err == nil {
-		t.Fatalf("expected error on duplicate volume name in manifest")
+	if _, err := restoreSuitcase(zipDup, key, dstDup); err == nil || !strings.Contains(err.Error(), "invalid or duplicate volume name") {
+		t.Fatalf("M18b: expected manifest duplicate volume name error, got %v", err)
 	}
 	if entries, _ := os.ReadDir(dstDup); len(entries) != 0 {
 		t.Fatalf("duplicate manifest left partial files: %v", entries)
@@ -267,6 +268,150 @@ func TestSuitcasePendingForgetLegacyReceiptAndTwoSharesCLIRestore(t *testing.T) 
 	// Bad args return usage error cleanly.
 	if _, err := parseSuitcase([]string{"bad"}); err == nil {
 		t.Fatalf("expected usage error on invalid suitcase subcommand")
+	}
+}
+
+func TestSuitcaseUnreadableReceiptAndMutationGuards(t *testing.T) {
+	root := t.TempDir()
+	srcDir := filepath.Join(root, "src")
+	_ = os.MkdirAll(srcDir, 0o700)
+	keyPath := filepath.Join(root, "owner.key")
+	if err := initialize(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Create 2 distinct volumes with different record counts (1 vs 2) for M7 & M16.
+	r1 := makeRecord("text", hex.EncodeToString(make([]byte, 32)), "p1", "note", "第一卷一条")
+	if _, err := ingestRecords(srcDir, key, []record{r1}, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	r2 := makeRecord("text", hex.EncodeToString(make([]byte, 32)), "p2", "note", "第二卷第一条")
+	r3 := makeRecord("text", hex.EncodeToString(make([]byte, 32)), "p3", "note", "第二卷第二条")
+	if _, err := ingestRecords(srcDir, key, []record{r2, r3}, 2, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// R62: unreadable receipt (directory at forget-receipts.xyze works on Windows too) MUST refuse pack.
+	badRcDir := filepath.Join(srcDir, "forget-receipts.xyze")
+	_ = os.MkdirAll(badRcDir, 0o700)
+	r62Out := filepath.Join(root, "r62.zip")
+	if _, err := packSuitcase(srcDir, key, r62Out); err == nil {
+		t.Fatalf("R62: expected pack refusal when forget-receipts.xyze is unreadable")
+	}
+	if _, err := os.Stat(r62Out); !os.IsNotExist(err) {
+		t.Fatalf("R62: pack created output zip despite unreadable receipt")
+	}
+	_ = os.RemoveAll(badRcDir)
+
+	// M22: key bytes hidden inside receipt MUST be rejected at pack time.
+	rcPath := filepath.Join(srcDir, "forget-receipts.jsonl")
+	_ = os.WriteFile(rcPath, key[:], 0o600)
+	if _, err := packSuitcase(srcDir, key, filepath.Join(root, "m22.zip")); err == nil {
+		t.Fatalf("M22: expected pack refusal when receipt contains key bytes")
+	}
+	_ = os.WriteFile(rcPath, []byte(`{"id":"r1"}`+"\n"), 0o600)
+
+	// M15: pre-existing <out>.tmp proves pack writes to .tmp atomically (never directly to --out).
+	m15Out := filepath.Join(root, "m15.zip")
+	_ = os.WriteFile(m15Out+".tmp", []byte("in-flight"), 0o600)
+	if _, err := packSuitcase(srcDir, key, m15Out); err == nil {
+		t.Fatalf("M15: expected pack failure when <out>.tmp already exists")
+	}
+	if _, err := os.Stat(m15Out); !os.IsNotExist(err) {
+		t.Fatalf("M15: direct write to --out bypassed atomic .tmp")
+	}
+
+	// Valid 2-volume + receipt suitcase for restore mutation tests.
+	goodZip := filepath.Join(root, "good2.zip")
+	if _, err := packSuitcase(srcDir, key, goodZip); err != nil {
+		t.Fatalf("pack 2-vol failed: %v", err)
+	}
+
+	// M7: swap per-volume record counts while keeping TotalRecords identical -> must fail.
+	zipM7 := filepath.Join(root, "m7.zip")
+	mutateZipManifest(t, goodZip, zipM7, func(m *suitcaseManifest) {
+		m.Volumes[0].Records, m.Volumes[1].Records = m.Volumes[1].Records, m.Volumes[0].Records
+	})
+	if _, err := restoreSuitcase(zipM7, key, filepath.Join(root, "dst-m7")); err == nil {
+		t.Fatalf("M7: expected per-volume record count mismatch failure")
+	}
+
+	// M9d: receipt sha256 mismatch -> must fail.
+	zipM9d := filepath.Join(root, "m9d.zip")
+	mutateZipManifest(t, goodZip, zipM9d, func(m *suitcaseManifest) {
+		m.Receipts[0].SHA256 = strings.Repeat("0", 64)
+	})
+	if _, err := restoreSuitcase(zipM9d, key, filepath.Join(root, "dst-m9d")); err == nil {
+		t.Fatalf("M9d: expected receipt sha256 mismatch failure")
+	}
+
+	// M18: unrecognized volume name (not vol-*.xyze) -> must fail manifest validation.
+	zipM18v := filepath.Join(root, "m18v.zip")
+	mutateZipManifest(t, goodZip, zipM18v, func(m *suitcaseManifest) {
+		m.Volumes[0].Name = "notes.xyze"
+	})
+	if _, err := restoreSuitcase(zipM18v, key, filepath.Join(root, "dst-m18v")); err == nil || !strings.Contains(err.Error(), "invalid or duplicate volume name") {
+		t.Fatalf("M18: expected invalid volume name rejection, got %v", err)
+	}
+
+	// M18c: unrecognized receipt name -> must fail manifest validation.
+	zipM18r := filepath.Join(root, "m18r.zip")
+	mutateZipManifest(t, goodZip, zipM18r, func(m *suitcaseManifest) {
+		m.Receipts[0].Name = "evil-receipt.txt"
+	})
+	if _, err := restoreSuitcase(zipM18r, key, filepath.Join(root, "dst-m18r")); err == nil || !strings.Contains(err.Error(), "invalid or duplicate receipt name") {
+		t.Fatalf("M18c: expected invalid receipt name rejection, got %v", err)
+	}
+
+	// M16: manifest valid, 2nd rename fails -> rollback leaves destination empty.
+	dstM16 := filepath.Join(root, "dst-m16")
+	origRename := suitcaseRenameFn
+	calls := 0
+	suitcaseRenameFn = func(oldpath, newpath string) error {
+		calls++
+		if calls == 2 {
+			return errors.New("injected rename failure")
+		}
+		return os.Rename(oldpath, newpath)
+	}
+	_, m16Err := restoreSuitcase(goodZip, key, dstM16)
+	suitcaseRenameFn = origRename
+	if m16Err == nil {
+		t.Fatalf("M16: expected error on injected rename failure")
+	}
+	if entries, _ := os.ReadDir(dstM16); len(entries) != 0 {
+		t.Fatalf("M16: rollback failed, destination not empty: %v", entries)
+	}
+
+	// M19 & M20: two-card restore refuses existing --key (bytes intact) and does not write --key on failure.
+	shares, err := splitKey2Of3(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	existingKey := filepath.Join(root, "existing.key")
+	sentinel := []byte("do-not-overwrite-sentinel")
+	_ = os.WriteFile(existingKey, sentinel, 0o600)
+	var outBuf bytes.Buffer
+	if err := run([]string{"suitcase", "restore", "--in", goodZip, "--dir", filepath.Join(root, "dst-m19"), "--s1", shares[0], "--s2", shares[1], "--key", existingKey}, strings.NewReader(""), &outBuf, false, false); err == nil {
+		t.Fatalf("M19: expected refusal when --key already exists")
+	}
+	if got, _ := os.ReadFile(existingKey); !bytes.Equal(got, sentinel) {
+		t.Fatalf("M19: existing --key was modified")
+	}
+
+	corruptZip := filepath.Join(root, "corrupt-m20.zip")
+	rawZip, _ := os.ReadFile(goodZip)
+	rawZip[len(rawZip)/2] ^= 0xff
+	_ = os.WriteFile(corruptZip, rawZip, 0o600)
+	m20Key := filepath.Join(root, "m20-should-not-exist.key")
+	if err := run([]string{"suitcase", "restore", "--in", corruptZip, "--dir", filepath.Join(root, "dst-m20"), "--s1", shares[0], "--s2", shares[1], "--key", m20Key}, strings.NewReader(""), &outBuf, false, false); err == nil {
+		t.Fatalf("M20: expected error restoring corrupt suitcase")
+	}
+	if _, err := os.Stat(m20Key); !os.IsNotExist(err) {
+		t.Fatalf("M20: failed two-card restore must not create --key file")
 	}
 }
 
