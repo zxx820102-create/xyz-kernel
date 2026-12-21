@@ -135,7 +135,7 @@ func doctorFile(fset *token.FileSet, p, name string) []doctorFinding {
 var atlasLiveMethods = map[string]string{
 	"/api/pulse": http.MethodPost, "/api/evolve": http.MethodPost, "/api/sync": http.MethodPost,
 	"/api/doctor": http.MethodPost, "/api/lhi/event": http.MethodPost,
-	"/api/lhi/state": http.MethodGet, "/events": http.MethodGet,
+	"/api/lhi/state": http.MethodGet, "/api/lens": http.MethodGet, "/events": http.MethodGet,
 }
 
 func runLiveAtlasServer(listenAddr string, lan bool) {
@@ -170,12 +170,13 @@ func runLiveAtlasServer(listenAddr string, lan bool) {
 	hub := newSSEHub()
 	mux := http.NewServeMux()
 	registerLHIRoutes(mux, hub)
+	registerEvolutionLensRoutes(mux, ".")
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		generateLivingAtlas("./kernel", filepath.Join(tmpDir, "atlas.html"))
 		raw, _ := os.ReadFile(filepath.Join(tmpDir, "atlas.html"))
 		// Inject REAL-TIME SSE controller (zero fake cosmetic pulses!)
-		html := strings.Replace(string(raw), "</body>", liveAtlasSSEOverlayScript+liveLHIOverlayHTML+"</body>", 1)
+		html := strings.Replace(string(raw), "</body>", liveAtlasSSEOverlayScript+liveLHIOverlayHTML+liveEvolutionLensOverlayHTML+"</body>", 1)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(html))
 	})
