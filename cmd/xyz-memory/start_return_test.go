@@ -17,9 +17,9 @@ func testExe(dir, name string) string {
 
 func TestWinCmdQuote(t *testing.T) {
 	for in, want := range map[string]string{
-		`C:\Tools\xyz.exe`:               `C:\Tools\xyz.exe`,
-		`C:\my tools\xyz-memory.exe`:     `& 'C:\my tools\xyz-memory.exe'`,
-		`D:\O'Neil\xyz-memory.exe`: `& 'D:\O''Neil\xyz-memory.exe'`,
+		`C:\Tools\xyz.exe`:           `C:\Tools\xyz.exe`,
+		`C:\my tools\xyz-memory.exe`: `& 'C:\my tools\xyz-memory.exe'`,
+		`D:\O'Neil\xyz-memory.exe`:   `& 'D:\O''Neil\xyz-memory.exe'`,
 	} {
 		if got := winCmdQuote(in); got != want {
 			t.Errorf("winCmdQuote(%q) = %q, want %q", in, got, want)
