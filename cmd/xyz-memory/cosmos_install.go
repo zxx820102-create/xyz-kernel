@@ -86,6 +86,9 @@ func handleStudioCosmosInstall(dir, token string) http.HandlerFunc {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		if !studioSameOrigin(w, r) {
+			return
+		}
 		name := r.Header.Get("X-XYZ-Cartridge-Name")
 		if name == "" {
 			name = r.URL.Query().Get("name")
