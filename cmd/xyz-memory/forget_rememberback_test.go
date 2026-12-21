@@ -235,3 +235,42 @@ func TestForgetDamagedVolumeListHidesEverywhere(t *testing.T) {
 		t.Fatalf("saved again by hand: %+v %v", res, err)
 	}
 }
+
+// merge --out into the vault folder must not smuggle a forgotten record back
+// in through an outside copy: both inputs are checked against that folder's
+// receipt and volume list, by the byte fingerprint of the input file.
+func TestMergeIntoVaultDropsForgottenCopies(t *testing.T) {
+	f := newForgetFixture(t)
+	raw, err := os.ReadFile(f.volumes(t)[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "old-copy.xyze")
+	if err := os.WriteFile(outside, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.cli(t, "--yes")
+	live := f.volumes(t)[0]
+	merge := func(in, with, out string) {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := run([]string{"merge", "--key", f.keyPath, "--in", in, "--with", with, "--out", out}, nil, &buf, false, false); err != nil {
+			t.Fatalf("merge: %v %q", err, buf.String())
+		}
+	}
+	warn := captureWarn(t)
+	merge(outside, live, filepath.Join(f.dir, "vol-20991231T000000Z-0badf00d.xyze"))
+	merge(live, outside, filepath.Join(f.dir, "vol-20991231T000001Z-0badf00e.xyze"))
+	if res, err := searchVaultDir(f.dir, f.key, f.rows[1]["text"], "", 50); err != nil || res.Total != 2 || len(res.Matches) != 0 {
+		t.Fatalf("merge brought the forgotten record back: %+v %v", res, err)
+	}
+	if !strings.Contains(warn.String(), "old-copy.xyze") {
+		t.Fatalf("no notice naming the copy: %q", warn.String())
+	}
+	// Out of the vault folder nothing is filtered: the file is the owner's own.
+	free := filepath.Join(t.TempDir(), "free.xyze")
+	merge(outside, live, free)
+	if rows, err := openMemory(free, f.key); err != nil || !bytes.Contains(rows, []byte(f.rows[1]["text"])) {
+		t.Fatalf("a merge outside the vault changed: %v", err)
+	}
+}
