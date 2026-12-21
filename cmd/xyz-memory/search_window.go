@@ -115,23 +115,48 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 		res.BySource[k] = v
 	}
 	if o.Around != "" {
-		id, err := resolveAround(snap, o.Around)
-		if err != nil {
-			return res, err
-		}
-		k := o.K
-		if k <= 0 {
-			k = defaultAroundK
-		}
-		k = min(k, maxAroundK)
-		for i := max(0, snap.seq[id]-k); i <= min(len(snap.order)-1, snap.seq[id]+k); i++ {
-			it := o.item(snap, snap.order[i], "")
-			it.Self = snap.order[i] == id
-			res.Matches = append(res.Matches, it)
-		}
-		res.Matched = len(res.Matches)
-		return res, nil
+		return o.aroundResult(snap, res)
 	}
+	return o.rankedResult(snap, res), nil
+}
+
+// aroundResult lists the K records on either side of o.Around in vault order.
+func (o searchOpts) aroundResult(snap *vaultSnapshot, res vaultSearchResult) (vaultSearchResult, error) {
+	id, err := resolveAround(snap, o.Around)
+	if err != nil {
+		return res, err
+	}
+	k := o.K
+	if k <= 0 {
+		k = defaultAroundK
+	}
+	k = min(k, maxAroundK)
+	for i := max(0, snap.seq[id]-k); i <= min(len(snap.order)-1, snap.seq[id]+k); i++ {
+		it := o.item(snap, snap.order[i], "")
+		it.Self = snap.order[i] == id
+		res.Matches = append(res.Matches, it)
+	}
+	res.Matched = len(res.Matches)
+	return res, nil
+}
+
+type scoredHit struct {
+	id    string
+	score float64
+}
+
+// inWindow reports whether the record's volume time falls in the date window; ok=false means it has no time.
+func (o searchOpts) inWindow(snap *vaultSnapshot, id string) (in, ok bool) {
+	t, ok := snap.timeOf(id)
+	if !ok {
+		return false, false
+	}
+	return !((!o.From.IsZero() && t.Before(o.From)) || (!o.To.IsZero() && !t.Before(o.To))), true
+}
+
+// rankedResult scores every record against the query (and source/date filters), orders the hits
+// and keeps the first Limit.
+func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vaultSearchResult {
 	limit := o.Limit
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -140,11 +165,7 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 	sf := strings.TrimSpace(o.Source)
 	qToks := tokenizeLocal(q)
 	expQ := expandConceptTokens(qToks)
-	type scored struct {
-		id    string
-		score float64
-	}
-	var hits []scored
+	var hits []scoredHit
 	for _, id := range snap.order {
 		r := snap.byID[id]
 		if sf != "" && r["source"] != sf {
@@ -155,19 +176,20 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 			continue
 		}
 		if o.windowed() {
-			t, ok := snap.timeOf(id)
-			if !ok {
+			in, dated := o.inWindow(snap, id)
+			if !dated {
 				res.Undated++
 				continue
 			}
-			if (!o.From.IsZero() && t.Before(o.From)) || (!o.To.IsZero() && !t.Before(o.To)) {
+			if !in {
 				continue
 			}
 		}
-		hits = append(hits, scored{id, sc})
+		hits = append(hits, scoredHit{id, sc})
 	}
+	byTime := q == "" && o.windowed()
 	sort.SliceStable(hits, func(i, j int) bool {
-		if q == "" && o.windowed() {
+		if byTime {
 			return snap.seq[hits[i].id] < snap.seq[hits[j].id] // no words: time order
 		}
 		if hits[i].score != hits[j].score {
@@ -182,5 +204,5 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 	for _, h := range hits {
 		res.Matches = append(res.Matches, o.item(snap, h.id, o.Query))
 	}
-	return res, nil
+	return res
 }
