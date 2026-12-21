@@ -271,7 +271,7 @@ main() {
   ARCH="$(uname -m)"
   case "$OS" in
     darwin | linux) ;;
-    *) die "暂不支持 $OS。Windows 请用 install.ps1（见 docs/INSTALL.md）。 / Unsupported OS: $OS" ;;
+    *) die "暂不支持 ${OS}。Windows 请用 install.ps1（见 docs/INSTALL.md）。 / Unsupported OS: $OS" ;;
   esac
   case "$ARCH" in
     x86_64 | amd64) ARCH=amd64 ;;
@@ -312,7 +312,7 @@ main() {
   fi
   if [ -n "$before" ]; then
     if [ "$before" = "$EXPECTED" ]; then
-      say "已是 $VERSION：$TARGET 和要装的文件逐字节相同，没有改动它。 / Already installed: $TARGET is identical to $ASSET ($VERSION)."
+      say "已是 ${VERSION}：$TARGET 和要装的文件逐字节相同，没有改动它。 / Already installed: $TARGET is identical to $ASSET ($VERSION)."
       next_steps
       exit 0
     fi
@@ -354,11 +354,11 @@ main() {
     if [ -e "$BACKUP" ] || [ -L "$BACKUP" ]; then
       die "备份文件名 $BACKUP 已被占用，没有动原文件。 / Backup name taken; nothing was changed."
     fi
-    mv "$TARGET" "$BACKUP" || die "无法备份 $TARGET，没有动它。 / Could not back up $TARGET; nothing was changed."
+    mv "$TARGET" "$BACKUP" || die "无法备份 ${TARGET}，没有动它。 / Could not back up $TARGET; nothing was changed."
   fi
   if ! mv "$TARGET.tmp.$$" "$TARGET"; then
     if [ -n "$BACKUP" ]; then mv "$BACKUP" "$TARGET" || say "原文件在 $BACKUP / The old file is at $BACKUP" >&2; fi
-    die "无法装到 $TARGET。 / Could not install to $TARGET."
+    die "无法装到 ${TARGET}。 / Could not install to $TARGET."
   fi
   say "已校验并安装 / Verified & installed: $TARGET"
   if [ -n "$BACKUP" ]; then
