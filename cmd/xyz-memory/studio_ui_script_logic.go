@@ -125,12 +125,12 @@ function updateBar() {
   $('bar').classList.toggle('show', selected.size > 0);
 }
 
-async function importPayload(filename, content) {
+async function importPayload(filename, content, byHand) {
   if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
   $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({source: $('src').value, filename, content})
+    body: JSON.stringify({source: $('src').value, filename, content, by_hand: !!byHand})
   });
   if (r.status === 415) { $('msg').textContent = T().notText; return; }
   if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
@@ -138,6 +138,8 @@ async function importPayload(filename, content) {
   $('msg').textContent = lang === 'zh'
     ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）。这是一份副本，原件请别删。'
     : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped). This is a copy; keep your original.';
+  if (j.resaved) $('msg').textContent += ' ' + T().resaved;
+  if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
   $('note').value = '';
   doSearch();
 }
@@ -162,8 +164,8 @@ async function copyEndpoint(url, okZh, okEn) {
 }
 
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
-$('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value); };
-$('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
+$('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value, true); };
+$('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value, true); };
 $('searchBtn').onclick = () => { aroundId = ''; doSearch(); };
 $('q').onkeydown = e => { if (e.key === 'Enter') { aroundId = ''; doSearch(); } };
 ['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => { doSearch(); }; });
