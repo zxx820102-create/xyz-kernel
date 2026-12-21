@@ -7,7 +7,6 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // defaultStudioAddr is where start listens when nobody chose a port.
@@ -30,7 +29,7 @@ func portListen(v string) (string, error) {
 func portBusyError(listen string, err error) error {
 	_, port, _ := net.SplitHostPort(listen)
 	c := cmdRef()
-	if errors.Is(err, syscall.EADDRINUSE) {
+	if isAddrInUse(err) {
 		return fmt.Errorf("端口 %s 被占用了（也许上一个 start 还开着？），所以没有启动，也没有换别的端口。换个数字再试：%s start --port 另一个数字；不写 --port 就由程序自己挑。\n"+
 			"Port %s is already in use (maybe an earlier start is still running), so nothing was started and no other port was tried. Pick another number: %s start --port OTHER_NUMBER, or leave --port out.", port, c, port, c)
 	}

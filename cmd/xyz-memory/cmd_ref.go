@@ -20,7 +20,7 @@ func cmdRef() string {
 	}
 	switch strings.TrimSuffix(strings.ToLower(filepath.Base(p)), ".exe") {
 	case "xyz-memory", "xyz":
-		return shellQuote(p)
+		return cmdQuote(p)
 	}
 	return "xyz-memory"
 }

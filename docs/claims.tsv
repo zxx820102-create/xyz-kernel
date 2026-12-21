@@ -112,3 +112,4 @@ nanosecond	cmd/xyz-hyper/multispectrum.go:39	-	无出处·待维护者定措辞	
 4096	cmd/xyz-memory/local.go:16	-	常量·非主张	maxQuery   = 4096
 4096	cmd/xyz-memory/local.go:21	-	常量·非主张	errQuery    = errors.New("enter one non-empty search term of at most 4096 UTF-8 bytes")
 20000	cmd/xyz-memory/records.go:17	-	常量·非主张	maxRecords = 20000
+10048	cmd/xyz-memory/cmd_quote.go:36	TestExplicitPortBusyRefuses	有出处	return errors.As(err, &en) && en == 10048
