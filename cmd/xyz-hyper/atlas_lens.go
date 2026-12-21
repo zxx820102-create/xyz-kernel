@@ -7,6 +7,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	lensMaxTargets   = 6 // 每个资产最多连几个内核文件
+	lensMaxTaskHints = 4 // 最多列几条公开入口
+	lensCacheTTL     = 3 * time.Second
 )
 
 // lensAsset represents one real human experience cartridge or architecture decision
@@ -23,6 +31,7 @@ type lensAsset struct {
 // evolutionLoopState captures the live 4-stage natural-selection loop derived
 // directly from the local repository (zero fabricated metrics).
 type evolutionLoopState struct {
+	Scanned        bool        `json:"scanned"` // kernel/ 下读到了 .go 文件；false＝当前目录不是仓库，其余数字都没读到
 	Hotspots       int         `json:"hotspots"`
 	CartridgeCount int         `json:"cartridge_count"`
 	CartridgeRows  int         `json:"cartridge_rows"`
@@ -32,15 +41,36 @@ type evolutionLoopState struct {
 }
 
 func registerEvolutionLensRoutes(mux *http.ServeMux, repoRoot string) {
+	c := &lensCache{ttl: lensCacheTTL}
 	mux.HandleFunc("/api/lens", func(w http.ResponseWriter, r *http.Request) {
-		state := scanEvolutionLens(repoRoot)
-		writeWarmJSON(w, state)
+		writeWarmJSON(w, c.get(repoRoot))
 	})
+}
+
+// lensCache 把扫描结果留几秒：每次请求都跑 doctor 太重。
+type lensCache struct {
+	mu  sync.Mutex
+	ttl time.Duration
+	at  time.Time
+	st  evolutionLoopState
+}
+
+func (c *lensCache) get(repoRoot string) evolutionLoopState {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.at.IsZero() && time.Since(c.at) < c.ttl {
+		return c.st
+	}
+	c.st, c.at = scanEvolutionLens(repoRoot), time.Now()
+	return c.st
 }
 
 func scanEvolutionLens(repoRoot string) evolutionLoopState {
 	kernelFiles := listKernelGoFiles(filepath.Join(repoRoot, "kernel"))
-	findings := runCodeSelfDoctor(filepath.Join(repoRoot, "kernel"))
+	hotspots := 0
+	if len(kernelFiles) > 0 { // 没读到 kernel/ 就不跑 doctor，也不报「健康」
+		hotspots = len(runCodeSelfDoctor(filepath.Join(repoRoot, "kernel")))
+	}
 
 	var assets []lensAsset
 	cartCount, cartRows := 0, 0
@@ -94,7 +124,8 @@ func scanEvolutionLens(repoRoot string) evolutionLoopState {
 
 	sort.Slice(assets, func(i, j int) bool { return assets[i].ID < assets[j].ID })
 	return evolutionLoopState{
-		Hotspots:       len(findings),
+		Scanned:        len(kernelFiles) > 0,
+		Hotspots:       hotspots,
 		CartridgeCount: cartCount,
 		CartridgeRows:  cartRows,
 		ADRCount:       adrCount,
@@ -158,7 +189,7 @@ func scanGoodFirstTasks(path string) []string {
 		line := strings.TrimSpace(sc.Text())
 		if strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ") {
 			h := strings.TrimSpace(strings.TrimLeft(line, "#"))
-			if h != "" && len(hints) < 4 {
+			if h != "" && len(hints) < lensMaxTaskHints {
 				hints = append(hints, h)
 			}
 		}
@@ -207,8 +238,8 @@ func matchKernelTargets(content string, kernelFiles []string) []string {
 			}
 		}
 	}
-	if len(out) > 6 {
-		out = out[:6]
+	if len(out) > lensMaxTargets {
+		out = out[:lensMaxTargets]
 	}
 	return out
 }
