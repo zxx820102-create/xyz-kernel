@@ -191,6 +191,8 @@ def run_five_adversaries(binary: Path) -> dict[str, str]:
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=8,
             )
             if ok_verify.returncode != 0:
@@ -205,6 +207,8 @@ def run_five_adversaries(binary: Path) -> dict[str, str]:
                 env=env,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=8,
             )
             if bad_verify.returncode == 0:

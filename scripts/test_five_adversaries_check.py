@@ -33,6 +33,8 @@ class TestFiveAdversariesCheck(unittest.TestCase):
                 cwd=str(REPO_ROOT),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=120,
             )
             self.assertEqual(build.returncode, 0, f"go build failed: {build.stderr}")
