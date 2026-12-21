@@ -127,6 +127,9 @@ func reportAtomMerge(stdout, stderr io.Writer, rep atom.MergeReport) {
 		fmt.Fprintf(stderr, "atom merge: %d remote lines could not be read and were not merged (%d corrupt, %d over %d bytes, %d cut off at end)\n",
 			u.Total(), u.SkippedCorrupt, u.SkippedOversize, atom.MaxLogLineBytes, u.SkippedTruncated)
 	}
+	if n := len(rep.PendingCorrections); n > 0 {
+		fmt.Fprintf(stderr, "atom merge: %d remote correction(s) point at local records and were not merged; the local records are unchanged. See pending_corrections in the output\n", n)
+	}
 }
 
 func sampleAtoms() []atom.Atom {

@@ -126,3 +126,4 @@ jobs:
           rustc -O verifiers/rust/verify_xyz_v2.rs -o "bin/xyz-verify-rust${EXT}"
           "./bin/xyz-verify-rust${EXT}" bin/ci-kernel-v2.xyz
           python3 -B verifiers/tamper_parity.py
+          python3 -B scripts/test_friction_card.py
