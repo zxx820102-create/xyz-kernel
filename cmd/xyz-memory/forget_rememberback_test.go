@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -160,5 +163,75 @@ func TestStudioImportByHandSavesForgottenNote(t *testing.T) {
 		if !strings.Contains(studioScript, want) {
 			t.Fatalf("Studio script lacks %q", want)
 		}
+	}
+}
+
+// The volume list damaged or missing while the receipt is fine: every forgotten
+// ID falls back to "hidden everywhere", forget refuses, and the notice says how
+// to get a re-saved note back (saying it again by hand). Reads never lock up.
+func TestForgetDamagedVolumeListHidesEverywhere(t *testing.T) {
+	f := newForgetFixture(t)
+	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
+	out, err := runOut(t, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:])
+	var before []byte
+	for _, p := range f.volumes(t) {
+		if raw, err := openMemory(p, f.key); err == nil && bytes.Contains(raw, []byte(id)) {
+			before, _ = os.ReadFile(p)
+		}
+	}
+	if _, err := forgetRecord(f.dir, f.key, id); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(f.dir, "vol-20991231T000000Z-0badf00d.xyze")
+	if err := os.WriteFile(stale, before, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(f.dir, forgetVolumesFile)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b[len(b)-1] ^= 1
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	warn := captureWarn(t)
+	res, err := searchVaultDir(f.dir, f.key, "", "", 50)
+	if err != nil || res.ReceiptsUnreadable || res.Total != 3 || len(res.StaleVolumes) != 1 {
+		t.Fatalf("damaged list: %+v %v", res, err)
+	}
+	statsCLI(t, f)
+	stats := dispatchMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, "xyz_memory_stats", "", "", 0, "", "", "")
+	// 候选措辞，待 Zack 定。
+	for name, text := range map[string]string{"cli": warn.String(), "mcp": fmt.Sprint(stats.Result)} {
+		if !strings.Contains(text, "forget-volumes.xyze") || !strings.Contains(text, "remember") || strings.Contains(text, "永久删掉") || strings.Contains(text, "再运行 forget 清掉") {
+			t.Fatalf("%s notice: %q", name, text)
+		}
+	}
+	files := forgetFiles(t, f.dir)
+	if _, err := forgetRecord(f.dir, f.key, f.rows[0]["id"]); err == nil || !strings.Contains(err.Error(), "forget-volumes.xyze") {
+		t.Fatalf("forget must refuse with an explanation: %v", err)
+	}
+	if _, err := runOut(t, "forget", f.rows[0]["id"], "--key", f.keyPath, "--dir", f.dir); err == nil || !strings.Contains(err.Error(), "forget-volumes.xyze") {
+		t.Fatalf("the forget preview must say so too: %v", err)
+	}
+	if !reflect.DeepEqual(files, forgetFiles(t, f.dir)) {
+		t.Fatal("a refused forget changed the vault")
+	}
+	var shown bytes.Buffer
+	err = run([]string{"show", "--key", f.keyPath, "--in", stale, "--id", id}, nil, &shown, false, true)
+	if !errors.Is(err, errUnknown) || strings.Contains(shown.String(), "note to forget") {
+		t.Fatalf("show --in on the old copy: %v %q", err, shown.String())
+	}
+	// Saying it again by hand brings the forgotten note back, list or no list.
+	if _, err := runOut(t, args...); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := searchVaultDir(f.dir, f.key, "note to forget", "", 50); err != nil || len(res.Matches) != 1 || res.Total != 4 {
+		t.Fatalf("saved again by hand: %+v %v", res, err)
 	}
 }
