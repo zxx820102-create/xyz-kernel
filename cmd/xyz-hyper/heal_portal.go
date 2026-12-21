@@ -104,6 +104,9 @@ func (s *HealingPortalServer) handleConfirm(w http.ResponseWriter, r *http.Reque
 	if !decodeHealJSON(w, r, &req) {
 		return
 	}
+	if rejectEthics(w, req.HelperID) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.publicWishOf(req.ID); !ok {

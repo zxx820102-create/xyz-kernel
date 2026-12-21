@@ -80,6 +80,59 @@ func TestHealPortalOfferRejectsMedicalPromiseTag(t *testing.T) {
 	}
 }
 
+// 只让登记代号（helper_id）含禁句，标签干净：必须被拒，且 /api/match 里没有这个代号。
+// 守住「rejectEthics(w, req.Tag, req.HelperID)」里的 HelperID 一项（只查标签的改坏要红）。
+func TestHealPortalOfferRejectsMedicalPromiseHelperIDOnly(t *testing.T) {
+	srv := newHealSrv(t, t.TempDir())
+	h := srv.Handler()
+	id := healPostWish(t, h, "愿世界多一点光", true)
+	for _, bad := range healForbiddenSamples {
+		if len(bad) > 64 {
+			continue
+		}
+		b, _ := json.Marshal(map[string]any{"helper_id": bad, "tag": "healing/wish", "capacity": 2})
+		rec := healDo(h, http.MethodPost, "/api/offer", string(b))
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("helper_id %q: want 422, got %d %s", bad, rec.Code, rec.Body)
+		}
+		if !strings.Contains(rec.Body.String(), healing.ErrForbidden.Error()) {
+			t.Fatalf("helper_id %q: 拒绝文字应沿用现有措辞，got %q", bad, rec.Body)
+		}
+	}
+	m := healDo(h, http.MethodGet, "/api/match?id="+id, "")
+	for _, bad := range healForbiddenSamples {
+		if m.Code != http.StatusOK || strings.Contains(m.Body.String(), bad) {
+			t.Fatalf("被拒的登记代号 %q 仍登记了: %d %s", bad, m.Code, m.Body)
+		}
+	}
+}
+
+// 只让 /api/confirm 的 helper_id 含禁句：必须 422，公开愿列表里既没有这句也没有 fulfilled:true。
+func TestHealPortalConfirmRejectsMedicalPromiseHelperID(t *testing.T) {
+	for _, bad := range healForbiddenSamples {
+		dir := t.TempDir()
+		srv := newHealSrv(t, dir)
+		h := srv.Handler()
+		id := healPostWish(t, h, "愿世界多一点光", true)
+		before := healDirBytes(t, dir)
+		b, _ := json.Marshal(map[string]any{"id": id, "helper_id": bad})
+		rec := healDo(h, http.MethodPost, "/api/confirm", string(b))
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("confirm helper_id %q: want 422, got %d %s", bad, rec.Code, rec.Body)
+		}
+		if !strings.Contains(rec.Body.String(), healing.ErrForbidden.Error()) {
+			t.Fatalf("confirm helper_id %q: 拒绝文字应沿用现有措辞，got %q", bad, rec.Body)
+		}
+		list := healDo(h, http.MethodGet, "/api/wishes", "").Body.String()
+		if strings.Contains(list, bad) || strings.Contains(list, `"fulfilled":true`) {
+			t.Fatalf("confirm helper_id %q: 被拒的确认仍进了公开愿列表: %s", bad, list)
+		}
+		if after := healDirBytes(t, dir); after != before {
+			t.Fatalf("confirm helper_id %q: 被拒的确认仍写了盘 (%d -> %d 字节)", bad, before, after)
+		}
+	}
+}
+
 // 不误伤：说「爱让人好受一点」这类话是允许的。
 func TestHealPortalEthicsDoesNotBlockPlainWords(t *testing.T) {
 	srv := newHealSrv(t, t.TempDir())
