@@ -33,12 +33,15 @@ func withMeta(r record, t time.Time, title, conv string) record {
 	return r
 }
 
+// unixTime keeps the fraction of a second: it only decides the order of two
+// messages inside one second. What is stored (withMeta) is whole seconds.
 func unixTime(v any) time.Time {
 	f, ok := v.(float64)
 	if !ok || f <= 0 || f >= 1<<32 {
 		return time.Time{}
 	}
-	return time.Unix(int64(f), 0).UTC()
+	sec := int64(f)
+	return time.Unix(sec, int64((f-float64(sec))*1e9)).UTC()
 }
 
 func isoTime(v any) time.Time {
