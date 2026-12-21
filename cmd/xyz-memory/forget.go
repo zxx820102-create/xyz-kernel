@@ -18,7 +18,15 @@ var (
 
 // Scan physical volumes. The search snapshot intentionally coalesces identical
 // records, so its single volume name cannot identify every copy of a record.
-func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
+// A volume this rewrites also loses every record the receipts hide in that
+// very file (a restored old copy): a rewrite would otherwise seal them into a
+// new file whose fingerprint is on no list, and they would read again. The
+// optional receipt set says what is hidden; without it nothing else is dropped.
+func stageForget(dir, stage string, key [32]byte, id string, known ...*forgottenSet) ([]string, error) {
+	var hidden *forgottenSet
+	if len(known) > 0 {
+		hidden = known[0]
+	}
 	paths, err := listVaultVolumes(dir)
 	if err != nil {
 		return nil, errPrivate
@@ -45,7 +53,12 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 			return nil, errDirConflict
 		}
 		found = rows[idx]
-		raw, err = encodeRows(slices.Delete(rows, idx, idx+1))
+		rows = slices.Delete(rows, idx, idx+1)
+		if hidden != nil {
+			fileHash := sync.OnceValues(func() (string, error) { return forgetFileHash(path) })
+			rows = slices.DeleteFunc(rows, func(r record) bool { return hidden.hides(r["id"], fileHash) })
+		}
+		raw, err = encodeRows(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -111,7 +124,12 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 	if !restricted(stage) {
 		return 0, errPrivate
 	}
-	changed, err := stageForget(dir, stage, key, id)
+	// An unreadable receipt hides nothing here; the receipt path below says so.
+	hidden, _, herr := loadForgottenForRead(dir, key)
+	if herr != nil {
+		hidden = nil
+	}
+	changed, err := stageForget(dir, stage, key, id, hidden)
 	if err != nil || len(changed) == 0 {
 		return 0, err
 	}
