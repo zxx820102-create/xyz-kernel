@@ -138,3 +138,27 @@ func TestConsentExpiredAndVisibleTo(t *testing.T) {
 		t.Error("consentEqual wrong")
 	}
 }
+
+func TestMergeSurfacesConsentedPendingCorrectionWithoutOverwriting(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	pub := &Consent{Visibility: "public", Pass: "allow", Retain: "forever"}
+	orig := Atom{ID: "meet-9am", From: "Saturday", To: "09:00 North Gate", Relation: "未知", Nature: "假说", Author: "alice", Consent: pub}
+	corr := Atom{ID: "meet-10am", From: "Saturday", To: "10:00 North Gate", Relation: "未知", Nature: "假说", Author: "alice", Supersedes: "meet-9am", Consent: pub}
+	privCorr := Atom{ID: "meet-priv", From: "Saturday", To: "11:00", Relation: "未知", Nature: "假说", Author: "alice", Supersedes: "meet-9am", Consent: &Consent{Visibility: "self", Pass: "deny", Retain: "forever"}}
+	namedOther := Atom{ID: "meet-other", From: "Saturday", To: "12:00", Relation: "未知", Nature: "假说", Author: "alice", Supersedes: "meet-9am", Consent: &Consent{Visibility: "named", Pass: "allow", Retain: "forever", Recipients: []string{"carol"}}}
+
+	merged, rep := MergeAtomsFor([]Atom{orig}, []Atom{corr, privCorr, namedOther}, MergeOptions{Self: "bob", Now: now})
+	if len(merged) != 1 || merged[0].ID != "meet-9am" {
+		t.Fatalf("local sovereignty broken: remote must not overwrite local, got %+v", merged)
+	}
+	if rep.Added != 0 || rep.SkippedUnauthorized != 3 {
+		t.Fatalf("unexpected counts: %+v", rep)
+	}
+	if len(rep.PendingCorrections) != 1 {
+		t.Fatalf("want exactly 1 consented pending correction, got %+v", rep.PendingCorrections)
+	}
+	got := rep.PendingCorrections[0]
+	if got.RemoteID != "meet-10am" || got.Supersedes != "meet-9am" || got.Author != "alice" {
+		t.Fatalf("unexpected pending correction: %+v", got)
+	}
+}

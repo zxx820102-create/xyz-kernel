@@ -5,14 +5,24 @@ import (
 	"time"
 )
 
+// PendingCorrection notifies the local owner that a remote peer published a
+// consented, non-expired superseding atom targeting an atom already present in
+// local. MergeAtomsFor never auto-applies it; the local owner decides freely.
+type PendingCorrection struct {
+	RemoteID   string `json:"remote_id"`
+	Supersedes string `json:"supersedes"`
+	Author     string `json:"author,omitempty"`
+}
+
 // MergeReport summarizes a decentralized P2P merge between two offline Atom logs.
 type MergeReport struct {
-	Added               int `json:"added"`
-	SkippedDuplicate    int `json:"skipped_duplicate"`
-	SkippedPrivate      int `json:"skipped_private"`
-	SkippedInvalid      int `json:"skipped_invalid"`
-	SkippedUnauthorized int `json:"skipped_unauthorized"`
-	SkippedExpired      int `json:"skipped_expired"`
+	Added               int                 `json:"added"`
+	SkippedDuplicate    int                 `json:"skipped_duplicate"`
+	SkippedPrivate      int                 `json:"skipped_private"`
+	SkippedInvalid      int                 `json:"skipped_invalid"`
+	SkippedUnauthorized int                 `json:"skipped_unauthorized"`
+	SkippedExpired      int                 `json:"skipped_expired"`
+	PendingCorrections  []PendingCorrection `json:"pending_corrections,omitempty"`
 	// RemoteUnread counts remote lines that could not be read at all (corrupt, cut off, over the line
 	// limit). MergeAtomsFor never sees them; the caller that read the remote file fills this in.
 	RemoteUnread ReadStats `json:"remote_unread"`
@@ -50,6 +60,9 @@ func MergeAtomsFor(local, remote []Atom, opts MergeOptions) ([]Atom, MergeReport
 			rep.SkippedDuplicate++
 		case r.Consent == nil || r.Supersedes != "":
 			rep.SkippedUnauthorized++
+			if pc, ok := pendingCorrectionFor(r, seen, opts.Self, now); ok {
+				rep.PendingCorrections = append(rep.PendingCorrections, pc)
+			}
 		case r.Consent.Visibility == "self" || r.Consent.Pass != "allow":
 			rep.SkippedPrivate++
 		case r.Consent.Expired(now):
@@ -68,4 +81,22 @@ func MergeAtomsFor(local, remote []Atom, opts MergeOptions) ([]Atom, MergeReport
 func encodable(a Atom) bool {
 	_, err := encodeRecord(a)
 	return err == nil
+}
+
+func pendingCorrectionFor(r Atom, localIDs map[string]bool, self string, now time.Time) (PendingCorrection, bool) {
+	target := strings.TrimSpace(r.Supersedes)
+	if target == "" || !localIDs[target] || r.Consent == nil {
+		return PendingCorrection{}, false
+	}
+	if r.Consent.Visibility == "self" || r.Consent.Pass != "allow" || r.Consent.Expired(now) {
+		return PendingCorrection{}, false
+	}
+	if r.Consent.Visibility == "named" && !r.Consent.namesRecipient(self) {
+		return PendingCorrection{}, false
+	}
+	return PendingCorrection{
+		RemoteID:   strings.TrimSpace(r.ID),
+		Supersedes: target,
+		Author:     strings.TrimSpace(r.Author),
+	}, true
 }
