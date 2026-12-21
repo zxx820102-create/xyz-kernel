@@ -94,4 +94,23 @@ func TestInstallWritesPathEdges(t *testing.T) {
 			}
 		})
 	}
+	// 复核 T2（E39）：tcsh 启动时有 ~/.tcshrc 就只读它、不读 ~/.cshrc；打印的命令必须指向它读的那个文件。
+	// macOS 的 /bin/csh 就是 tcsh，同样要跟着走；Linux 上的 csh 不一定读 .tcshrc，所以只在 macOS 测 csh。
+	shells := []string{"/bin/tcsh"}
+	if runtime.GOOS == "darwin" {
+		shells = append(shells, "/bin/csh")
+	}
+	for _, sh := range shells {
+		t.Run(sh+" with an existing ~/.tcshrc is pointed at that file, not .cshrc", func(t *testing.T) {
+			e := pthNew(t, sh)
+			pthWrite(t, filepath.Join(e.home, ".tcshrc"), "# mine\n")
+			out := e.install(t)
+			if !strings.Contains(out, ">> "+filepath.Join(e.home, ".tcshrc")) || strings.Contains(out, ".cshrc") {
+				t.Fatalf("tcsh reads ~/.tcshrc first; the printed command must append there:\n%s", out)
+			}
+			if got := pthRead(t, filepath.Join(e.home, ".tcshrc")); got != "# mine\n" {
+				t.Fatalf("installer must only print for csh, not edit: %q", got)
+			}
+		})
+	}
 }
