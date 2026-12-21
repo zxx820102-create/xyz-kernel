@@ -36,17 +36,28 @@ MAC_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
 MAC_LAUNCH = """#!/bin/sh
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
-exec "$HERE/xyz-memory" start
+export XYZ_MEMORY_LAUNCHER=1
+nohup "$HERE/xyz-memory" start >/dev/null 2>&1 &
+"""
+
+MAC_COMMAND = """#!/bin/sh
+set -eu
+HERE="$(cd "$(dirname "$0")" && pwd)"
+export XYZ_MEMORY_LAUNCHER=1
+exec "$HERE/XYZ.app/Contents/MacOS/xyz-memory" start
 """
 
 MAC_README = """XYZ — Local Sovereign Memory Studio (macOS)
 
-Double-click XYZ.app to open your private local memory studio in your browser.
-Because this pre-release is not yet notarized with an Apple Developer ID, macOS
-may ask once: right-click XYZ.app -> Open -> Open.
+Recommended on unsigned pre-releases: double-click Start-XYZ.command to open
+your private local memory studio in your browser (double-clicking it again
+safely re-opens the browser tab).
+You can also open XYZ.app (if macOS Gatekeeper asks once on an unsigned build,
+right-click -> Open -> Open).
 
-双击 XYZ.app 即可在浏览器里打开你的本地加密记忆室，无需敲终端命令。
-由于预发布版尚未经过 Apple 公证，首次打开如遇系统拦截，请右键 XYZ.app -> 打开 -> 仍要打开。
+推荐做法（未公证预发布版）：直接双击 Start-XYZ.command，会自动在浏览器打开你的本地加密记忆室；
+再次双击也会安全重新打开页面，不会卡死。
+也可以右键 XYZ.app -> 打开 -> 仍要打开。
 """
 
 WIN_BAT = (
@@ -106,6 +117,7 @@ def build_macos_bundle(dist: Path, arch: str) -> Path | None:
         write_zip_entry(zf, "XYZ.app/Contents/Info.plist", MAC_PLIST.encode("utf-8"), 0o644)
         write_zip_entry(zf, "XYZ.app/Contents/MacOS/XYZ-launch", MAC_LAUNCH.encode("utf-8"), 0o755)
         write_zip_entry(zf, "XYZ.app/Contents/MacOS/xyz-memory", src.read_bytes(), 0o755)
+        write_zip_entry(zf, "Start-XYZ.command", MAC_COMMAND.encode("utf-8"), 0o755)
         write_zip_entry(zf, "README-OPEN.txt", MAC_README.encode("utf-8"), 0o644)
     return out
 

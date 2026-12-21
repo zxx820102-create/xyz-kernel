@@ -35,7 +35,7 @@ class DesktopPackagingTests(unittest.TestCase):
             self.assertIn("PACKED XYZ-Windows-amd64.zip", proc.stdout)
             self.assertIn("PACKED XYZ-Linux-amd64.zip", proc.stdout)
 
-            # Verify macOS XYZ.app bundle layout, Info.plist XML, and 0755 exec bits.
+            # Verify macOS XYZ.app bundle layout, Info.plist XML, Start-XYZ.command, and 0755 exec bits.
             with zipfile.ZipFile(dist / "XYZ-macOS-arm64.zip") as zf:
                 names = set(zf.namelist())
                 self.assertEqual(
@@ -44,11 +44,18 @@ class DesktopPackagingTests(unittest.TestCase):
                         "XYZ.app/Contents/Info.plist",
                         "XYZ.app/Contents/MacOS/XYZ-launch",
                         "XYZ.app/Contents/MacOS/xyz-memory",
+                        "Start-XYZ.command",
                         "README-OPEN.txt",
                     },
                 )
                 ET.fromstring(zf.read("XYZ.app/Contents/Info.plist"))
-                for exe in ("XYZ.app/Contents/MacOS/XYZ-launch", "XYZ.app/Contents/MacOS/xyz-memory"):
+                self.assertIn(b"XYZ_MEMORY_LAUNCHER=1", zf.read("Start-XYZ.command"))
+                self.assertIn(b"XYZ_MEMORY_LAUNCHER=1", zf.read("XYZ.app/Contents/MacOS/XYZ-launch"))
+                for exe in (
+                    "XYZ.app/Contents/MacOS/XYZ-launch",
+                    "XYZ.app/Contents/MacOS/xyz-memory",
+                    "Start-XYZ.command",
+                ):
                     mode = stat.S_IMODE(zf.getinfo(exe).external_attr >> 16)
                     self.assertEqual(mode, 0o755, exe)
 
