@@ -135,15 +135,18 @@ async function importPayload(filename, content, b64, byHand) {
   $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(b64 ? {source: $('src').value, filename, content_b64: b64} : {source: $('src').value, filename, content, by_hand: !!byHand})
+    body: JSON.stringify(b64 ? {filename, content_b64: b64} : {filename, content, by_hand: !!byHand})
   });
   if (r.status === 415) { $('msg').textContent = T().notText; return; }
   if (r.status === 413) { $('msg').textContent = await r.text(); return; }
   if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
   const j = await r.json();
-  $('msg').textContent = lang === 'zh'
+  const kinds = {chatgpt: 'ChatGPT', claude: 'Claude', text: lang === 'zh' ? '笔记' : 'notes', mixed: lang === 'zh' ? '多个来源' : 'several sources'};
+  const kn = kinds[j.kind] || j.kind || '';
+  const seen = byHand ? '' : j.kind === 'text' ? (lang === 'zh' ? '按笔记存，共 ' + j.found + ' 条。' : 'Kept as a note, ' + j.found + ' in all. ') : kn ? (lang === 'zh' ? '认出是 ' + kn + ' 的导出，共 ' + j.found + ' 条。' : 'Recognised a ' + kn + ' export, ' + j.found + ' in all. ') : '';
+  $('msg').textContent = seen + (lang === 'zh'
     ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）' + (j.enriched ? '，给 ' + j.enriched + ' 条旧记录补上了时间或标题' : '') + '。这是一份副本，原件请别删。'
-    : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '. This is a copy; keep your original.';
+    : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '. This is a copy; keep your original.');
   if (j.resaved) $('msg').textContent += ' ' + T().resaved;
   if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
   $('note').value = '';

@@ -120,7 +120,7 @@ func tooBigMessage(vaultDir string) string {
 	}
 	zipLimitMB := maxStudioImport * 74 / 100 >> 20 // same figure as the page: base64 grows a file by a third
 	base := filepath.Dir(vaultDir)
-	cmd := fmt.Sprintf("%s import-folder --key %s --dir %s --from ~/Downloads/xyz-import --source chatgpt", prog, shellQuote(filepath.Join(base, "owner.key")), shellQuote(vaultDir))
+	cmd := fmt.Sprintf("%s import-folder --key %s --dir %s --from ~/Downloads/xyz-import", prog, shellQuote(filepath.Join(base, "owner.key")), shellQuote(vaultDir))
 	return fmt.Sprintf("这个文件太大：Studio 一次最多收 %d MB（zip 约 %d MB），先没有存，原文件没动。怎么办：把它放进文件夹 ~/Downloads/xyz-import（没有就新建；用别的文件夹就改掉命令里的路径），在终端运行\n%s\nzip 可以直接放进去，不受这个限制（解压后的 conversations.json 仍以 %d MB 为限）。\n"+
 		"This file is over the %d MB Studio takes at once (about %d MB for a zip). Nothing was saved. Put it in a folder and run the command above; a zip can go in as is.",
 		maxStudioImport>>20, zipLimitMB, cmd, maxExportJSON>>20, maxStudioImport>>20, zipLimitMB)

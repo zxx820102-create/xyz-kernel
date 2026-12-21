@@ -192,7 +192,7 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 				return
 			}
 		}
-		rows, err := parseDirectInput(req.Source, req.Filename, raw)
+		rows, err := parseImportRows(req.ByHand, req.Source, req.Filename, raw)
 		if errors.Is(err, errNotText) {
 			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
 			return
@@ -208,7 +208,7 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		out := map[string]int{"added": res.Added, "skipped_dup": res.Skipped - res.Blocked, "enriched": res.Enriched, "volumes_written": res.Written}
+		out := map[string]any{"added": res.Added, "skipped_dup": res.Skipped - res.Blocked, "enriched": res.Enriched, "volumes_written": res.Written, "kind": recognisedKind(rows), "found": len(rows)}
 		if n := len(res.Resaved); n > 0 {
 			out["resaved"] = n
 		}

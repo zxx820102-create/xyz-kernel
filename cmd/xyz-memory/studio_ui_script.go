@@ -32,10 +32,9 @@ const I18N = {
     genShares: '生成 3 份恢复份额',
     verifyShares: '验证能否恢复钥匙',
     dismiss: '知道了',
-    drop: '把文字文件拖到这里，或点这里选一个（聊天记录导出、.txt、.md 都行；一样的内容会跳过）',
+    drop: '把文件拖到这里，或点这里选一个（ChatGPT、Claude 的导出，.txt、.md 都行；不用选来源，会自己认；一样的内容会跳过）',
     notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
     noteLabel: '要记下的内容',
-    srcLabel: '这段内容来自哪里',
     searchLabel: '搜索记忆',
     aiCfgLabel: 'MCP 配置 JSON（只读，可复制）',
     shareALabel: '恢复份额 A',
@@ -124,10 +123,9 @@ const I18N = {
     genShares: 'Generate 3 Shares',
     verifyShares: 'Verify Recovery',
     dismiss: 'Got it',
-    drop: 'Drop a text file here, or click to pick one (chat exports, .txt or .md; duplicates are skipped)',
+    drop: 'Drop a file here, or click to pick one (ChatGPT or Claude exports, .txt or .md; no need to say where it is from; duplicates are skipped)',
     notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
     noteLabel: 'Text to remember',
-    srcLabel: 'Where this text comes from',
     searchLabel: 'Search memories',
     aiCfgLabel: 'MCP config JSON (read-only, copyable)',
     shareALabel: 'Recovery share A',
@@ -228,7 +226,6 @@ function applyLang() {
   $('drop').textContent = t.drop;
   $('note').placeholder = t.notePh;
   $('note').setAttribute('aria-label', t.noteLabel);
-  $('src').setAttribute('aria-label', t.srcLabel);
   $('q').setAttribute('aria-label', t.searchLabel);
   $('dateFrom').setAttribute('aria-label', t.dateFromLabel);
   $('dateTo').setAttribute('aria-label', t.dateToLabel);
