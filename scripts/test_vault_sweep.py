@@ -136,6 +136,87 @@ class VaultSweepTests(SweepCase):
                 self.assertEqual(self.kinds(self.report(key, vault, 1)), ["partial_transfer"])
                 f.unlink()
 
+    def test_sync_copies_flagged_with_compare_first_note(self):
+        key, vault = self.new_vault(volumes=1)
+        (src,) = [p for p in vault.iterdir() if p.name.startswith("vol-")]
+        for copy in (src.stem + ".sync-conflict-20261221.xyze", src.stem + " 2.xyze",
+                     src.stem + " (1).xyze", src.stem + " (conflicted copy).xyze"):
+            with self.subTest(copy=copy):
+                f = vault / copy
+                f.write_bytes(src.read_bytes())
+                rep = self.report(key, vault, 1)
+                self.assertEqual(self.kinds(rep), ["sync_conflict_copy"])
+                self.assertIn("compare", rep["sync_hazards"][0]["note"])
+                self.assertEqual(rep["healthy_volumes"], 1)
+                f.unlink()
+
+    def test_zero_byte_volume_only(self):
+        key, vault = self.new_vault(volumes=1)
+        (vault / "vol-20261221T000000Z-00000000.xyze").write_bytes(b"")
+        rep = self.report(key, vault, 1)
+        self.assertEqual(self.kinds(rep), ["zero_byte_volume"])
+        self.assertEqual(rep["damaged_volumes"], [])
+
+    def test_corrupt_volume_pinpointed_next_to_healthy_one(self):
+        key, vault = self.new_vault(volumes=1)
+        (vault / "vol-20261221T000001Z-00000001.xyze").write_bytes(b"not-a-valid-xyze-capsule")
+        rep = self.report(key, vault, 1)
+        self.assertEqual(rep["healthy_volumes"], 1)
+        self.assertEqual([d["file"] for d in rep["damaged_volumes"]], ["vol-20261221T000001Z-00000001.xyze"])
+        self.assertEqual(rep["sync_hazards"], [])
+
+    def test_key_wrong_size_skips_verify(self):
+        key, vault = self.new_vault(volumes=1)
+        key.write_bytes(b"short")
+        os.chmod(key, 0o600)
+        rep = self.report(key, vault, 1)
+        self.assertEqual(rep["key_issues"], ["key_wrong_size:5"])
+        self.assertEqual(rep["volumes_checked"], 1)
+        self.assertTrue(rep["verify_skipped"])
+        self.assertEqual((rep["healthy_volumes"], rep["damaged_volumes"]), (0, []))
+
+    def test_key_missing_and_not_regular(self):
+        key, vault = self.new_vault(volumes=1)
+        self.assertEqual(self.report(key.with_name("nokey"), vault, 1)["key_issues"], ["key_missing: nokey"])
+        d = key.with_name("keydir")
+        d.mkdir()
+        self.assertEqual(self.report(d, vault, 1)["key_issues"], ["key_not_regular_file"])
+
+    @unittest.skipIf(os.name == "nt", "Unix permission bits")
+    def test_key_perm_too_open_only(self):
+        key, vault = self.new_vault(volumes=1)
+        os.chmod(key, 0o644)
+        rep = self.report(key, vault, 1)
+        self.assertEqual([i.split(":")[0] for i in rep["key_issues"]], ["key_perm_too_open"])
+        # The product refuses a loose key, so verify would fail for every volume:
+        # report "not verified", not "damaged".
+        self.assertTrue(rep["verify_skipped"])
+        self.assertEqual((rep["healthy_volumes"], rep["damaged_volumes"]), (0, []))
+        self.assertEqual(rep["sync_hazards"], [])
+
+    def test_sweep_changes_nothing(self):
+        key, vault = self.new_vault(volumes=2, forget_last=True)
+        (vault / "vol-x 2.xyze").write_bytes(b"dup")
+        (vault / "junk.tmp").write_bytes(b"half")
+        snap = lambda: {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in vault.iterdir()}
+        before = snap()
+        self.report(key, vault, 1)
+        self.assertEqual(snap(), before)
+
+    def test_missing_binary_is_one_line_not_traceback(self):
+        key, vault = self.new_vault(volumes=1)
+        p = self.sweep(key, vault, exe=self.root / "no-such-binary")
+        self.assertEqual(p.returncode, 2)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertIn("not found", p.stderr)
+
+    def test_text_output_line(self):
+        key, vault = self.new_vault(volumes=2)
+        p = sp.run([sys.executable, "-I", "-S", str(SCRIPT), "--bin", str(self.exe), "--key", str(key),
+                    "--dir", str(vault)], capture_output=True, text=True, env=self.env())
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("XYZ VAULT SWEEP PASS: healthy=2/2", p.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
