@@ -85,6 +85,9 @@ func flagsForArity(args, required []string) ([]string, bool) {
 		return append(append([]string(nil), required...), "--listen", "--port"), true
 	case cmd == "key-recover" && extra:
 		return append(append([]string(nil), required...), "--dir"), true
+	case cmd == "import-folder" && len(args) == maxLen-2:
+		// --source is optional: the content says where it came from.
+		return required[:len(required)-1], true
 	case cmd == "mcp" && len(args) == 1:
 		return nil, true
 	case cmd == "mcp" && len(args) == 3 && args[1] == "--cosmos":
