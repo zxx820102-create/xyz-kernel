@@ -304,6 +304,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))
 	mux.HandleFunc("/api/failed-lesson", handleStudioSelection(&mu, dir, key, token, buildFailedLessonCapsule))
+	mux.HandleFunc("/api/experience-card", handleStudioSelection(&mu, dir, key, token, buildExperienceCartridgeTSV))
 	mux.HandleFunc("/api/cosmos/status", handleStudioCosmosStatus(dir, token))
 	mux.HandleFunc("/api/cosmos/path", handleStudioCosmosPath(dir, token))
 	mux.HandleFunc("/api/cosmos/install", handleStudioCosmosInstall(dir, token))
