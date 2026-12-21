@@ -7,6 +7,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -25,9 +26,51 @@ var (
 
 type record map[string]string
 
+// Optional keys, written only when the export really had them. Anything else is
+// still refused. Older builds and scripts/memory/memory_import.py refuse a record
+// that carries these keys (known limit, see CHANGELOG).
+const (
+	maxTitle     = 400 // bytes
+	maxOptionals = 3
+	timeLayout   = "2006-01-02T15:04:05Z"
+)
+
+var convRe = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+
+// validTime: UTC to the second, after the Unix epoch and before 2^32 seconds.
+func validTime(s string) bool {
+	t, err := time.Parse(timeLayout, s)
+	return err == nil && t.Unix() > 0 && t.Unix() < 1<<32
+}
+
+// optionalOK reports whether every key beyond the six fixed ones is a known
+// optional key with a well-formed value.
+func (r record) optionalOK() bool {
+	for k, v := range r {
+		switch k {
+		case "id", "source", "source_sha256", "role", "text", "visibility":
+		case "time":
+			if !validTime(v) {
+				return false
+			}
+		case "title":
+			if len(v) > maxTitle || !utf8.ValidString(v) {
+				return false
+			}
+		case "conv":
+			if !convRe.MatchString(v) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func (r record) valid() bool {
 	role, text := r["role"], r["text"]
-	return len(r) == 6 && digest.MatchString(r["id"]) && platform.MatchString(r["source"]) &&
+	return len(r) >= 6 && len(r) <= 6+maxOptionals && r.optionalOK() && digest.MatchString(r["id"]) && platform.MatchString(r["source"]) &&
 		digest.MatchString(r["source_sha256"]) && r["visibility"] == "private" &&
 		(role == "user" || role == "assistant" || role == "note") &&
 		len(text) <= maxText && strings.TrimSpace(text) != ""
@@ -51,7 +94,7 @@ func decodeRecord(d *json.Decoder) (record, error) {
 		key, ok1 := k.(string)
 		value, ok2 := v.(string)
 		_, dup := r[key]
-		if e1 != nil || e2 != nil || !ok1 || !ok2 || dup || len(r) >= 6 {
+		if e1 != nil || e2 != nil || !ok1 || !ok2 || dup || len(r) >= 6+maxOptionals {
 			return nil, errFormat
 		}
 		r[key] = value
