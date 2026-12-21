@@ -135,35 +135,8 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 		return 0, err
 	}
 	if len(opt) == 0 || !opt[0].noReceipt {
-		// Clearing a restored old copy of a forgotten record keeps the one
-		// existing receipt instead of logging a second time.
-		if kerr != nil {
-			return 0, kerr
-		}
-		if damaged && known != nil {
-			return 0, errForgetListDamaged
-		}
-		// A list that is gone, or unreadable with no receipt left to protect,
-		// cannot say which old copies exist, so the new ID is not tagged and
-		// stays hidden in every copy. An unreadable list is replaced.
-		lost := forgetListLost(dir, known, damaged)
-		if lost && damaged {
-			if err := writeForgetVolumes(dir, key, forgetVolumes{}); err != nil {
-				return 0, err
-			}
-		}
-		// An ID an older build forgot stays hidden in every copy: the volumes
-		// that build rewrote are not listed, so tagging the ID now would only
-		// hide the copies listed from here on.
-		tagID := known.covers(id)
-		if !known.has(id) {
-			if err := stageForgetReceipt(dir, stage, key, id); err != nil {
-				return 0, err
-			}
-			changed = append(changed, filepath.Join(dir, forgetReceiptFile))
-			tagID = !lost
-		}
-		if err := recordForgetVolumes(dir, key, id, changed, tagID); err != nil {
+		changed, err = stageForgetBookkeeping(dir, stage, key, id, changed, receiptState{known, damaged, kerr})
+		if err != nil {
 			return 0, err
 		}
 	}
@@ -176,4 +149,49 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 		return 0, err
 	}
 	return 1, nil
+}
+
+// receiptState is what loadForgottenForRead said before the rewrite.
+type receiptState struct {
+	known   *forgottenSet
+	damaged bool
+	err     error
+}
+
+// stageForgetBookkeeping stages the receipt and records the volume list for a
+// forget that keeps a receipt, and returns the files the plan must publish.
+// Clearing a restored old copy of a forgotten record keeps the one existing
+// receipt instead of logging a second time.
+func stageForgetBookkeeping(dir, stage string, key [32]byte, id string, changed []string, st receiptState) ([]string, error) {
+	known := st.known
+	if st.err != nil {
+		return nil, st.err
+	}
+	if st.damaged && known != nil {
+		return nil, errForgetListDamaged
+	}
+	// A list that is gone, or unreadable with no receipt left to protect,
+	// cannot say which old copies exist, so the new ID is not tagged and
+	// stays hidden in every copy. An unreadable list is replaced.
+	lost := forgetListLost(dir, known, st.damaged)
+	if lost && st.damaged {
+		if err := writeForgetVolumes(dir, key, forgetVolumes{}); err != nil {
+			return nil, err
+		}
+	}
+	// An ID an older build forgot stays hidden in every copy: the volumes
+	// that build rewrote are not listed, so tagging the ID now would only
+	// hide the copies listed from here on.
+	tagID := known.covers(id)
+	if !known.has(id) {
+		if err := stageForgetReceipt(dir, stage, key, id); err != nil {
+			return nil, err
+		}
+		changed = append(changed, filepath.Join(dir, forgetReceiptFile))
+		tagID = !lost
+	}
+	if err := recordForgetVolumes(dir, key, id, changed, tagID); err != nil {
+		return nil, err
+	}
+	return changed, nil
 }
