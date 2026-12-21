@@ -12,6 +12,9 @@ python3 -I -S memory_import.py --source chatgpt '/path/to/conversations-000.json
 python3 -I -S memory_import.py --source claude '/path/to/conversations.json'
 python3 -I -S memory_import.py --source codex '/path/to/selected.jsonl'
 python3 -I -S memory_import.py --source claude-code '/path/to/selected.jsonl'
+python3 -I -S memory_import.py --source deepseek '/path/to/conversations.json'
+python3 -I -S memory_import.py --source kimi '/path/to/conversations.json'
+python3 -I -S memory_import.py --source qwen '/path/to/conversations.json'
 python3 -I -S memory_import.py --source text '/path/to/my-note.md'
 ~~~
 
@@ -38,6 +41,9 @@ python3 -I -S memory_import.py --source chatgpt --emit '/path/to/export.zip' |
 | claude | conversations.json 或单个会话 JSON | 对象或数组中的 chat_messages。human 转为 user，assistant 单列。有非空 content 时仅取 text 块，不重复读外层 text。旧格式缺少内容块时读 text 字段。 |
 | codex | 本人明确选出的单会话 JSONL | 识别 event_msg 的 user_message、agent_message 和 response_item 的 message。按角色分别允许 input_text、output_text。跳过非最终回复、上下文、推理和工具项。 |
 | claude-code | 本人明确选出的 JSONL | 外层 type 与 message.role 必须一致。取 user、assistant 的字符串或 text 块。排除已识别的系统、摘要、元数据、工具、旁支代理、思考与附件。 |
+| deepseek | 含 conversations.json 的官方导出 ZIP 或 JSON | 单个会话对象或会话数组。读取 mapping 节点中的 REQUEST/RESPONSE fragments（或 role+content）。跳过 THINK、SEARCH、系统与工具项；拒绝混入 ChatGPT author 结构。 |
+| kimi | 导出的会话 JSON | 对象或数组中的 messages。识别 user/human 与 assistant/model 的字符串 content 或 text blocks。跳过思考、检索、系统与工具项。 |
+| qwen | 导出的会话 JSON | 对象或数组中的 chat.history.messages、chat.messages 或顶层 messages。取 user/assistant 的正文及 answer/text 块，跳过 think、web_search、系统与工具项。 |
 | text | UTF-8 的 .txt 或 .md，可由 Antigravity 等手工整理 | 整个文件是一条 note，不解析说话人。请只保留准备导入的内容。此方式不会自动判断工具、附件、提示词、隐私或引用边界。 |
 
 ZIP 识别 conversations-000.json、conversations_1.json 等分片。编号从 0 或 1 开始，按数值排序。混用整份和分片、重复编号、中间缺号、子目录含同类文件、布局不明均拒绝。即使其他子目录名是 Codex，也不会将其中同名文件合并为 ChatGPT。新式查看器、网页和附件不解析。可在可信本地环境核对目录后手选正确的 ChatGPT JSON。无法检测末尾分片缺失，也无法凭结构证明平台或作者身份。
