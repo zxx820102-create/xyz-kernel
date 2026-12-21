@@ -80,26 +80,7 @@ func (o searchOpts) item(snap *vaultSnapshot, id string, query string) vaultSear
 }
 
 func resolveAround(snap *vaultSnapshot, ref string) (string, error) {
-	ref = strings.ToLower(strings.TrimSpace(ref))
-	if _, ok := snap.byID[ref]; ok {
-		return ref, nil
-	}
-	if len(ref) < minIDPrefix {
-		return "", errUnknown
-	}
-	found := ""
-	for _, id := range snap.order {
-		if strings.HasPrefix(id, ref) {
-			if found != "" {
-				return "", errAmbiguous
-			}
-			found = id
-		}
-	}
-	if found == "" {
-		return "", errUnknown
-	}
-	return found, nil
+	return resolveIDPrefix(snap.order, ref)
 }
 
 // searchVaultContext is the search behind the search command and Studio. With no

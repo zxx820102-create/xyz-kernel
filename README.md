@@ -207,7 +207,7 @@ Note: `forget` is in the ready-made programs from v1.0.0-alpha.5. The v1.0.0-alp
 For batch folder import or structured ChatGPT/Claude ZIP exports:
 ```bash
 # Batch-import a local folder of notes or JSONL sessions into auto-sharded encrypted volumes
-./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes --source text
+./bin/xyz-memory import-folder --key ~/xyz-demo.key --dir ~/xyz-demo-vault --from /path/to/notes
 
 # An official ChatGPT .zip can go into the folder as is (or into Studio, up to 64 MB); the time and title an export carries are stored with each message. Over the Studio limit, the page prints this command with your real key and folder to copy
 # Preview & pipe official ChatGPT/Claude/Codex/Claude-Code exports (see scripts/memory/README.md)
