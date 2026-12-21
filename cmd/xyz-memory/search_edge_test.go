@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -117,6 +118,11 @@ func TestSearchLocalClockHelper(t *testing.T) {
 // 具名回归：命令和 Studio 默认按本机时区算"一天"（不是 UTC、也不要求测试手动改 searchLoc）。
 // 起一个 TZ=Asia/Shanghai 的子进程，只信它自己的默认时钟。
 func TestSearchDefaultsToLocalClock(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Windows 上 Go 的 time.Local 取自系统时区设置，不读 TZ 环境变量，子进程没法这样切时区；
+		// 日期窗口按时区切天的逻辑仍由同文件里显式传时区的用例在三个平台上覆盖。
+		t.Skip("TZ env does not set time.Local on Windows")
+	}
 	if _, err := time.LoadLocation("Asia/Shanghai"); err != nil {
 		t.Skip("no tz database on this machine")
 	}
