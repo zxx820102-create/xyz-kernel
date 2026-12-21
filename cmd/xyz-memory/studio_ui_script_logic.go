@@ -57,7 +57,7 @@ async function doSearch() {
     note.append(' ', back);
   }
   $('stats').textContent = T().stats(d.volumes, d.total) +
-    (d.stale_volumes ? ' · ' + T().stale(d.stale_volumes.map(s => s.volume).join(', ')) : '') +
+    (d.stale_volumes ? ' · ' + (d.stale_volumes.some(s => s.list_damaged) ? T().staleListDamaged : T().stale(d.stale_volumes.map(s => s.volume).join(', '))) : '') +
     (d.stale_volumes && d.stale_volumes.some(s => s.unverified) ? ' · ' + T().staleCaveat : '');
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];

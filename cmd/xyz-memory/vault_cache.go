@@ -33,12 +33,14 @@ type vaultSnapshot struct {
 	hidden     map[string][]string
 	unverified map[string]bool // hidden IDs whose hint needs resavedCaveat
 	receiptErr bool
-	byID       map[string]record
-	volOf      map[string]string
-	bySource   map[string]int
-	docFreq    map[string]int
-	docToks    map[string]map[string]bool
-	avgDocLen  float64
+	// listDamaged: the volume list cannot be read; every forgotten ID is hidden everywhere.
+	listDamaged bool
+	byID        map[string]record
+	volOf       map[string]string
+	bySource    map[string]int
+	docFreq     map[string]int
+	docToks     map[string]map[string]bool
+	avgDocLen   float64
 	// order lists every record ID once, volumes in name order then row order;
 	// seq is the inverse. Old and new volumes alike have this order.
 	order []string
@@ -119,12 +121,12 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 	}
 	// Reading still works when the receipt is damaged; the notice says the
 	// check was skipped. forget itself refuses to run in that state.
-	forgotten, ferr := loadForgotten(dir, key)
+	forgotten, damaged, ferr := loadForgottenForRead(dir, key)
 	snap, err := buildVaultSnapshot(vols, nextVols, forgotten)
 	if err != nil {
 		return nil, err
 	}
-	snap.receiptErr = ferr != nil
+	snap.receiptErr, snap.listDamaged = ferr != nil, damaged
 	c.entries[ck] = &cachedVaultEntry{vols: nextVols, receipts: stamp, snap: snap}
 	return snap, nil
 }

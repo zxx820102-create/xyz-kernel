@@ -107,6 +107,9 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		if err != nil {
 			return err
 		}
+		if snap.listDamaged {
+			return errForgetListDamaged
+		}
 		if r := snap.byID[o.id]; r != nil {
 			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n%s", o.id, r["source"], r["role"], forgetWarning, previewCaveat(o)); err != nil {
 				return err

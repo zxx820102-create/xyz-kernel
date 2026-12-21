@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -76,17 +77,34 @@ func newForgottenSet(key [32]byte, rows []forgetReceipt, fv forgetVolumes) *forg
 	return s
 }
 
+// errForgetListDamaged: forget refuses while the volume list cannot be read.
+// 候选措辞，待 Zack 定。
+var errForgetListDamaged = errors.New("已忘记清单（forget-volumes.xyze）读不出来，forget 先不做；已忘记的内容一律不显示。如果有一句是你自己重新记回的，请再亲手 remember 一次就能找回。 / The forgotten-volumes list (forget-volumes.xyze) cannot be read, so forget is paused and forgotten content stays hidden. If you saved a sentence again yourself, run remember on it once more by hand to get it back.")
+
 // loadForgotten returns nil, nil when the vault has no receipt.
 func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
+	set, damaged, err := loadForgottenForRead(dir, key)
+	if err == nil && damaged {
+		return nil, errForgetListDamaged
+	}
+	return set, err
+}
+
+// loadForgottenForRead is for reading. A receipt that reads but a volume list
+// that does not leaves every forgotten ID uncovered, so each stays hidden in
+// every copy; damaged tells the caller to say so. A receipt that does not read
+// is an error: nothing can be hidden then.
+func loadForgottenForRead(dir string, key [32]byte) (set *forgottenSet, damaged bool, err error) {
 	rows, err := readForgetReceipts(dir, key)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	fv, err := readForgetVolumes(dir, key)
-	if err != nil {
-		return nil, err
+	fv, ferr := readForgetVolumes(dir, key)
+	if ferr != nil {
+		fv = forgetVolumes{}
 	}
-	return newForgottenSet(key, rows, fv), nil
+	set = newForgottenSet(key, rows, fv)
+	return set, ferr != nil && set != nil, nil
 }
 
 // covers reports whether id's forget listed the volumes it rewrote. Such an

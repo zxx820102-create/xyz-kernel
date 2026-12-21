@@ -21,6 +21,8 @@ type staleVolume struct {
 	// Unverified: forget may also delete a note saved again on purpose, as
 	// for an ID forgotten by an older build, or one still readable elsewhere.
 	Unverified bool `json:"unverified,omitempty"`
+	// ListDamaged: the volume list cannot be read, so this copy is hidden outright.
+	ListDamaged bool `json:"list_damaged,omitempty"`
 }
 
 func (s *vaultSnapshot) staleVolumes() []staleVolume {
@@ -33,7 +35,7 @@ func (s *vaultSnapshot) staleVolumes() []staleVolume {
 	out := make([]staleVolume, 0, len(byVol))
 	for v, ids := range byVol {
 		slices.Sort(ids)
-		out = append(out, staleVolume{Volume: v, IDs: ids, Unverified: slices.ContainsFunc(ids, func(id string) bool { return s.unverified[id] })})
+		out = append(out, staleVolume{Volume: v, IDs: ids, ListDamaged: s.listDamaged, Unverified: !s.listDamaged && slices.ContainsFunc(ids, func(id string) bool { return s.unverified[id] })})
 	}
 	slices.SortFunc(out, func(a, b staleVolume) int { return strings.Compare(a.Volume, b.Volume) })
 	return out
@@ -47,6 +49,9 @@ const resavedNotice = "这句之前忘掉过，现在按你的意思重新记下
 
 // 候选措辞，待 Zack 定。
 const blockedNotice = "有 %d 条之前忘掉过，这次批量导入没有带回。想记回哪一句，请你亲手运行：xyz-memory remember \"那句话\"。 / %d forgotten note(s) were not brought back by this bulk import. To save one again, run it yourself: xyz-memory remember \"the sentence\".\n"
+
+// 候选措辞，待 Zack 定。
+const listDamagedNotice = "发现含已忘记内容的旧卷：%s。已忘记清单（forget-volumes.xyze）读不出来，这部分内容一律不显示，forget 先不做。如果有一句是你自己重新记回的，请再亲手 remember 一次就能找回。 / Found an old volume with forgotten content: %s. The forgotten-volumes list (forget-volumes.xyze) cannot be read, so that content stays hidden and forget is paused. If you saved a sentence again yourself, run remember on it once more by hand to get it back.\n"
 
 // 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
@@ -67,6 +72,10 @@ func staleNoticeText(vols []staleVolume, receiptErr, withIDs bool) string {
 		b.WriteString(receiptUnreadableNotice)
 	}
 	for _, v := range vols {
+		if v.ListDamaged {
+			fmt.Fprintf(&b, listDamagedNotice, v.Volume, v.Volume)
+			continue
+		}
 		if !withIDs {
 			// 候选措辞，待 Zack 定。
 			fmt.Fprintf(&b, "发现含已忘记内容的旧卷：%s，建议再运行 forget 清掉。这部分内容不会显示。 / Found an old volume with forgotten content: %s. Run forget again to clear it. That content is not shown.\n", v.Volume, v.Volume)
@@ -107,7 +116,7 @@ func dropForgotten(path string, key [32]byte, rows []record) []record {
 	if receiptStamp(dir) == [3]os.FileInfo{} {
 		return rows
 	}
-	forgotten, err := loadForgotten(dir, key)
+	forgotten, damaged, err := loadForgottenForRead(dir, key)
 	if err != nil {
 		fmt.Fprint(warnOut, receiptUnreadableNotice)
 		return rows
@@ -124,7 +133,7 @@ func dropForgotten(path string, key [32]byte, rows []record) []record {
 		return hit
 	})
 	if len(ids) > 0 {
-		fmt.Fprint(warnOut, staleNotice([]staleVolume{{Volume: filepath.Base(path), IDs: ids, Unverified: unverified}}, false))
+		fmt.Fprint(warnOut, staleNotice([]staleVolume{{Volume: filepath.Base(path), IDs: ids, Unverified: unverified && !damaged, ListDamaged: damaged}}, false))
 	}
 	return kept
 }

@@ -79,7 +79,8 @@ const I18N = {
     forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => t + ' 条',
-    // 候选措辞，待 Zack 定：stale、staleCaveat、noReceiptNote、resaved、blockedForgotten 五句（中英各一）。
+    // 候选措辞，待 Zack 定：stale、staleCaveat、noReceiptNote、staleListDamaged、resaved、blockedForgotten 六句（中英各一）。
+    staleListDamaged: '已忘记清单读不出来，已忘记的内容一律不显示，forget 先不做。如果有一句是你自己重新记回的，请在笔记框里再亲手写一遍就能找回。',
     resaved: '这句之前忘掉过，现在按你的意思重新记下。',
     blockedForgotten: n => n + ' 条之前忘掉过，这次拖进来的没有带回；想记回哪一句，请在笔记框里亲手写一遍。',
     stale: (names) => '发现含已忘记内容的旧卷：' + names + '，建议再运行 forget 清掉',
@@ -163,7 +164,8 @@ const I18N = {
     forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => t + ' items',
-    // Candidate wording (待 Zack 定): stale, staleCaveat, noReceiptNote, resaved, blockedForgotten.
+    // Candidate wording (待 Zack 定): stale, staleCaveat, noReceiptNote, staleListDamaged, resaved, blockedForgotten.
+    staleListDamaged: 'The forgotten-volumes list cannot be read, so forgotten content stays hidden and forget is paused. If you saved a sentence again yourself, write it once more by hand in the note box to get it back.',
     resaved: 'You had forgotten this one before; it is saved again now, as you asked.',
     blockedForgotten: n => n + ' forgotten note(s) were not brought back by the dropped file; to save one again, write it yourself in the note box.',
     stale: (names) => 'Found an old volume with forgotten content: ' + names + '. Run forget again to clear it',
