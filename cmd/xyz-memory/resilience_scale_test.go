@@ -5,14 +5,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-// TestCrashDebrisIgnoredAndVaultStaysHealthy simulates sudden power-loss debris
-// (partial temp files and a stray directory named like a volume) and verifies
-// that stats, search, and subsequent writes stay 100% healthy.
+// TestCrashDebrisIgnoredAndVaultStaysHealthy plants sudden-power-loss debris and
+// verifies that stats, search and subsequent writes stay healthy because the
+// product *ignores* the debris. This is not self-healing: xyz-memory has no code
+// that cleans up stray debris; it simply never mistakes debris for a volume.
+//
+// Fixtures include the leftover the product itself really leaves on a crash:
+// vault.go publish() calls os.MkdirTemp(dir, ".xyz-memory-*"), creates private/
+// and writes private/sealed. A normal return cleans it with defer os.RemoveAll,
+// but power loss between MkdirTemp and that defer leaves the staging directory
+// in the vault dir, and nothing in the repo removes it. listVaultVolumes skips
+// it: it is a directory, its name starts with "." (not "vol-"), and it does not
+// end in ".xyze".
 func TestCrashDebrisIgnoredAndVaultStaysHealthy(t *testing.T) {
 	dir := t.TempDir()
 	var key [32]byte
@@ -38,6 +48,8 @@ func TestCrashDebrisIgnoredAndVaultStaysHealthy(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "vol-stray-dir.xyze"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// The real crash leftover from vault.go publish(): .xyz-memory-XXXXXXXX/private/sealed.
+	stage := plantCrashedPublishStage(t, dir)
 
 	st, err := vaultStatsDir(dir, key)
 	if err != nil || st.Total != 1 {
@@ -57,10 +69,42 @@ func TestCrashDebrisIgnoredAndVaultStaysHealthy(t *testing.T) {
 	if err != nil || st2.Total != 2 {
 		t.Fatalf("expected 2 records after recovery write, got %d (err=%v)", st2.Total, err)
 	}
+
+	// Honesty check: the product ignores this debris, it does not repair it.
+	// If a future cleanup feature removes crashed stages, update this test and
+	// the wording that says the vault ignores (not heals) crash debris.
+	if info, err := os.Stat(stage); err != nil || !info.IsDir() {
+		t.Fatalf("expected crashed publish stage to remain ignored on disk, stat err=%v", err)
+	}
 }
 
-// TestConcurrentMultiWriterNoLoss verifies that multiple concurrent writers
-// (e.g. two windows or background importers) do not lose records or race.
+// plantCrashedPublishStage recreates the exact on-disk shape vault.go publish()
+// leaves when the process dies mid-publish: os.MkdirTemp(dir, ".xyz-memory-*")
+// creates ".xyz-memory-<random>", then MkdirPrivate creates "private" (0700) and
+// the half-written sealed volume lives at "private/sealed".
+func plantCrashedPublishStage(t *testing.T, dir string) string {
+	t.Helper()
+	stage, err := os.MkdirTemp(dir, ".xyz-memory-*")
+	if err != nil {
+		t.Fatalf("create crashed publish stage: %v", err)
+	}
+	if base := filepath.Base(stage); !strings.HasPrefix(base, ".xyz-memory-") {
+		t.Fatalf("stage name %q does not match vault.go publish() prefix", base)
+	}
+	private := filepath.Join(stage, "private")
+	if err := os.Mkdir(private, 0o700); err != nil {
+		t.Fatalf("create stage private dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(private, "sealed"), []byte("half-written sealed volume"), 0o600); err != nil {
+		t.Fatalf("write half-written sealed file: %v", err)
+	}
+	return stage
+}
+
+// TestConcurrentMultiWriterNoLoss verifies that 8 goroutines in one process
+// sharing defaultVaultCache's mutex do not lose records or race. It does not
+// cover two real OS processes (two windows), which is a separate scenario.
+// The 8 messages are distinct, so this checks "no loss", not deduplication.
 func TestConcurrentMultiWriterNoLoss(t *testing.T) {
 	dir := t.TempDir()
 	var key [32]byte
@@ -98,8 +142,11 @@ func TestConcurrentMultiWriterNoLoss(t *testing.T) {
 	}
 }
 
-// TestScale10KRecordsFastOfflineSearchAndRecencyOrder verifies that a 10,000-record
-// encrypted vault remains fast to search offline and ranks newer equal-score hits first.
+// TestScale10KRecordsFastOfflineSearchAndRecencyOrder verifies that offline
+// search over a 10,000-record encrypted vault ranks newer equal-score hits first
+// and finishes within 10 seconds. The 10s bound is a loose ceiling (about 10x
+// the observed ~0.95s under -race); its main job is the recency ordering check,
+// not a tight speed guarantee.
 func TestScale10KRecordsFastOfflineSearchAndRecencyOrder(t *testing.T) {
 	dir := t.TempDir()
 	var key [32]byte
