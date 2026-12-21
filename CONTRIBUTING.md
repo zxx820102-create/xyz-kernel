@@ -31,7 +31,7 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 ### Workflow
 1. Fork or create a feature branch from `main` (do not force-push `main`).
 2. Keep the shared kernel code OS-agnostic and free of external dependencies (`go.mod` stays pure Go stdlib).
-3. Protect privacy: configure a GitHub noreply commit email (`git config user.email "<id>+<user>@users.noreply.github.com"`) and never commit local machine paths, private data, secrets, or compiled binaries.
+3. Protect privacy: configure a GitHub noreply commit email (`git config user.email "<id>+<user>@users.noreply.github.com"`) and never commit local machine paths, private data, secrets, or compiled binaries. Commit metadata (author, email, message) is public and permanent once pushed, so check it before you push: `bash scripts/privacy_scan.sh --range origin/main..HEAD` (also run by `make privacy` and the `privacy` CI job).
 4. Before choosing where to refactor, inspect live signals with `xyz-hyper evolve` (live Limit-Cone & Pareto compass) and `xyz-hyper hotspot` (noise-filtered complexity × churn & temporal coupling).
 5. Run `make ci-local` (or `make verify-all` + `make fuzz`) locally before opening a Pull Request.
 6. Independent non-author review is required before merging.

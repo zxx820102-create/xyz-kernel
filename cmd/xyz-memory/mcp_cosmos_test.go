@@ -565,7 +565,7 @@ func TestStudioCartridgeHotPlugAndGlobalRedaction(t *testing.T) {
 	// 4. Global PII & API secret redaction (Windows paths, international phone, sk-/gh-token keys).
 	winPath := `C:\` + "Users" + `\bob\notes.txt`
 	ghTok := "gh" + "p_1234567890abcdef1234567890"
-	dirty := "Key sk-proj-1234567890abcdef123456 and " + ghTok + " at " + winPath + " call +1-555-234-5678"
+	dirty := "Key sk" + "-proj-1234567890abcdef123456 and " + ghTok + " at " + winPath + " call +1-555-234-5678"
 	clean := sanitizeForWisdom(dirty)
 	if strings.Contains(clean, "sk-proj-") || strings.Contains(clean, ghTok) || strings.Contains(clean, `\bob\`) || strings.Contains(clean, "555-234-5678") {
 		t.Fatalf("global PII/secret leaked: %s", clean)

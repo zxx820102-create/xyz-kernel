@@ -24,7 +24,7 @@ func TestGitToXYZBidirectionalBridgeRoundTrip(t *testing.T) {
 	// 1. Initialize a clean throwaway source Git repo with one commit.
 	runGit(srcRepo, "init", "-q")
 	runGit(srcRepo, "config", "user.name", "xyz-test")
-	runGit(srcRepo, "config", "user.email", "test@xyz.local")
+	runGit(srcRepo, "config", "user.email", "test@example.invalid")
 	if err := os.WriteFile(filepath.Join(srcRepo, "hello.txt"), []byte("shared civilization genome\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

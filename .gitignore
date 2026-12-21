@@ -18,3 +18,8 @@ dist/
 
 # 旧库夹具：测试专用钥匙加虚构内容，故意入库（见该目录 README）。
 !cmd/xyz-memory/testdata/vault-compat/*/vault/*.xyze
+
+# 本机裸 go build 会把带本机路径的二进制落进仓里；发版二进制只在 CI 里用 -trimpath 构建。
+cmd/*/xyz-memory
+cmd/*/xyz-hyper
+*.exe

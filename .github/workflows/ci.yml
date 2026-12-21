@@ -20,6 +20,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  privacy:
+    name: Privacy gate (commits, files and PR text carry no personal data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scanner self-test (every category must go red, clean must stay green)
+        shell: bash
+        run: bash scripts/test_privacy_scan.sh
+
+      - name: Scan tree, commits and PR title/body
+        shell: bash
+        # Untrusted text (PR title/body) goes in through env vars and files, never interpolated into the script.
+        # PRIVACY_WORDS is an optional Actions secret (one word per line); it is empty on fork PRs, then that category is skipped with a note.
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PRIVACY_WORDS: ${{ secrets.PRIVACY_WORDS }}
+        run: |
+          set -eo pipefail
+          args=(--tree)
+          if [ -n "$PRIVACY_WORDS" ]; then
+            printf '%s\n' "$PRIVACY_WORDS" > "$RUNNER_TEMP/privacy-words.txt"
+            export PRIVACY_WORDS_FILE="$RUNNER_TEMP/privacy-words.txt"
+          fi
+          if [ "$EVENT" = "pull_request" ]; then
+            printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"
+            printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+            args+=(--range "$BASE_SHA..$HEAD_SHA" --text "$RUNNER_TEMP/pr-title.txt" --text "$RUNNER_TEMP/pr-body.txt")
+          elif [ -n "$BEFORE_SHA" ] && ! [[ "$BEFORE_SHA" =~ ^0+$ ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            args+=(--range "$BEFORE_SHA..$AFTER_SHA")
+          elif git rev-parse -q --verify "${AFTER_SHA}^" >/dev/null; then
+            args+=(--range "${AFTER_SHA}^..${AFTER_SHA}")
+          fi
+          bash scripts/privacy_scan.sh "${args[@]}"
+
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
