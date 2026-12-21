@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -155,6 +156,23 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol) (*vaultSnaps
 	return snap, nil
 }
 
+// hitBefore 是所有搜索入口（CLI、Studio、MCP）共用的唯一次序：分数高的在前；
+// 同分按卷的封存时间新→旧（没有时间的旧卷排在有时间的后面）；再同则按 ID 升序。
+func (s *vaultSnapshot) hitBefore(scoreA float64, idA string, scoreB float64, idB string) bool {
+	if scoreA != scoreB {
+		return scoreA > scoreB
+	}
+	ta, oka := s.timeOf(idA)
+	tb, okb := s.timeOf(idB)
+	if oka != okb {
+		return oka
+	}
+	if oka && !ta.Equal(tb) {
+		return ta.After(tb)
+	}
+	return idA < idB
+}
+
 func scoreBM25Record(q string, qToks, expQ map[string]bool, id string, text string, snap *vaultSnapshot) float64 {
 	if len(snap.byID) <= 1 {
 		return scoreFuzzyMatch(q, text)
@@ -181,11 +199,17 @@ func scoreBM25Record(q string, qToks, expQ map[string]bool, id string, text stri
 	}
 	dl := float64(len(docToks))
 	denomNorm := k1 * (1 - b + b*(dl/avgLen))
-	var sum float64
+	// 浮点加法不满足结合律：命中的词先排序再累加，同样的正文、同样的查询分数逐位相同。
+	var buf [16]string
+	hit := buf[:0]
 	for t := range expQ {
-		if !docToks[t] {
-			continue
+		if docToks[t] {
+			hit = append(hit, t)
 		}
+	}
+	slices.Sort(hit)
+	var sum float64
+	for _, t := range hit {
 		df := float64(snap.docFreq[t])
 		idf := math.Log(1 + (nDocs-df+0.5)/(df+0.5))
 		sum += idf * ((k1 + 1) / (1 + denomNorm))

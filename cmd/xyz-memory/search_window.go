@@ -192,10 +192,7 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 		if byTime {
 			return snap.seq[hits[i].id] < snap.seq[hits[j].id] // no words: time order
 		}
-		if hits[i].score != hits[j].score {
-			return hits[i].score > hits[j].score
-		}
-		return hits[i].id < hits[j].id
+		return snap.hitBefore(hits[i].score, hits[i].id, hits[j].score, hits[j].id)
 	})
 	res.Matched = len(hits)
 	if len(hits) > limit {
