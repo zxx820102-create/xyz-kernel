@@ -28,11 +28,13 @@ func verifyAll2Of3RecoveryPairs(key [32]byte, shares [3]string) (int, bool) {
 	return passed, true
 }
 
+var keySplitSelfDrillFn = verifyAll2Of3RecoveryPairs
+
 func buildHeirloomCards(shares [3]string) []heirloomCard {
 	places := []struct{ place, tip string }{
-		{"纸质笔记（放家里）", "手抄保存，不拍照不存网盘；单独 1 份无法解密任何记忆。"},
-		{"最信任的家人或朋友", "若电脑丢失，找对方取出这份并与你的另 1 份拼合即可找回。"},
-		{"离线 U 盘或另一台常用设备", "防火灾或单点遗失；3 份里任意保住 2 份就能完整恢复。"},
+		{"纸质笔记（放家里）", "手抄保存，不拍照不存网盘；单独 1 份无法解开任何东西。"},
+		{"最信任的家人或朋友", "电脑丢了时，这份加你手里另 1 份可运行 key-recover --s1 --s2 --dir 找回钥匙；记忆本身还需另有库文件夹的备份才打得开。"},
+		{"离线 U 盘或另一台常用设备", "3 份里任意保住 2 份即可找回钥匙（配合库备份打开记忆）；Studio 里的演练仅校验不写回。"},
 	}
 	out := make([]heirloomCard, 0, len(shares))
 	for i, sh := range shares {
@@ -52,7 +54,7 @@ func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		passed, ok := verifyAll2Of3RecoveryPairs(key, shares)
+		passed, ok := keySplitSelfDrillFn(key, shares)
 		if !ok {
 			http.Error(w, "key recovery self-drill failed", http.StatusInternalServerError)
 			return
