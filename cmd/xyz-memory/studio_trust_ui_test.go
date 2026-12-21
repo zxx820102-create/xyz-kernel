@@ -52,7 +52,7 @@ func TestStudioTrustOverlayTextIsInDictionary(t *testing.T) {
 	zh, en := studioScriptI18N[zhStart:enStart], studioScriptI18N[enStart:]
 	for _, k := range []string{"sampleBtn", "sampleText", "trustBtn", "trustTitle", "trustClose", "trustRecheck", "trustChecking",
 		"trustOK", "trustFail", "trustNoRead", "trustLocal", "trustNotLocal", "trustMcpNote", "trustCipher", "trustVols",
-		"trustRecs", "trustRecsUnknown", "trustAt", "trustErr"} {
+		"trustRecs", "trustRecsUnknown", "trustStatsErr", "trustRecsConflict", "trustAt", "trustErr"} {
 		if !strings.Contains(zh, "    "+k+":") || !strings.Contains(en, "    "+k+":") {
 			t.Fatalf("I18N key %q missing in zh or en", k)
 		}

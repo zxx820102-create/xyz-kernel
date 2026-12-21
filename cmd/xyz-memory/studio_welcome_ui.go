@@ -48,13 +48,14 @@ const studioTrustWelcomeHTML = `<style>
     let head;
     if (d.verified_ok) head = line(t.trustOK, 'color:#34d399;font-weight:600;margin-bottom:6px');
     else if (d.list_error) head = line(t.trustNoRead, 'color:#fbbf24;font-weight:600;margin-bottom:6px');
+    else if (d.stats_error) head = line(t.trustStatsErr, 'color:#fbbf24;font-weight:600;margin-bottom:6px');
     else head = line(t.trustFail(d.failed_volumes, (d.failed_files || []).join(', ')), 'color:#fbbf24;font-weight:600;margin-bottom:6px');
     body.appendChild(head);
     body.appendChild(line(d.loopback_only ? t.trustLocal : t.trustNotLocal));
     body.appendChild(line(t.trustMcpNote, 'color:#95a3bd;font-size:12px'));
     body.appendChild(line(t.trustCipher(d.cipher)));
     body.appendChild(line(t.trustVols(d.verified_volumes, d.volumes)));
-    body.appendChild(line(d.records == null ? t.trustRecsUnknown : t.trustRecs(d.records)));
+    body.appendChild(line(d.records == null ? (d.stats_error ? t.trustRecsConflict : t.trustRecsUnknown) : t.trustRecs(d.records)));
     body.appendChild(line(t.trustAt(d.checked_at), 'color:#95a3bd;font-size:11px;margin-top:4px'));
   }
 

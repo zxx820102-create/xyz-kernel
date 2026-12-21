@@ -20,8 +20,11 @@ type studioTrustProof struct {
 	Records     *int     `json:"records"`
 	FailedFiles []string `json:"failed_files"`
 	ListError   bool     `json:"list_error"`
-	VerifiedOK  bool     `json:"verified_ok"`
-	CheckedAt   string   `json:"checked_at"`
+	// StatsError: every volume opens, but the volumes together cannot be counted (e.g. the same record
+	// differs between two volumes). It is a different failure from "a volume will not open".
+	StatsError bool   `json:"stats_error"`
+	VerifiedOK bool   `json:"verified_ok"`
+	CheckedAt  string `json:"checked_at"`
 }
 
 func computeStudioTrust(dir string, key [32]byte) studioTrustProof {
@@ -54,6 +57,8 @@ func computeStudioTrust(dir string, key [32]byte) studioTrustProof {
 			zero := 0
 			proof.Records = &zero
 			proof.VerifiedOK = true
+		} else {
+			proof.StatsError = true
 		}
 	}
 	return proof
