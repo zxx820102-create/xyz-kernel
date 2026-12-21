@@ -40,6 +40,9 @@ func TestReadmeInstallIsThreeShortSteps(t *testing.T) {
 				t.Errorf("%s: before <details> must say %q", name, want)
 			}
 		}
+		if i := strings.Index(front, "下次回来"); i < 0 || !strings.Contains(front[i:], "~/.local/bin/xyz-memory start") {
+			t.Errorf("%s: the come-back section must also give the full path, for when PATH was not written", name)
+		}
 		inFence := false
 		for _, l := range strings.Split(front, "\n") {
 			if strings.HasPrefix(l, "```") {
@@ -63,6 +66,9 @@ func TestReadmeInstallIsThreeShortSteps(t *testing.T) {
 				if !strings.Contains(l, want) {
 					t.Errorf("English install paragraph must say %q", want)
 				}
+			}
+			if i := strings.Index(l, "Next time"); i < 0 || !strings.Contains(l[i:], "~/.local/bin/xyz-memory start") {
+				t.Errorf("English come-back sentence must give the full path too")
 			}
 			if utf8.RuneCountInString(l) > 1500 {
 				t.Errorf("English install paragraph is still a wall of text: %d chars", utf8.RuneCountInString(l))
