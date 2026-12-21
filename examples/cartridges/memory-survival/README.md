@@ -1,8 +1,10 @@
-# Living Experience Cartridge: AI Memory Migration & Survival (`memory-survival-v1`)
+# Memory-survival cartridge (`memory-survival-v1`)
 
-This is a real, field-tested `.xyz` experience cartridge distilled from actual cross-platform memory migration, key-recovery, cloud-sync, and desktop-launch pitfalls encountered and solved in `xyz-kernel`.
+Ten short cause-and-remedy notes from building `xyz-kernel`: moving chat exports into a local encrypted store, backing up the key, handing a session to the next window, syncing across devices, and opening and closing the desktop app.
 
-## Pack & Verify Offline
+The notes are the authors' own summaries. They do not quote an outside page, so every row is graded 我们推断 (our inference) and has no `revid`. The columns 机械核 and 非作者判 are empty on purpose: a separate reviewer fills them in. 收否 is 收 only so that `pack` includes the rows. The first row is the required root `Z0/Z0-1`.
+
+## Pack and verify offline
 ```sh
 go build -o bin/xyz-hyper ./cmd/xyz-hyper
 ./bin/xyz-hyper pack examples/cartridges/memory-survival /tmp/memory-survival-v1.xyz
@@ -10,10 +12,12 @@ go build -o bin/xyz-hyper ./cmd/xyz-hyper
 python3 -B verifiers/python/verify_xyz_v2.py /tmp/memory-survival-v1.xyz
 ```
 
-## Trace a Real Causal Remedy Offline
+## Check the table and follow one path
 ```sh
-./bin/xyz-hyper chain path examples/cartridges/memory-survival/memory-survival-v1.tsv \
-  --from "跨平台AI对话导出" --to "离线主权记忆闭环"
+./bin/xyz-hyper chain check examples/cartridges/memory-survival/memory-survival-v1.tsv
+./bin/xyz-hyper chain path examples/cartridges/memory-survival/memory-survival-v1.tsv 离线可恢复的记忆闭环 --mode B
 ```
 
-Every row intentionally leaves the independent non-author verdict column blank until reviewed by a separate human or AI reviewer.
+`chain path` takes the target node and a mode. Mode B also follows rows that have no reviewer verdict yet, so it is the one that applies here.
+
+`scripts/test_living_cartridge.py` runs every command above in CI.
