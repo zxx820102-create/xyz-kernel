@@ -6,6 +6,42 @@ import (
 	"net/http"
 )
 
+type heirloomCard struct {
+	Index int    `json:"index"`
+	Place string `json:"place"`
+	Tip   string `json:"tip"`
+	Share string `json:"share"`
+}
+
+// verifyAll2Of3RecoveryPairs proves before handing shares to a person that
+// losing any 1 of the 3 cards still recovers the exact active key.
+func verifyAll2Of3RecoveryPairs(key [32]byte, shares [3]string) (int, bool) {
+	pairs := [][2]int{{0, 1}, {0, 2}, {1, 2}}
+	passed := 0
+	for _, p := range pairs {
+		got, err := recoverKey2Of3(shares[p[0]], shares[p[1]])
+		if err != nil || subtle.ConstantTimeCompare(got[:], key[:]) != 1 {
+			return passed, false
+		}
+		passed++
+	}
+	return passed, true
+}
+
+func buildHeirloomCards(shares [3]string) []heirloomCard {
+	places := []struct{ place, tip string }{
+		{"纸质笔记（放家里）", "手抄保存，不拍照不存网盘；单独 1 份无法解密任何记忆。"},
+		{"最信任的家人或朋友", "若电脑丢失，找对方取出这份并与你的另 1 份拼合即可找回。"},
+		{"离线 U 盘或另一台常用设备", "防火灾或单点遗失；3 份里任意保住 2 份就能完整恢复。"},
+	}
+	out := make([]heirloomCard, 0, len(shares))
+	for i, sh := range shares {
+		p := places[i%len(places)]
+		out = append(out, heirloomCard{Index: i + 1, Place: p.place, Tip: p.tip, Share: sh})
+	}
+	return out
+}
+
 func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) {
@@ -16,9 +52,17 @@ func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		passed, ok := verifyAll2Of3RecoveryPairs(key, shares)
+		if !ok {
+			http.Error(w, "key recovery self-drill failed", http.StatusInternalServerError)
+			return
+		}
 		writeStudioJSON(w, map[string]any{
-			"scheme": "gf256-shamir-2of3",
-			"shares": shares,
+			"scheme":             "gf256-shamir-2of3",
+			"shares":             shares,
+			"self_drill_ok":      true,
+			"drill_pairs_passed": passed,
+			"cards":              buildHeirloomCards(shares),
 		})
 	}
 }
