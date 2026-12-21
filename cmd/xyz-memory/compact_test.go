@@ -259,7 +259,93 @@ func TestCompactHelpCommand(t *testing.T) {
 		t.Fatalf("help compact returned error: %v", err)
 	}
 	txt := out.String()
-	if !strings.Contains(txt, "compact") || !strings.Contains(txt, "--apply") {
+	if !strings.Contains(txt, "compact") || !strings.Contains(txt, "--apply") || !strings.Contains(txt, "dry-run by default") {
 		t.Fatalf("help compact output missing usage details: %q", txt)
+	}
+	// Ensure help forget is NOT polluted with compact's description.
+	var fgHelp bytes.Buffer
+	if err := run([]string{"help", "forget"}, strings.NewReader(""), &fgHelp, false, false); err != nil {
+		t.Fatalf("help forget returned error: %v", err)
+	}
+	if strings.Contains(fgHelp.String(), "compact") || strings.Contains(fgHelp.String(), "merge vol-") {
+		t.Fatalf("help forget polluted by compact line: %q", fgHelp.String())
+	}
+}
+
+func TestCompactGuardsLockReintroducedForgottenPublishFailAndStaleTemp(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "vault")
+	_ = os.MkdirAll(dir, 0o700)
+	var key [32]byte
+	_, _ = rand.Read(key[:])
+
+	r1 := makeRecord("text", hex.EncodeToString(make([]byte, 32)), "k1", "note", "保留记录一")
+	r2 := makeRecord("text", hex.EncodeToString(make([]byte, 32)), "k2", "note", "稍后会被忘掉的记录二")
+	_, _ = ingestRecords(dir, key, []record{r1}, maxRecords, true)
+	_, _ = ingestRecords(dir, key, []record{r2}, maxRecords, true)
+
+	// 1. M14: First rename (publish) fails -> vault dir must be byte-for-byte identical with zero .compact-*.tmp left!
+	beforePubFail := dirDigestMap(t, dir)
+	origRename := compactRenameFn
+	compactRenameFn = func(oldpath, newpath string) error {
+		return errors.New("injected publish rename failure")
+	}
+	_, err := compactVaultDir(dir, key, filepath.Join(root, "arc-fail"), true, maxRecords)
+	compactRenameFn = origRename
+	if err == nil {
+		t.Fatalf("M14: expected publish failure")
+	}
+	assertSameDirDigests(t, beforePubFail, dirDigestMap(t, dir))
+
+	// 2. Stale .compact-*.tmp from an interrupted run must be safely moved to archive so compact succeeds.
+	stale := filepath.Join(dir, ".compact-0-deadbeef.tmp")
+	if err := os.WriteFile(stale, []byte("interrupted-temp"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	arc1 := filepath.Join(root, "arc1")
+	rep1, err := compactVaultDir(dir, key, arc1, true, maxRecords)
+	if err != nil {
+		t.Fatalf("compact with stale temp failed: %v", err)
+	}
+	if !strings.Contains(rep1.Note, "上次压缩中断") {
+		t.Fatalf("expected stale temp recovery note, got: %s", rep1.Note)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatalf("stale temp should have been moved out of vault dir")
+	}
+
+	// 3. M11: Forget r2 AFTER first compact, then restore archived old volume containing r2, then compact again ->
+	// r2 MUST NOT resurrect inside the newly compacted volume!
+	var fgOut bytes.Buffer
+	if err := runForget(options{command: "forget", dir: dir, id: r2["id"][:12], yes: true}, key, &fgOut); err != nil {
+		t.Fatalf("runForget r2 failed: %v", err)
+	}
+	for _, f := range rep1.ArchivedFiles {
+		if err := os.Rename(filepath.Join(arc1, f), filepath.Join(dir, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	arc2 := filepath.Join(root, "arc2")
+	rep2, err := compactVaultDir(dir, key, arc2, true, maxRecords)
+	if err != nil {
+		t.Fatalf("second compact after restoring old archived vol failed: %v", err)
+	}
+	plain, err := openMemory(filepath.Join(dir, rep2.NewVolumes[0]), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := decode(plain)
+	if err != nil || len(rows) != 1 || rows[0]["id"] != r1["id"] {
+		t.Fatalf("M11: expected only r1 after re-compacting restored old volume, got %+v (err=%v)", rows, err)
+	}
+
+	// 4. M9: Holding forget lock MUST block compactVaultDir!
+	lk, err := lockForget(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lk.Close()
+	if _, err := compactVaultDir(dir, key, filepath.Join(root, "arc3"), false, maxRecords); err == nil {
+		t.Fatalf("M9: expected compact to fail when forget lock is already held")
 	}
 }

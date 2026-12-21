@@ -99,6 +99,29 @@ func verifySourceVolumes(vols []string, key [32]byte) (int, error) {
 	return rawCount, nil
 }
 
+func sweepStaleCompactTemps(dir, archiveDir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var moved []string
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasPrefix(name, ".compact-") || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		if err := core.MkdirPrivate(archiveDir); err != nil {
+			return moved, err
+		}
+		dst := filepath.Join(archiveDir, fmt.Sprintf("stale-%d-%s", time.Now().UTC().UnixNano(), strings.TrimPrefix(name, ".")))
+		if err := os.Rename(filepath.Join(dir, name), dst); err != nil {
+			return moved, err
+		}
+		moved = append(moved, filepath.Base(dst))
+	}
+	return moved, nil
+}
+
 func stageCompactedChunks(dir string, key [32]byte, merged []record, perVol int) ([]stagedCompactChunk, error) {
 	var staged []stagedCompactChunk
 	cleanup := func() {
@@ -115,7 +138,7 @@ func stageCompactedChunks(dir string, key [32]byte, merged []record, perVol int)
 			return nil, err
 		}
 		sum := sha256.Sum256(raw)
-		tmpPath := filepath.Join(dir, fmt.Sprintf(".compact-%d-%s.tmp", i, hex.EncodeToString(sum[:4])))
+		tmpPath := filepath.Join(dir, fmt.Sprintf(".compact-%d-%d-%s.tmp", i, now.UnixNano(), hex.EncodeToString(sum[:4])))
 		if err := seal(tmpPath, key, raw); err != nil {
 			cleanup()
 			return nil, err
@@ -193,6 +216,37 @@ func precheckArchiveTargets(vols []string, archiveDir string) error {
 	return nil
 }
 
+func applyCompactPlan(dir string, key [32]byte, vols []string, merged []record, perVol int, archiveDir string, rep compactReport) (compactReport, error) {
+	if archiveDir == "" {
+		archiveDir = filepath.Join(filepath.Dir(filepath.Clean(dir)), "vault-archive-"+time.Now().UTC().Format("20060102T150405Z"))
+	}
+	rep.ArchiveDir = archiveDir
+	if err := precheckArchiveTargets(vols, archiveDir); err != nil {
+		return compactReport{}, err
+	}
+	staleMoved, err := sweepStaleCompactTemps(dir, archiveDir)
+	if err != nil {
+		return compactReport{}, fmt.Errorf("上次压缩中断留下的临时文件清理失败 / failed sweeping stale compact temp files: %w", err)
+	}
+	staged, err := stageCompactedChunks(dir, key, merged, perVol)
+	if err != nil {
+		return compactReport{}, err
+	}
+	archivedNames, newNames, err := swapArchivedAndStaged(vols, archiveDir, staged)
+	if err != nil {
+		return compactReport{}, err
+	}
+	defaultVaultCache.invalidate(dir, key)
+	rep.ArchivedFiles = archivedNames
+	rep.NewVolumes = newNames
+	staleNote := ""
+	if len(staleMoved) > 0 {
+		staleNote = fmt.Sprintf(" 上次压缩中断留下的 %d 个临时文件已挪到 %s，库里记录没少。 / Moved %d stale temp file(s) from an interrupted compact into %s; no records lost.", len(staleMoved), archiveDir, len(staleMoved), archiveDir)
+	}
+	rep.Note = fmt.Sprintf("compacted cleanly; originals archived in %s (note: future forget does not modify archived copies; move archived vol-*.xyze back to restore).%s", archiveDir, staleNote)
+	return rep, nil
+}
+
 func compactVaultDir(dir string, key [32]byte, archiveDir string, apply bool, perVol int) (compactReport, error) {
 	if perVol <= 0 || perVol > maxRecords {
 		perVol = maxRecords
@@ -248,26 +302,7 @@ func compactVaultDir(dir string, key [32]byte, archiveDir string, apply bool, pe
 	if !apply {
 		return rep, nil
 	}
-	if archiveDir == "" {
-		archiveDir = filepath.Join(filepath.Dir(filepath.Clean(dir)), "vault-archive-"+time.Now().UTC().Format("20060102T150405Z"))
-		rep.ArchiveDir = archiveDir
-	}
-	if err := precheckArchiveTargets(vols, archiveDir); err != nil {
-		return compactReport{}, err
-	}
-	staged, err := stageCompactedChunks(dir, key, merged, perVol)
-	if err != nil {
-		return compactReport{}, err
-	}
-	archivedNames, newNames, err := swapArchivedAndStaged(vols, archiveDir, staged)
-	if err != nil {
-		return compactReport{}, err
-	}
-	defaultVaultCache.invalidate(dir, key)
-	rep.ArchivedFiles = archivedNames
-	rep.NewVolumes = newNames
-	rep.Note = fmt.Sprintf("compacted cleanly; originals archived in %s (note: future forget does not modify archived copies; move archived vol-*.xyze back to restore)", archiveDir)
-	return rep, nil
+	return applyCompactPlan(dir, key, vols, merged, perVol, archiveDir, rep)
 }
 
 func runCompactWithKey(o options, key [32]byte, out io.Writer) error {

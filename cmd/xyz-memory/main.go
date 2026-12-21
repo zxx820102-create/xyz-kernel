@@ -42,8 +42,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   import-folder --dir DIR --from SRC [--source TAG]   batch-import local folder into vol-*.xyze (source is recognised from the content; TAG is optional)
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
-  compact --dir DIR [--archive-dir DIR] [--apply]
-                                 merge vol-*.xyze into fewer volumes (dry-run by default; --apply archives originals, never deletes; future forget does not modify archived copies)
+  compact --dir DIR [--archive-dir DIR] [--apply]  merge vol-*.xyze (dry-run by default; --apply archives originals, never deletes; future forget does not modify archived copies)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
   start [--no-open] [--port N]   zero-flag quickstart (auto-creates local key & vault, opens Studio; --port picks the port)
   install-launcher --beta        put a double-click launcher on the macOS desktop (beta; prints no token)
