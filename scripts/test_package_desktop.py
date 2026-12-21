@@ -157,6 +157,12 @@ class LauncherTargetTests(unittest.TestCase):
     def test_zip_is_reproducible(self):
         first = {p.name: p.read_bytes() for p in self.dist.glob("XYZ-*.zip")}
         self.assertEqual(len(first), 6)
+        # zip stores time in 2-second steps, so comparing two quick builds can
+        # pass by luck; check every entry's stamp directly.
+        for name in first:
+            with zipfile.ZipFile(self.dist / name) as zf:
+                for info in zf.infolist():
+                    self.assertEqual(info.date_time, (2026, 1, 1, 0, 0, 0), f"{name}:{info.filename}")
         with tempfile.TemporaryDirectory() as tmp2:
             pack(Path(tmp2))
             for name, data in first.items():
