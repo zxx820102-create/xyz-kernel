@@ -168,10 +168,19 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 	if len(all) == 0 {
 		return errFormat
 	}
-	added, skipped, written, err := ingestRecordsToDir(vaultDir, key, all, maxRecords)
+	st, err := ingestRecordsEx(vaultDir, key, all, maxRecords)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d\n", filesRead, added, skipped, written, unsupported)
+	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d", filesRead, st.Added, st.Skipped, st.Written, unsupported); err != nil {
+		return err
+	}
+	if st.Enriched > 0 {
+		// 候选措辞：补的内容写进了一个新卷，旧卷没动。
+		if _, err = fmt.Fprintf(out, " enriched=%d", st.Enriched); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintln(out)
 	return err
 }

@@ -345,15 +345,18 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 	return []record{makeRecord(source, srcSHA, "file:"+filename, "note", text)}, nil
 }
 
-// mergeRecords is the one conflict rule for two copies of the same id: the six
+// mergeRecords is the one conflict rule for two copies of the same id: the
 // fixed fields must be equal, and an optional key present in both must agree.
+// source_sha256 is where the copy came from, not what it says: the id already
+// covers source, position, role and text, so a newer export of the same chats
+// (a different file) keeps the first copy's hash and is not a conflict.
 // The result carries every key either copy has, so a later import of the same
 // file can add a time to a record an older version stored without one.
 func mergeRecords(a, b record) (record, bool) {
 	out := make(record, len(a)+len(b))
 	maps.Copy(out, a)
 	for k, v := range b {
-		if prev, ok := out[k]; ok && prev != v {
+		if prev, ok := out[k]; ok && prev != v && k != "source_sha256" {
 			return nil, false
 		}
 		out[k] = v
