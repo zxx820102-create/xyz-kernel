@@ -75,3 +75,17 @@ func tryReuseRunningStudio(dir string, out io.Writer, autoOpen bool) bool {
 	announceStudio(out, s.URL, "XYZ 主权记忆室已在运行（复用现有实例）：%s\n", launcherReused, autoOpen)
 	return true
 }
+
+// tryReuseOnPort is tryReuseRunningStudio for a port the person chose with --port: the
+// running instance is reused only when it is the one on that very port.
+func tryReuseOnPort(dir, listen string, out io.Writer, autoOpen bool) bool {
+	b, err := os.ReadFile(filepath.Join(dir, studioSessionFile))
+	var s studioSession
+	if err != nil || json.Unmarshal(b, &s) != nil {
+		return false
+	}
+	if u, err := url.Parse(s.URL); err != nil || u.Host != listen {
+		return false
+	}
+	return tryReuseRunningStudio(dir, out, autoOpen)
+}

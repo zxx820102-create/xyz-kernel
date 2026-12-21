@@ -21,13 +21,34 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
-**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64，一行；Linux ARM64 从 v1.0.0-alpha.5 起）**：下载 GitHub 上最新发布的版本（含预发布），核对 SHA-256 后装到 `~/.local/bin/xyz-memory`：
+**安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64；Linux ARM64 从 v1.0.0-alpha.5 起）**：三步，每步一行。
+
+1. 打开终端：macOS 按 ⌘＋空格，输入「终端」，回车；Linux 一般按 Ctrl＋Alt＋T。
+2. 把下面这一行整行粘进去，回车（会下载最新版、核对 SHA-256，装到 `~/.local/bin/xyz-memory`）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | bash
 ```
 
-然后运行它打印的那条命令（`~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。第一次运行会自动生成钥匙，请马上按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份。Windows 请[下载 .exe](#download-a-ready-made-program)。安装时会打印 `Downloading … (版本号)`。从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建（Go ≥ 1.26：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。不论装的是哪个版本，`xyz` 这个名字没被别的程序、链接或别名占用时，安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`，两个名字都能用；占用了就不建，请照旧用 `xyz-memory`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+3. 看到 `Verified & installed` 后，运行它最后打印的那条命令（形如 `~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。
+
+- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。<!-- 候选措辞 -->
+- 不想让它改你的文件：把命令写成 `curl … | XYZ_NO_MODIFY_PATH=1 bash`。
+- 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份；钥匙丢了就再也打不开。
+- Windows 请[下载 .exe](#download-a-ready-made-program)。
+
+**下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。
+
+- 提示「command not found（找不到命令）」时，直接运行完整路径：`~/.local/bin/xyz-memory start`。
+- 每次启动的链接都会换新，上次的旧链接作废。
+- 这个终端窗口要一直开着，关掉它记忆室就停了；想固定端口：`start --port 数字`。
+
+<details>
+<summary>更多安装细节：版本差异、已有同名文件、换安装目录、短名 xyz</summary>
+
+安装时会打印 `Downloading … (版本号)`。从 v1.0.0-alpha.5 起，现成程序里有 `start`、`remember`、`forget`、`--version`、`key-split`、`import-folder`、`mcp`。如果打印的是 v1.0.0-alpha.3，它没有 `remember`、`forget`、`--version`，要用就从源码构建（Go ≥ 1.26：`go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`）。不论装的是哪个版本，`xyz` 这个名字没被别的程序、链接或别名占用时，安装器还会在同一目录建短名 `xyz`（指向 `xyz-memory`，两个名字都能用；占用了就不建，请照旧用 `xyz-memory`）。看到 `Verified & installed` 才算装好（`curl` 没下载成功时，整行也可能不报错）。如果 `~/.local/bin/xyz-memory` 已经有一个不同的文件（任何版本，包括你从源码构建的新版），安装会停下、不动它；完全相同的就保持原样。先弄清那个文件是什么：想保留它，就换个目录装，写成 `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash`（变量要写在 `bash` 前面）；或者自己先把它挪到别处备份，再运行原来那一行。只有确定不要它了，才把结尾改成 `| bash -s -- --force`：它会先把原文件留成 `xyz-memory.bak-<UTC 时间>`，再换上新的（仅限普通文件）。
+
+</details>
 
 **名字**：XYZ ＝ 开源内核与文件格式（`.xyz` / `.xyze`），给开发者和 AI；星际疗愈 ＝ 给人用的 APP 与官网 [uvwxyz.cc.cd](https://uvwxyz.cc.cd/)。仓库名 `xyz-kernel`、命令名 `xyz-memory` 不变；从 v1.0.0-alpha.5 起另有短名 `xyz`，是同一个程序。
 
@@ -39,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 This is a pre-release (alpha). Do not keep your only copy here. It is not a medical product.
 
-**Install (macOS on Apple silicon or Intel / Linux x86_64, one line; Linux ARM64 from v1.0.0-alpha.5)**: the command above downloads the newest release published on GitHub (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. Run the command it prints (`~/.local/bin/xyz-memory start`) and back up your key with `key-split` right away. On Windows, download the .exe below. The installer prints `Downloading … (version)`. From v1.0.0-alpha.5 the ready-made program has `start`, `remember`, `forget`, `--version`, `key-split`, `import-folder` and `mcp`. If it prints v1.0.0-alpha.3, that release has no `remember`, `forget` or `--version`; for those, build from source (Go ≥ 1.26, `go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@main`). Whichever version it installs, if nothing on your machine (program, link or alias) already uses the name `xyz`, the installer also adds the short name `xyz` in the same directory (a link to `xyz-memory`; both names work; if `xyz` is taken it is left alone, keep using `xyz-memory`). It is installed only when you see `Verified & installed` (if `curl` fails, the line can still exit without an error). If a different file already exists at `~/.local/bin/xyz-memory` (any version, including a newer source build), the installer stops and leaves it untouched; an identical one is left as is. Find out what that file is first. To keep it, install elsewhere with `… | XYZ_INSTALL_DIR="$HOME/xyz-bin" bash` (the variable goes before `bash`), or move it somewhere safe yourself and rerun the plain line. Only if you are sure you do not need it, end the line with `| bash -s -- --force`: it first keeps the old file as `xyz-memory.bak-<UTC time>`, then installs the new one (regular files only).
+**Install (macOS on Apple silicon or Intel / Linux x86_64; Linux ARM64 from v1.0.0-alpha.5)**: three steps. 1) Open a terminal (macOS: press ⌘+Space, type Terminal, press Enter). 2) Paste the one-line command above and press Enter: it downloads the newest release (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. 3) When you see `Verified & installed`, run the last command it prints (like `~/.local/bin/xyz-memory start`). If that directory is not on your PATH, the installer appends two marked lines to your shell file (`~/.zshrc`; for bash the first existing of `~/.bash_profile`, `~/.bash_login`, `~/.profile` on macOS or `~/.bashrc` on Linux; its own file for fish; csh/tcsh get a printed command only), keeps a backup and tells you how to undo it; set `XYZ_NO_MODIFY_PATH=1` to stop it. The first run creates your key: open a second terminal window and back it up with `key-split` right away. Next time, open a terminal and run `xyz start` again (or `xyz-memory start`; if the shell says command not found, run `~/.local/bin/xyz-memory start`): every start prints a new link and the old link stops working; keep that window open, because closing it stops Studio. On Windows, download the .exe below. Versions, an existing file at the same path, another install directory and the short name `xyz` are in [docs/INSTALL.md](docs/INSTALL.md).
 
 **Names**: XYZ is the open-source kernel and file format, for developers and AI agents; 星际疗愈 is the app and website for people. The repository `xyz-kernel` and the command `xyz-memory` keep their names; from v1.0.0-alpha.5 there is also the short name `xyz` for the same program.
 
@@ -206,7 +227,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 - **Mounting the public 13.8-billion-year data (`--cosmos cosmos.xyz`)**: put a public `cosmos.xyz` capsule (packed per ADR 0005) next to your `vault/` folder, or pass `--cosmos FILE.xyz`, and `xyz-memory mcp` gains the read-only `xyz_cosmos_reach` / `xyz_cosmos_path` tools; Studio can open the matching panel. It is a separate public dataset, not your private memory.
 - **Syncing across devices**: each volume is written once as a `vol-<UTC>-<hash>.xyze` file whose name carries the time and a hash, so when you put `vault/` in iCloud, Dropbox, OneDrive or Syncthing, volumes written on different devices do not share a name. We have not tested each sync service; if two devices write at the same time, keep an eye on it yourself.
 - **One-line install**. macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh`; Windows: `irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex`. Both verify SHA-256 before installing; see [docs/INSTALL.md](docs/INSTALL.md).
-- **Verified install (macOS / Linux)**. `bash scripts/install.sh` checks `SHA256SUMS.txt` before installing to `~/.local/bin/xyz-memory`. If a different `xyz-memory` is already there (any version, including a newer source build), installation stops and leaves it untouched; an identical one is left as is. Use `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` to keep both, or `bash scripts/install.sh --force` to replace a regular file; the old file is first kept as `xyz-memory.bak-<UTC time>`. The installer prints the exact command to start the new copy. It also adds the short name `xyz` (a link to `xyz-memory`, same program). It does not overwrite an existing file (`ln -s` without `-f`) and skips the link when `xyz` is already on PATH (a link that points nowhere counts). It also skips it when it spots an `xyz` alias, function or abbreviation in the usual shell config files; that scan is only a courtesy and can miss some, which is harmless because in your interactive shell an alias or function always wins over a program on PATH. If typing `xyz` runs something else, remove the link and keep typing `xyz-memory`. It does not edit your shell config. Scripts and MCP configs should keep `xyz-memory`.
+- **Verified install (macOS / Linux)**. `bash scripts/install.sh` checks `SHA256SUMS.txt` before installing to `~/.local/bin/xyz-memory`. If a different `xyz-memory` is already there (any version, including a newer source build), installation stops and leaves it untouched; an identical one is left as is. Use `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` to keep both, or `bash scripts/install.sh --force` to replace a regular file; the old file is first kept as `xyz-memory.bak-<UTC time>`. The installer prints the exact command to start the new copy. It also adds the short name `xyz` (a link to `xyz-memory`, same program). It does not overwrite an existing file (`ln -s` without `-f`) and skips the link when `xyz` is already on PATH (a link that points nowhere counts). It also skips it when it spots an `xyz` alias, function or abbreviation in the usual shell config files; that scan is only a courtesy and can miss some, which is harmless because in your interactive shell an alias or function always wins over a program on PATH. If typing `xyz` runs something else, remove the link and keep typing `xyz-memory`. Making the short name does not edit your shell config; only when the install directory is not on PATH does the installer append two PATH lines to one shell file (with a backup and undo instructions; set `XYZ_NO_MODIFY_PATH=1` to skip it). Scripts and MCP configs should keep `xyz-memory`.
 - **Web & Mobile AI Clients** (ChatGPT, DeepSeek, Kimi, Qwen, Doubao, GLM, Gemini, Grok, Claude Web, Perplexity, Muse): open `xyz-memory start`, select the exact memories you want to share, and click **Copy Sanitized Excerpt / Wisdom Capsule** and paste it. Once pasted, that text is with that AI service.
 - **AI Crawler Index**: see [llms.txt](llms.txt) and [AGENTS.md](AGENTS.md).
 

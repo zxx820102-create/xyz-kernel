@@ -20,6 +20,9 @@ All notable changes to `xyz-kernel` are documented here.
 ### Added
 - **Search with context, date windows and neighbours (`cmd/xyz-memory/`)**: new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. Dates mean when a record entered the vault (the volume's sealed time in its name), not when it was first written; alpha.2/3 volumes have no time and are reported as left out of a date window, never guessed. MCP search is unchanged (mainline limits only: 10 per call, short queries refused; no new parameters).
 
+### Changed
+- **装完回来更不容易卡住（陌生人走查 PIT-S1221-01／09／10／13／14，候选措辞）**：`scripts/install.sh` 在安装目录不在 PATH 时，按 SHELL 往 `~/.zshrc`／`~/.bashrc`／`~/.bash_profile`／`~/.profile` 末尾追加带标记的两行（先备份、不重复；fish 写自己的 `conf.d` 文件），写明加在哪、怎么撤回；`XYZ_NO_MODIFY_PATH=1` 可关；读写不了或目录名含引号就只打印命令。`start` 打印的备份钥匙命令改用完整路径，并说明窗口要开着、下次再运行一次 `start`（旧链接作废）；Studio 401 页先教回终端；`start`／`studio` 新增 `--port`（自己选的端口被占就拒绝，默认端口被占时说清换了哪个）；README 安装段拆成三步并教怎么打开终端。未做：`start` 仍占着前台窗口。
+
 ## [1.0.0-alpha.5] - 2026-12-21
 
 v1.0.0-alpha.4 标签（2026-12-19，提交 b441e39）存在，但 GitHub Releases 上没有它的发布包。它带来的内容原写在 [Unreleased]，现归入本版末尾「来自 v1.0.0-alpha.4 标签」一节，随 alpha.5 第一次进入发布包。本版包含 alpha.3 之后合入 main 的 PR #6–#30、#32；PR #31（搜索上下文片段、日期窗、`--around`）仍未合入，不在本版。发布包由 `.github/workflows/release.yml` 在推 `v*` 标签时构建，产物含 `xyz-memory-<平台>` 和同字节的短名 `xyz-<平台>`。从源码构建需要 Go ≥ 1.26（`go.mod`）。
