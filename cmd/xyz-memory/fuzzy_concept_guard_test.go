@@ -151,10 +151,11 @@ func TestHumanConceptRecallEmptyIsEmpty(t *testing.T) {
 
 // 概念扩展来的命中，分数要低于正文里真出现查询词的命中。
 func TestHumanConceptRecallConceptHitScoresLower(t *testing.T) {
-	if lit, con := scoreFuzzyMatch("失眠 一周", "失眠一周"), scoreFuzzyMatch("失眠 一周", "睡不着一周"); !(con > 0 && con < lit) {
+	if lit, con := scoreFuzzyMatch("失眠 一周", "失眠一周"), scoreFuzzyMatch("失眠 一周", "熬夜一周"); !(con > 0 && con < lit) {
 		t.Errorf("scoreFuzzyMatch: 概念命中 %v 应低于字面命中 %v 且大于 0", con, lit)
 	}
-	texts := []string{"失眠一周", "睡不着一周", "量子力学", "天气很好", "今天吃面"}
+	// 两条正文同样长（都是 3 个词）、各词词频相同，差别只在命中是字面还是靠概念扩展。
+	texts := []string{"失眠一周", "熬夜一周", "量子力学", "天气很好", "今天吃面"}
 	dir, key := conceptVault(t, texts)
 	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
@@ -167,8 +168,8 @@ func TestHumanConceptRecallConceptHitScoresLower(t *testing.T) {
 	for id, r := range snap.byID {
 		score[r["text"]] = scoreBM25Record(q, qToks, expQ, id, r["text"], snap)
 	}
-	if !(score["睡不着一周"] > 0 && score["睡不着一周"] < score["失眠一周"]) {
-		t.Errorf("BM25: 概念命中 %v 应低于字面命中 %v 且大于 0", score["睡不着一周"], score["失眠一周"])
+	if !(score["熬夜一周"] > 0 && score["熬夜一周"] < score["失眠一周"]) {
+		t.Errorf("BM25: 概念命中 %v 应低于字面命中 %v 且大于 0", score["熬夜一周"], score["失眠一周"])
 	}
 }
 
