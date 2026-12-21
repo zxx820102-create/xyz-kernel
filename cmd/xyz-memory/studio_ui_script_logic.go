@@ -1,7 +1,7 @@
 package main
 
 const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, text) {
-  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `'))) return;
+  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `') + (noReceipt ? T().noReceiptNote : ''))) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
