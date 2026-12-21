@@ -95,3 +95,65 @@ func TestHandoffExcerptHeaderNoOverclaim(t *testing.T) {
 		}
 	}
 }
+
+// Quoted secrets are the usual shape in config and code: password="…", password: '…',
+// a JSON key, a value with spaces inside the quotes, and Chinese curly quotes.
+func TestSanitizeMasksQuotedPasswords(t *testing.T) {
+	cases := []struct{ name, in, leak string }{
+		{"double-quoted", `password="quotedsecret1"`, "quotedsecret1"},
+		{"single-quoted", "password: 'hunter3abc'", "hunter3abc"},
+		{"quoted with spaces", `password="two words here"`, "words"},
+		{"json key", `{"password": "jsonsecret9", "user": "x"}`, "jsonsecret9"},
+		{"token single", "api_key='keyvalue77'", "keyvalue77"},
+		{"chinese label plain", "密码：mima1234", "mima1234"},
+		{"chinese label quoted", "密码：“mima5678”", "mima5678"},
+		{"chinese label ascii quote", `口令="kouling42"`, "kouling42"},
+	}
+	for _, c := range cases {
+		got := sanitizeForWisdom("前 " + c.in + " 后")
+		if strings.Contains(got, c.leak) {
+			t.Errorf("%s: still shows %q in %q", c.name, c.leak, got)
+		}
+		if !strings.Contains(got, "[redacted-secret]") {
+			t.Errorf("%s: no placeholder in %q", c.name, got)
+		}
+	}
+	if got := sanitizeForWisdom("普通一句 violet mountains"); got != "普通一句 violet mountains" {
+		t.Errorf("plain text changed: %q", got)
+	}
+}
+
+// The wisdom and failed-lesson capsules may not call themselves "脱敏"/"sanitized"
+// (the masking only covers common shapes); they must say what is masked and ask for a re-read.
+func TestCapsuleHeadersTellTheTruth(t *testing.T) {
+	dir := t.TempDir()
+	keyPath := dir + "/owner.key"
+	if err := initialize(keyPath); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := makeRecord("text", strings.Repeat("a", 64), "p0", "note", "hello")
+	if _, _, _, err := ingestRecordsToDir(dir+"/vault", key, []record{row}, 2); err != nil {
+		t.Fatal(err)
+	}
+	for name, f := range map[string]func(string, [32]byte, []string) (string, error){"wisdom": buildWisdomCapsule, "failed": buildFailedLessonCapsule, "handoff": buildHandoffExcerpt} {
+		out, err := f(dir+"/vault", key, []string{row["id"]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		low := strings.ToLower(out)
+		for _, w := range append(append([]string{}, overclaimWords...), "sanitized", "脱敏", "自动脱敏", "已保证", "保证安全", "guarantee") {
+			if strings.Contains(low, w) {
+				t.Errorf("%s output overclaims %q:\n%s", name, w, out)
+			}
+		}
+		for _, need := range []string{"已遮常见样式", "自己再看一遍"} {
+			if name != "handoff" && !strings.Contains(out, need) {
+				t.Errorf("%s output must say %q:\n%s", name, need, out)
+			}
+		}
+	}
+}
