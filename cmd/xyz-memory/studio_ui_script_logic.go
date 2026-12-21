@@ -1,7 +1,7 @@
 package main
 
 const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, text) {
-  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `'))) return;
+  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `') + (noReceipt ? T().noReceiptNote : ''))) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
@@ -57,7 +57,9 @@ async function doSearch() {
     back.onclick = () => { aroundId = ''; doSearch(); };
     note.append(' ', back);
   }
-  $('stats').textContent = T().stats(d.volumes, d.total);
+  $('stats').textContent = T().stats(d.volumes, d.total) +
+    (d.receipts_unreadable ? ' · ' + T().receiptsUnreadable : '') +
+    (d.hidden_volumes ? ' · ' + T().hiddenCopy(d.hidden_volumes.map(h => h.volume).join(', ')) : '');
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
   for (const [k, v] of Object.entries(d.by_source || {})) sources.push([k, k + ' (' + v + ')']);
@@ -128,12 +130,12 @@ function updateBar() {
 }
 
 const MAX_IMPORT_MB = 64;
-async function importPayload(filename, content, b64) {
+async function importPayload(filename, content, b64, byHand) {
   if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
   $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(b64 ? {source: $('src').value, filename, content_b64: b64} : {source: $('src').value, filename, content})
+    body: JSON.stringify(b64 ? {source: $('src').value, filename, content_b64: b64} : {source: $('src').value, filename, content, by_hand: !!byHand})
   });
   if (r.status === 415) { $('msg').textContent = T().notText; return; }
   if (r.status === 413) { $('msg').textContent = await r.text(); return; }
@@ -142,6 +144,8 @@ async function importPayload(filename, content, b64) {
   $('msg').textContent = lang === 'zh'
     ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）' + (j.enriched ? '，给 ' + j.enriched + ' 条旧记录补上了时间或标题' : '') + '。这是一份副本，原件请别删。'
     : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '. This is a copy; keep your original.';
+  if (j.resaved) $('msg').textContent += ' ' + T().resaved;
+  if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
   $('note').value = '';
   doSearch();
 }
@@ -184,8 +188,8 @@ async function copyEndpoint(url, okZh, okEn) {
 }
 
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
-$('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value); };
-$('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
+$('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value, '', true); };
+$('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value, '', true); };
 $('searchBtn').onclick = () => { aroundId = ''; doSearch(); };
 $('q').onkeydown = e => { if (e.key === 'Enter') { aroundId = ''; doSearch(); } };
 ['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => { doSearch(); }; });

@@ -137,6 +137,28 @@ func renderSnippet(spans []searchSpan, keepNL bool) string {
 	return b.String()
 }
 
+// writeSearchMatch prints one hit: a header line, then its text indented.
+func writeSearchMatch(b *strings.Builder, n int, m vaultSearchItem, oneLine bool) {
+	mark := "  "
+	if m.Self {
+		mark = "▶ "
+	}
+	when := "时间不明 / time unknown"
+	if t, err := time.Parse(time.RFC3339, m.Time); err == nil {
+		when = t.In(searchLoc).Format("2006-01-02 15:04")
+	}
+	title := ""
+	if m.Title != "" {
+		title = " · 《" + termSafe(m.Title, false) + "》"
+	}
+	fmt.Fprintf(b, "%s[%d] %s · %s · %s%s · id:%s\n", mark, n, when, termSafe(m.Source, false), m.Role, title, m.ID[:12])
+	body := renderSnippet(m.Snippet, oneLine)
+	if oneLine {
+		body = strings.ReplaceAll(strings.TrimRight(body, "\n"), "\n", "\n    ")
+	}
+	fmt.Fprintf(b, "    %s\n", body)
+}
+
 func execSearch(o options, out io.Writer) error {
 	var newKey bool
 	if o.dir == "" {
@@ -168,24 +190,7 @@ func execSearch(o options, out io.Writer) error {
 		fmt.Fprintf(&b, "匹配 %d 条，显示 %d 条 / %d matches, showing %d\n", res.Matched, len(res.Matches), res.Matched, len(res.Matches))
 	}
 	for i, m := range res.Matches {
-		mark := "  "
-		if m.Self {
-			mark = "▶ "
-		}
-		when := "时间不明 / time unknown"
-		if t, err := time.Parse(time.RFC3339, m.Time); err == nil {
-			when = t.In(searchLoc).Format("2006-01-02 15:04")
-		}
-		title := ""
-		if m.Title != "" {
-			title = " · 《" + termSafe(m.Title, false) + "》"
-		}
-		fmt.Fprintf(&b, "%s[%d] %s · %s · %s%s · id:%s\n", mark, i+1, when, termSafe(m.Source, false), m.Role, title, m.ID[:12])
-		body := renderSnippet(m.Snippet, sa.context == 0)
-		if sa.context == 0 {
-			body = strings.ReplaceAll(strings.TrimRight(body, "\n"), "\n", "\n    ")
-		}
-		fmt.Fprintf(&b, "    %s\n", body)
+		writeSearchMatch(&b, i+1, m, sa.context == 0)
 	}
 	if !lo.IsZero() || !hi.IsZero() {
 		b.WriteString("日期：ChatGPT/Claude 导出的记录按它写下的时间算，其余按入库（卷封存）的时间算 / Dates: records from a ChatGPT or Claude export use when they were written; the rest use when they entered the vault\n")
@@ -196,6 +201,8 @@ func execSearch(o options, out io.Writer) error {
 	if newKey {
 		b.WriteString(newKeyNotice(o.key))
 	}
-	_, err = io.WriteString(out, b.String())
+	if _, err = io.WriteString(out, b.String()); err == nil {
+		warn(res.terminalNotice(vaultRef{key: o.key, dir: o.dir}))
+	}
 	return err
 }

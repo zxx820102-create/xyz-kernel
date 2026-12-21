@@ -124,16 +124,8 @@ func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note 
 	return rows, "", err
 }
 
-// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
-// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
-func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Writer) error {
-	entries, err := os.ReadDir(srcDir)
-	if err != nil {
-		return err
-	}
-	var all []record
-	filesRead, unsupported := 0, 0
-	var notes []string
+// readFolderEntries reads every supported file in one folder listing; notes say which were left out and why.
+func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []record, notes []string, filesRead, unsupported int) {
 	for _, e := range entries {
 		// Hidden files such as .DS_Store belong to the system, not to the person.
 		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
@@ -156,6 +148,17 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 		filesRead++
 		all = append(all, rows...)
 	}
+	return all, notes, filesRead, unsupported
+}
+
+// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
+// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
+func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io.Writer) error {
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		return err
+	}
+	all, notes, filesRead, unsupported := readFolderEntries(source, srcDir, entries)
 	for _, n := range notes {
 		if _, err := io.WriteString(out, n); err != nil {
 			return err
@@ -169,19 +172,21 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 	if len(all) == 0 {
 		return errFormat
 	}
-	st, err := ingestRecordsEx(vaultDir, key, all, maxRecords)
+	res, err := ingestRecords(ref.dir, key, all, maxRecords, false)
 	if err != nil {
 		return err
 	}
-	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d", filesRead, st.Added, st.Skipped, st.Written, unsupported); err != nil {
+	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d", filesRead, res.Added, res.Skipped, res.Written, unsupported); err != nil {
 		return err
 	}
-	if st.Enriched > 0 {
+	if res.Enriched > 0 {
 		// 候选措辞：补的内容写进了一个新卷，旧卷没动。
-		if _, err = fmt.Fprintf(out, " enriched=%d", st.Enriched); err != nil {
+		if _, err = fmt.Fprintf(out, " enriched=%d", res.Enriched); err != nil {
 			return err
 		}
 	}
-	_, err = fmt.Fprintln(out)
+	if _, err = fmt.Fprintln(out); err == nil {
+		warn(res.blockedNotice(ref))
+	}
 	return err
 }
