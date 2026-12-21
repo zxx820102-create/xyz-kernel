@@ -73,6 +73,7 @@ const studioMarkup = `<!doctype html>
       <button class="primary" id="connectAIBtn" hidden>连接我的 AI</button>
       <button class="soft" id="moreBtn" aria-expanded="false" aria-controls="connectAIBtn keyTip cosmosCard">更多（给懂电脑的人）</button>
       <button class="soft" id="langBtn">EN / 中文</button>
+      <button class="soft" id="stopStudioBtn">安全关闭</button>
     </div>
   </header>
 
