@@ -344,6 +344,23 @@ $('copyAICfgBtn').onclick = async () => {
 };
 $('cosmosBtn').onclick = traceCosmos;
 $('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
+$('stopStudioBtn').onclick = async () => {
+  if (!confirm(T().stopConfirm)) return;
+  const b = $('stopStudioBtn');
+  b.disabled = true;
+  const say = s => { $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };
+  let r;
+  try {
+    r = await fetch('/api/shutdown', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+  } catch (_) { b.disabled = false; say(T().stopNoReply); return; }
+  if (!r.ok) { b.disabled = false; say(T().stopFail + r.status + ' ' + (await r.text()).slice(0, 200)); return; }
+  let j = {};
+  try { j = await r.json(); } catch (_) {}
+  studioStopped = true;
+  applyLang();
+  document.querySelectorAll('button, input, textarea, select').forEach(e => { e.disabled = true; });
+  say((lang === 'en' ? j.message_en : j.message_zh) || '');
+};
 applyLang();
 doSearch();
 initCosmos();
