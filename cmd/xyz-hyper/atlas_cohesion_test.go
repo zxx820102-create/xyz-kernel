@@ -87,3 +87,88 @@ func TestGenerateLivingAtlasEmbedsClusters(t *testing.T) {
 		t.Fatalf("generated atlas missing clusters cohesion payload")
 	}
 }
+
+// 分界线测试：每个阈值各取线两侧的值。改坏任一阈值（0.50、0.20、≤4 文件、单文件枢纽）都会红。
+func TestClassifyClusterStatusBoundaries(t *testing.T) {
+	cases := []struct {
+		name string
+		c    atlasClusterHealth
+		want string
+	}{
+		{"内聚恰好 0.50 算紧实", atlasClusterHealth{Files: 3, InternalEdges: 1, ExternalEdges: 1, Cohesion: 0.50}, "crystal"},
+		{"内聚 0.49 算桥梁", atlasClusterHealth{Files: 3, InternalEdges: 1, ExternalEdges: 1, Cohesion: 0.49}, "bridge"},
+		{"内聚恰好 0.20 算桥梁", atlasClusterHealth{Files: 9, InternalEdges: 1, ExternalEdges: 4, Cohesion: 0.20}, "bridge"},
+		{"内聚 0.19、5 个文件算待收束", atlasClusterHealth{Files: 5, InternalEdges: 1, ExternalEdges: 5, Cohesion: 0.19}, "diffuse"},
+		{"内聚 0.10、4 个文件有外边算桥梁", atlasClusterHealth{Files: 4, InternalEdges: 1, ExternalEdges: 9, Cohesion: 0.10}, "bridge"},
+		{"内聚 0.10、2 个文件有外边算桥梁", atlasClusterHealth{Files: 2, InternalEdges: 1, ExternalEdges: 9, Cohesion: 0.10}, "bridge"},
+		{"内聚 0、5 个文件有外边算待收束", atlasClusterHealth{Files: 5, ExternalEdges: 3}, "diffuse"},
+		{"4 个文件但没有外边算待收束", atlasClusterHealth{Files: 4}, "diffuse"},
+		{"单文件有外边算紧实", atlasClusterHealth{Files: 1, ExternalEdges: 2}, "crystal"},
+		{"单文件没有外边算待收束", atlasClusterHealth{Files: 1}, "diffuse"},
+		{"两个文件、内聚 0 且有外边算桥梁", atlasClusterHealth{Files: 2, ExternalEdges: 1}, "bridge"},
+	}
+	for _, tc := range cases {
+		if got := classifyClusterStatus(tc.c); got != tc.want {
+			t.Errorf("%s: got %s want %s (%+v)", tc.name, got, tc.want, tc.c)
+		}
+	}
+}
+
+// 走完整条 computeAtlasClusters：内聚落在 0.2–0.3 的多文件群，和 ≤4 文件、内聚 <0.2 但有外边的小群，都应是桥梁。
+func TestComputeAtlasClustersBridgeBoundaries(t *testing.T) {
+	nodes := []atlasNode{
+		{ID: "hub.go", Module: "中枢"},
+		{ID: "m1.go", Module: "中间群"}, {ID: "m2.go", Module: "中间群"},
+		{ID: "m3.go", Module: "中间群"}, {ID: "m4.go", Module: "中间群"},
+		{ID: "m5.go", Module: "中间群"}, {ID: "m6.go", Module: "中间群"},
+		{ID: "s1.go", Module: "小群"}, {ID: "s2.go", Module: "小群"},
+		{ID: "l1.go", Module: "大散群"}, {ID: "l2.go", Module: "大散群"},
+		{ID: "l3.go", Module: "大散群"}, {ID: "l4.go", Module: "大散群"},
+		{ID: "l5.go", Module: "大散群"},
+	}
+	edges := []atlasEdge{
+		// 中间群：群内 1、跨群 4 → 0.20
+		{From: "m1.go", To: "m2.go"},
+		{From: "m1.go", To: "hub.go"}, {From: "m2.go", To: "hub.go"},
+		{From: "m3.go", To: "hub.go"}, {From: "m4.go", To: "hub.go"},
+		// 小群：群内 1、跨群 6 → 0.14，2 个文件有外边
+		{From: "s1.go", To: "s2.go"},
+		{From: "s1.go", To: "hub.go"}, {From: "s1.go", To: "hub.go"}, {From: "s1.go", To: "hub.go"},
+		{From: "s2.go", To: "hub.go"}, {From: "s2.go", To: "hub.go"}, {From: "s2.go", To: "hub.go"},
+		// 大散群：5 个文件，群内 1、跨群 6 → 0.14
+		{From: "l1.go", To: "l2.go"},
+		{From: "l1.go", To: "hub.go"}, {From: "l1.go", To: "hub.go"}, {From: "l1.go", To: "hub.go"},
+		{From: "l2.go", To: "hub.go"}, {From: "l3.go", To: "hub.go"}, {From: "l4.go", To: "hub.go"},
+	}
+	byName := map[string]atlasClusterHealth{}
+	for _, c := range computeAtlasClusters(nodes, edges) {
+		byName[c.Name] = c
+	}
+	if c := byName["中间群"]; c.Cohesion != 0.20 || c.Status != "bridge" {
+		t.Fatalf("中间群 want 0.20/bridge: %+v", c)
+	}
+	if c := byName["小群"]; c.Files != 2 || c.Cohesion >= 0.20 || c.ExternalEdges == 0 || c.Status != "bridge" {
+		t.Fatalf("小群 want <0.20 有外边/bridge: %+v", c)
+	}
+	if c := byName["大散群"]; c.Files != 5 || c.Cohesion >= 0.20 || c.Cohesion <= 0 || c.Status != "diffuse" {
+		t.Fatalf("大散群 want 0<内聚<0.20/diffuse: %+v", c)
+	}
+}
+
+// 页面说了「启发式」就要真带上：生成的页里要有规则说明，提示栏和检查器都用到它。
+func TestGenerateLivingAtlasStatesHeuristic(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "alpha_wish.go"), []byte("package sample\n\nfunc Alpha() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outPath := filepath.Join(dir, "atlas.html")
+	generateLivingAtlas(dir, outPath)
+	raw, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(raw)
+	if !strings.Contains(html, "启发式") || strings.Count(html, "RULE_NOTE") < 3 {
+		t.Fatalf("generated atlas should state the cohesion rule as a heuristic and use it in legend and inspector")
+	}
+}
