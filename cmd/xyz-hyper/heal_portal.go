@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	core "github.com/zxx820102-create/xyz-kernel/kernel"
+	"github.com/zxx820102-create/xyz-kernel/kernel/healing"
 )
 
 // HealingPortalServer wires Module #7 (Reality: 137.508° golden-angle light lattice + 16.18s breath +
@@ -69,6 +70,18 @@ func decodeHealJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+// rejectEthics 在写入前过 healing.EthicsCheck（和暖心页 kernel/care_weave.go 同一条约定）：
+// 命中医疗承诺类说法就回 422、沿用现有拒绝文字，不落盘、不登记。命中返回 true，调用方直接 return。
+func rejectEthics(w http.ResponseWriter, texts ...string) bool {
+	for _, t := range texts {
+		if err := healing.EthicsCheck(t); err != nil {
+			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+			return true
+		}
+	}
+	return false
+}
+
 func writeHealJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(v)
@@ -89,6 +102,9 @@ func (s *HealingPortalServer) handleConfirm(w http.ResponseWriter, r *http.Reque
 		HelperID string `json:"helper_id"`
 	}
 	if !decodeHealJSON(w, r, &req) {
+		return
+	}
+	if rejectEthics(w, req.HelperID) {
 		return
 	}
 	s.mu.Lock()
@@ -144,6 +160,9 @@ func (s *HealingPortalServer) handleOffer(w http.ResponseWriter, r *http.Request
 	}
 	if len(req.HelperID) > 64 || len(req.Tag) > 64 || req.Capacity > 1_000_000 {
 		http.Error(w, "too long", http.StatusBadRequest)
+		return
+	}
+	if rejectEthics(w, req.Tag, req.HelperID) {
 		return
 	}
 	s.mu.Lock()
@@ -261,6 +280,9 @@ func (s *HealingPortalServer) Handler() http.Handler {
 		text := strings.TrimSpace(req.Text)
 		if text == "" {
 			http.Error(w, "empty wish", http.StatusBadRequest)
+			return
+		}
+		if rejectEthics(w, text) {
 			return
 		}
 		s.mu.Lock()
