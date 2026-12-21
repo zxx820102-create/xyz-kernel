@@ -97,34 +97,51 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 	}
 	var all []record
 	filesRead, unsupported := 0, 0
+	var notes []string
 	for _, e := range entries {
 		// Hidden files such as .DS_Store belong to the system, not to the person.
 		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(e.Name()))
-		if ext != ".md" && ext != ".txt" && ext != ".jsonl" && ext != ".json" {
+		if ext != ".md" && ext != ".txt" && ext != ".jsonl" && ext != ".json" && ext != ".zip" {
 			unsupported++
 			continue
 		}
 		p := filepath.Join(srcDir, e.Name())
 		fi, err := e.Info()
-		if err != nil || fi.Size() <= 0 || fi.Size() > maxStudioImport {
+		if err != nil || fi.Size() <= 0 {
 			continue
 		}
-		raw, err := os.ReadFile(p)
-		if err != nil {
+		var rows []record
+		if ext == ".zip" {
+			// Read from disk: only conversations*.json is unzipped, so the zip itself can be large.
+			rows, err = parseExportZipFile(source, p, fi.Size())
+		} else if fi.Size() > maxExportJSON {
+			notes = append(notes, fmt.Sprintf("没存：%s 有 %d MB，超过一次能读的 %d MB；原文件没动。 / Skipped %s (%d MB): over the %d MB limit; your original is untouched.\n", e.Name(), fi.Size()>>20, maxExportJSON>>20, e.Name(), fi.Size()>>20, maxExportJSON>>20))
 			continue
+		} else {
+			var raw []byte
+			if raw, err = os.ReadFile(p); err == nil {
+				rows, err = parseDirectInput(source, e.Name(), raw)
+			}
 		}
-		rows, err := parseDirectInput(source, e.Name(), raw)
 		if errors.Is(err, errNotText) {
 			unsupported++
 		}
 		if err != nil {
+			if ext == ".zip" {
+				notes = append(notes, e.Name()+": "+err.Error()+"\n")
+			}
 			continue
 		}
 		filesRead++
 		all = append(all, rows...)
+	}
+	for _, n := range notes {
+		if _, err := io.WriteString(out, n); err != nil {
+			return err
+		}
 	}
 	if unsupported > 0 {
 		if _, err := fmt.Fprintf(out, "跳过了 %d 个不支持的文件（音频、图片等），它们没有存进来。 / Skipped %d unsupported file(s) such as audio or images; they were not saved.\n", unsupported, unsupported); err != nil {

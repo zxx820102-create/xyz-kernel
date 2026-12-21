@@ -81,6 +81,7 @@ const I18N = {
     stats: (v, t) => t + ' 条',
     sel: n => '已勾选 ' + n + ' 条',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
+    tooBig: n => '这个文件太大：Studio 一次最多收 ' + n + ' MB（zip 约 ' + Math.floor(n * 0.74) + ' MB），先没有存，原文件没动。怎么办：把它放进一个文件夹，在终端用 xyz-memory import-folder 导入（zip 可以直接放进去，不受这个限制；命令见 README）。',
     forgotten: (n, hits) => '这句已删除。库里还剩 ' + n + ' 条；再搜这句：' + hits + ' 条' + (hits ? '（别的来源里还存着一模一样的一句）' : '') + '。',
     cartOk: d => '验签通过并已热插拔卡带：' + d.name + '.xyz（' + d.nodes + ' 节点 / ' + d.edges + ' 边，Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + '）'
   },
@@ -159,6 +160,7 @@ const I18N = {
     stats: (v, t) => t + ' items',
     sel: n => n + ' selected',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
+    tooBig: n => 'This file is over the ' + n + ' MB Studio takes at once (about ' + Math.floor(n * 0.74) + ' MB for a zip). Nothing was saved and your original is untouched. Put it in a folder and import it in a terminal with xyz-memory import-folder (a zip can go in as is; see the README).',
     forgotten: (n, hits) => 'Deleted. ' + n + ' left in the vault; searching this sentence again finds ' + hits + (hits ? ' (an identical sentence is still stored from another source)' : '') + '.',
     cartOk: d => 'Verified & hot-plugged ' + d.name + '.xyz (' + d.nodes + ' nodes / ' + d.edges + ' edges, Merkle ' + String(d.root_merkle_hex || '').slice(0, 12) + ')'
   }

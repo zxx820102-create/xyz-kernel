@@ -282,6 +282,9 @@ func makeRecord(source, srcSHA, pos, role, text string) record {
 }
 
 func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
+	if isZip(raw) {
+		return parseExportZip(source, bytes.NewReader(raw), int64(len(raw)))
+	}
 	if looksNonText(raw) {
 		return nil, errNotText
 	}

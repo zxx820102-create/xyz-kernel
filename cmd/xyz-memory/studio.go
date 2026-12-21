@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,7 +21,7 @@ import (
 
 const (
 	studioCookieName = "xyz_memory_studio"
-	maxStudioImport  = 8 << 20
+	maxStudioImport  = 64 << 20
 	maxStudioForget  = 1 << 10
 	// 候选措辞
 	studioUnauthorized = "没有登录：请双击桌面上的图标重新打开；用命令行的，请用终端里打印的那个链接。\nNot signed in: double-click the desktop icon again; on the command line, use the link printed in the terminal."
@@ -157,12 +158,27 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			Source   string `json:"source"`
 			Filename string `json:"filename"`
 			Content  string `json:"content"`
+			// A zip is binary: the page sends it as base64, never as text.
+			ContentB64 string `json:"content_b64"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStudioImport)).Decode(&req); err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				http.Error(w, tooBigMessage(dir), http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		rows, err := parseDirectInput(req.Source, req.Filename, []byte(req.Content))
+		raw := []byte(req.Content)
+		if req.ContentB64 != "" {
+			var derr error
+			if raw, derr = base64.StdEncoding.DecodeString(req.ContentB64); derr != nil {
+				http.Error(w, "content_b64 不是有效的 base64，先没有存。 / content_b64 is not valid base64; nothing was saved.", http.StatusBadRequest)
+				return
+			}
+		}
+		rows, err := parseDirectInput(req.Source, req.Filename, raw)
 		if errors.Is(err, errNotText) {
 			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
 			return

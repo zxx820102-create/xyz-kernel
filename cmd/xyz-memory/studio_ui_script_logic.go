@@ -123,19 +123,21 @@ function updateBar() {
   $('bar').classList.toggle('show', selected.size > 0);
 }
 
-async function importPayload(filename, content) {
+const MAX_IMPORT_MB = 64;
+async function importPayload(filename, content, b64) {
   if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
   $('msg').textContent = '';
   const r = await fetch('/api/import', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({source: $('src').value, filename, content})
+    body: JSON.stringify(b64 ? {source: $('src').value, filename, content_b64: b64} : {source: $('src').value, filename, content})
   });
   if (r.status === 415) { $('msg').textContent = T().notText; return; }
+  if (r.status === 413) { $('msg').textContent = await r.text(); return; }
   if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
   const j = await r.json();
   $('msg').textContent = lang === 'zh'
-    ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）。这是一份副本，原件请别删。'
-    : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped). This is a copy; keep your original.';
+    ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）' + (j.enriched ? '，给 ' + j.enriched + ' 条旧记录补上了时间或标题' : '') + '。这是一份副本，原件请别删。'
+    : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '. This is a copy; keep your original.';
   $('note').value = '';
   doSearch();
 }
@@ -144,8 +146,21 @@ const mediaExt = /\.(wav|mp3|m4a|aac|amr|silk|ogg|oga|opus|flac|aiff?|caf|wma|we
 function isMedia(f) { return /^(audio|image|video)\//.test(f.type || '') || mediaExt.test(f.name || ''); }
 
 // Look at the file before reading it as text: audio read as text turns into garbage.
+// A zip is binary, so it goes up as base64 (in chunks: one big fromCharCode call overflows the stack).
+function toBase64(buf) {
+  const bytes = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 async function importFile(f) {
+  const isZip = /\.zip$/i.test(f.name || '') || /zip/.test(f.type || '');
   if (isMedia(f)) { $('msg').textContent = T().notText; return; }
+  if (isZip) {
+    if (f.size > MAX_IMPORT_MB * (1 << 20) * 0.74) { $('msg').textContent = T().tooBig(MAX_IMPORT_MB); return; }
+    importPayload(f.name, '', toBase64(await f.arrayBuffer()));
+    return;
+  }
+  if (f.size > MAX_IMPORT_MB * (1 << 20)) { $('msg').textContent = T().tooBig(MAX_IMPORT_MB); return; }
   importPayload(f.name, await f.text());
 }
 
