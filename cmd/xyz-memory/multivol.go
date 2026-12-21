@@ -99,57 +99,86 @@ func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string 
 	return filepath.Join(dir, fmt.Sprintf("%s-%09d.xyze", prefix, now.UTC().UnixNano()%1_000_000_000))
 }
 
+// ingestResult: Blocked counts records skipped because they were forgotten
+// (they are also in Skipped); Resaved lists forgotten IDs the owner saved again by hand.
+type ingestResult struct {
+	Added, Skipped, Written, Blocked int
+	Resaved                          []string
+}
+
+// ingestRecordsToDir is the batch path (import-dir, Studio file drop, wisdom):
+// a forgotten ID is never brought back by it.
 func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
+	res, err := ingestRecords(dir, key, incoming, perVol, false)
+	return res.Added, res.Skipped, res.Written, err
+}
+
+// ingestRecords saves incoming records. A forgotten ID is skipped unless
+// byHand: the owner typing the sentence again is a new, explicit choice, so it
+// is saved and its deletion receipt row is taken back first.
+func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool) (res ingestResult, err error) {
 	if perVol <= 0 || perVol > maxRecords {
 		perVol = maxRecords
 	}
 	if err = core.MkdirPrivate(dir); err != nil {
-		return 0, 0, 0, errPublish
+		return res, errPublish
 	}
-	existing, _, _, err := loadAllVolumeRecords(dir, key)
+	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
-		return 0, 0, 0, err
+		return res, err
 	}
-	var fresh []record
-	for _, r := range incoming {
-		if !r.valid() {
-			return 0, 0, 0, errFormat
-		}
-		if prev, exists := existing[r["id"]]; exists {
-			if !sameRecord(prev, r) {
-				return 0, 0, 0, errDirConflict
-			}
-			skipped++
-			continue
-		}
-		existing[r["id"]] = r
-		fresh = append(fresh, r)
-	}
-	if len(fresh) == 0 {
-		return 0, skipped, 0, nil
+	fresh, err := planIngest(snap, incoming, byHand, &res)
+	if err != nil {
+		return res, err
 	}
 	for start := 0; start < len(fresh); {
-		end := start + perVol
-		if end > len(fresh) {
-			end = len(fresh)
-		}
+		end := min(start+perVol, len(fresh))
 		raw, eErr := encodeRows(fresh[start:end])
 		for eErr != nil && end-start > 1 {
 			end = start + (end-start)/2
 			raw, eErr = encodeRows(fresh[start:end])
 		}
 		if eErr != nil {
-			return added, skipped, written, eErr
+			return res, eErr
 		}
 		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
 		if err = seal(volPath, key, raw); err != nil {
-			return added, skipped, written, err
+			return res, err
 		}
-		added += end - start
-		written++
+		res.Added += end - start
+		res.Written++
 		start = end
 	}
-	return added, skipped, written, nil
+	return res, nil
+}
+
+// planIngest decides which incoming records are new. It fills the counters in res.
+func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult) ([]record, error) {
+	existing := maps.Clone(snap.byID)
+	var fresh []record
+	for _, r := range incoming {
+		if !r.valid() {
+			return nil, errFormat
+		}
+		if snap.forgotten.has(r["id"]) {
+			if !byHand {
+				res.Skipped++
+				res.Blocked++
+				continue
+			}
+			res.Resaved = append(res.Resaved, r["id"])
+		}
+		if prev, exists := existing[r["id"]]; exists {
+			if !sameRecord(prev, r) {
+				return nil, errDirConflict
+			}
+			res.Skipped++
+			continue
+		}
+		existing[r["id"]] = r
+		fresh = append(fresh, r)
+	}
+	return fresh, nil
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {

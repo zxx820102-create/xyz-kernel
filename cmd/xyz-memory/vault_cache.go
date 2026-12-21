@@ -31,6 +31,7 @@ type vaultSnapshot struct {
 	// old copy) to those volume names. receiptErr: the receipt could not be read,
 	// so nothing was checked.
 	hidden     map[string][]string
+	forgotten  *forgottenSet
 	receiptErr bool
 	byID       map[string]record
 	volOf      map[string]string
@@ -147,14 +148,15 @@ func (e *cachedVaultEntry) matchesDisk(vols []string) bool {
 
 func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *forgottenSet) (*vaultSnapshot, error) {
 	snap := &vaultSnapshot{
-		hidden:   make(map[string][]string),
-		volCount: len(vols),
-		byID:     make(map[string]record),
-		volOf:    make(map[string]string),
-		bySource: make(map[string]int),
-		docFreq:  make(map[string]int),
-		docToks:  make(map[string]map[string]bool),
-		seq:      make(map[string]int),
+		hidden:    make(map[string][]string),
+		forgotten: forgotten,
+		volCount:  len(vols),
+		byID:      make(map[string]record),
+		volOf:     make(map[string]string),
+		bySource:  make(map[string]int),
+		docFreq:   make(map[string]int),
+		docToks:   make(map[string]map[string]bool),
+		seq:       make(map[string]int),
 	}
 	totalToks := 0
 	for _, vp := range vols {
