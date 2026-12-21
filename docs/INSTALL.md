@@ -16,7 +16,7 @@ Windows（PowerShell）：
 irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex
 ```
 
-开发者（装了 Go 1.22 或更新）：
+开发者（装了 Go 1.26 或更新）：
 
 ```sh
 go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
