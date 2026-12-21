@@ -59,9 +59,10 @@ type ArchiveRevision struct {
 // ContinuityRequest describes the known archive revisions for a single
 // conversation and an optional target line range to verify before acting.
 type ContinuityRequest struct {
-	ConversationID    string            `json:"conversation_id"`
-	RequestedStart    int               `json:"requested_start,omitempty"`
-	RequestedEnd      int               `json:"requested_end,omitempty"`
+	ConversationID string `json:"conversation_id"`
+	RequestedStart int    `json:"requested_start,omitempty"`
+	RequestedEnd   int    `json:"requested_end,omitempty"`
+	// HasNewerReference is set by the caller; the resolver does not detect it.
 	HasNewerReference bool              `json:"has_newer_reference,omitempty"`
 	Revisions         []ArchiveRevision `json:"revisions"`
 }
@@ -142,14 +143,15 @@ func ResolveContinuity(req ContinuityRequest) (ContinuityVerdict, error) {
 	latest := sorted[len(sorted)-1]
 	baseFacts := latestReadableFacts(sorted)
 	if !latest.Readable {
+		recheck := uniqueSorted(latest.PendingFields)
 		ref := latest.Archive
 		return ContinuityVerdict{
 			ConversationID: req.ConversationID,
 			Status:         ContinuityNeedsRecheck,
 			WinningArchive: &ref,
-			ConfirmedFacts: baseFacts,
-			RecheckFields:  uniqueSorted(latest.PendingFields),
-			Reason:         "newer correction is unreadable; preserve unchanged facts and recheck disputed fields",
+			ConfirmedFacts: withoutKeys(baseFacts, recheck),
+			RecheckFields:  recheck,
+			Reason:         "newer correction is unreadable; keep only facts it does not dispute, recheck the disputed fields",
 		}, nil
 	}
 	var rcPtr *RangeCheck
@@ -232,6 +234,21 @@ func latestReadableFacts(sorted []ArchiveRevision) map[string]string {
 		return nil
 	}
 	return merged
+}
+
+// withoutKeys returns a copy of facts without the given keys (nil when nothing is left).
+func withoutKeys(facts map[string]string, drop []string) map[string]string {
+	out := make(map[string]string, len(facts))
+	for k, v := range facts {
+		out[k] = v
+	}
+	for _, k := range drop {
+		delete(out, k)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func uniqueSorted(items []string) []string {

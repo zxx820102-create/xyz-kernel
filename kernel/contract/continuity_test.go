@@ -83,6 +83,9 @@ func TestResolveContinuityFourStates(t *testing.T) {
 	if v3.ConfirmedFacts["place"] != "North Gate" || !reflect.DeepEqual(v3.RecheckFields, []string{"time"}) {
 		t.Fatalf("state 3 facts/recheck wrong: %+v", v3)
 	}
+	if _, ok := v3.ConfirmedFacts["time"]; ok {
+		t.Fatalf("state 3 must not list the disputed field as confirmed: %+v", v3.ConfirmedFacts)
+	}
 
 	// 4. Owner cancelled -> cancelled even if older archive is re-supplied.
 	cancelled := ArchiveRevision{
@@ -97,6 +100,47 @@ func TestResolveContinuityFourStates(t *testing.T) {
 	})
 	if err != nil || v4.Status != ContinuityCancelled {
 		t.Fatalf("state 4 want cancelled, got %+v err=%v", v4, err)
+	}
+}
+
+// When every known fact is disputed, nothing is listed as confirmed.
+func TestResolveContinuityRecheckAllDisputedLeavesNoConfirmed(t *testing.T) {
+	v, err := ResolveContinuity(ContinuityRequest{
+		ConversationID: "c-all",
+		Revisions: []ArchiveRevision{
+			{Archive: ArchiveRef{ArchiveID: "o", TotalLines: 5}, Seq: 1, Readable: true, Facts: map[string]string{"time": "09:00"}},
+			{Archive: ArchiveRef{ArchiveID: "n", TotalLines: 6}, Seq: 2, Readable: false, PendingFields: []string{"time"}},
+		},
+	})
+	if err != nil || v.Status != ContinuityNeedsRecheck || v.ConfirmedFacts != nil {
+		t.Fatalf("want needs_recheck with no confirmed facts, got %+v err=%v", v, err)
+	}
+}
+
+// A cancel in the middle still wins when a later readable copy carries new facts.
+func TestResolveContinuityCancelInMiddleStaysCancelled(t *testing.T) {
+	mk := func(id string, seq int, cancelled bool, facts map[string]string) ArchiveRevision {
+		return ArchiveRevision{
+			Archive:   ArchiveRef{ArchiveID: id, TotalLines: 10 + seq},
+			Seq:       seq,
+			Readable:  true,
+			Cancelled: cancelled,
+			Facts:     facts,
+		}
+	}
+	v, err := ResolveContinuity(ContinuityRequest{
+		ConversationID: "c-mid",
+		Revisions: []ArchiveRevision{
+			mk("r1", 1, false, map[string]string{"a": "1"}),
+			mk("r2", 2, true, nil),
+			mk("r3", 3, false, map[string]string{"a": "2"}),
+		},
+	})
+	if err != nil || v.Status != ContinuityCancelled {
+		t.Fatalf("cancel in the middle want cancelled, got %+v err=%v", v, err)
+	}
+	if v.WinningArchive == nil || v.WinningArchive.ArchiveID != "r2" {
+		t.Fatalf("cancelled verdict should point at the cancelling copy r2: %+v", v.WinningArchive)
 	}
 }
 
