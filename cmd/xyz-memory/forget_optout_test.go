@@ -101,3 +101,26 @@ func TestForgetNoReceiptAfterInterruption(t *testing.T) {
 		}
 	}
 }
+
+// --no-receipt stays traceless, so it cannot list the volume it rewrote. The
+// confirmation must say what that costs, and only when the person chose it.
+func TestForgetNoReceiptSaysWhatItCannotCover(t *testing.T) {
+	f := newForgetFixture(t)
+	const zh, en = "也可能读出来", "may be read back"
+	if out := f.cli(t); strings.Contains(out, zh) || strings.Contains(out, en) {
+		t.Fatalf("plain preview carries the opt-out note: %q", out)
+	}
+	for name, out := range map[string]string{"preview": f.cli(t, "--no-receipt"), "result": f.cli(t, "--yes", "--no-receipt")} {
+		if !strings.Contains(out, zh) || !strings.Contains(out, en) {
+			t.Fatalf("%s lacks the note: %q", name, out)
+		}
+		for _, bad := range []string{"绝对", "永不", "百分之百", "absolutely", "never again", "100%"} {
+			if strings.Contains(out, bad) {
+				t.Fatalf("%s overpromises with %q", name, bad)
+			}
+		}
+	}
+	if strings.Count(studioScript, zh) != 1 || strings.Count(studioScript, en) != 1 || !strings.Contains(studioScript, "noReceipt ? T().noReceiptNote") {
+		t.Fatal("Studio confirmation lacks the note")
+	}
+}
