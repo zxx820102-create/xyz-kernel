@@ -119,7 +119,7 @@ func TestStudioLauncherStdoutNoToken(t *testing.T) {
 
 // RED P1-5: no overclaims anywhere in Studio copy (PLAN: no "encrypted" before audit).
 func TestStudioCopyNoOverclaim(t *testing.T) {
-	all := strings.ToLower(studioHTML + studioUnauthorized + launcherReady + launcherReused + launcherOpenFailed + launcherNeedBeta)
+	all := strings.ToLower(studioHTML + studioUnauthorizedText() + launcherReady + launcherReused + launcherOpenFailed + launcherNeedBeta)
 	for _, w := range []string{"加密", "aes-", "永不", "永远", "绝对", "零上传", "零泄露", "0 b 上传", "0 b uploaded", "安全交接", "safe handoff",
 		"100% ", "已自动遮蔽", "无法解密", "encrypt", "never leave", "never upload", "zero-upload", "absolutely", "forever",
 		"复活", "resurrect", "治愈", "治疗", "疗效", "治病", " cure"} {

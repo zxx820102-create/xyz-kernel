@@ -186,7 +186,7 @@ func TestForgetConcurrent(t *testing.T) {
 		t.Fatalf("concurrent forget: %v, %v", e1, e2)
 	}
 	snap, err := defaultVaultCache.snapshot(f.dir, f.key)
-	if err != nil || len(snap.byID) != 1 || !sameRecord(snap.byID[f.rows[2]["id"]], f.rows[2]) {
+	if err != nil || len(snap.byID) != 1 || !maps.Equal(snap.byID[f.rows[2]["id"]], f.rows[2]) {
 		t.Fatal("lost update")
 	}
 	b, err := openMemory(filepath.Join(f.dir, "forget-receipts.xyze"), f.key)
