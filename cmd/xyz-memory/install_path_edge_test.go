@@ -81,4 +81,17 @@ func TestInstallWritesPathEdges(t *testing.T) {
 			t.Fatalf("fish users need a fish command:\n%s", out)
 		}
 	})
+	// 复核 N6：tcsh/csh 不读 ~/.profile，写进去再说「新开窗口直接打」就是说假话；改为只打印它们认的写法。
+	for _, sh := range []string{"/bin/tcsh", "/bin/csh"} {
+		t.Run(sh+" is never promised a working PATH from ~/.profile", func(t *testing.T) {
+			e := pthNew(t, sh)
+			out := e.install(t)
+			if _, err := os.Lstat(filepath.Join(e.home, ".profile")); !os.IsNotExist(err) {
+				t.Fatalf("~/.profile written for a shell that does not read it: %v", err)
+			}
+			if !strings.Contains(out, "set path = (") || strings.Contains(out, "export PATH=") || strings.Contains(out, "已把 PATH 写进") {
+				t.Fatalf("csh users need a csh command and no false promise:\n%s", out)
+			}
+		})
+	}
 }
