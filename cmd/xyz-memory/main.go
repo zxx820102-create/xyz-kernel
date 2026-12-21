@@ -185,6 +185,9 @@ func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
 	}
 	if o.command != "import" {
 		rows = dropForgotten(o.in, key, rows)
+		if o.command == "merge" {
+			rows = dropForgottenForOut(o.out, o.in, key, rows)
+		}
 	}
 	if o.command == "import" {
 		if len(rows) == 0 {

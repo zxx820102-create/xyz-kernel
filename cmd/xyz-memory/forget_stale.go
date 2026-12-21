@@ -112,7 +112,21 @@ func readableIn(dir string, key [32]byte, id string) bool {
 // dropForgotten applies the receipts of the folder holding a capsule file, so
 // show/list/find on an old volume inside the vault folder agree with the vault.
 func dropForgotten(path string, key [32]byte, rows []record) []record {
-	dir := filepath.Dir(path)
+	return dropForgottenAt(filepath.Dir(path), path, key, rows)
+}
+
+// dropForgottenForOut also applies the folder that merge --out lands in: a
+// copy from outside must not bring a forgotten record into the vault.
+func dropForgottenForOut(out, path string, key [32]byte, rows []record) []record {
+	if dir := filepath.Dir(out); filepath.Clean(dir) != filepath.Clean(filepath.Dir(path)) {
+		return dropForgottenAt(dir, path, key, rows)
+	}
+	return rows
+}
+
+// dropForgottenAt checks the byte fingerprint of the file at path against the
+// receipts of dir.
+func dropForgottenAt(dir, path string, key [32]byte, rows []record) []record {
 	if receiptStamp(dir) == [3]os.FileInfo{} {
 		return rows
 	}
