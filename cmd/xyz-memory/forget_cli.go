@@ -40,7 +40,8 @@ func receiptResultText(match bool) string {
 	return "没有找到这条 ID 的删除回执。 / No deletion receipt for this ID.\n"
 }
 
-// Accept a full ID only. A display prefix is not a stable deletion target.
+// The ID is a full 64-character ID, or the first 8 or more characters search shows (id:...).
+// A prefix is resolved against the vault in runForget and counts only when exactly one record has it.
 func parseForget(args []string) (options, error) {
 	o := options{command: "forget"}
 	for len(args) > 0 {
@@ -63,8 +64,8 @@ func parseForget(args []string) (options, error) {
 				o.dir = args[0]
 			}
 			args = args[1:]
-		case o.id == "" && digest.MatchString(arg):
-			o.id = arg
+		case o.id == "" && isIDRef(arg):
+			o.id = normalizeIDRef(arg)
 		default:
 			return options{}, errUsage
 		}
@@ -94,6 +95,20 @@ func previewCaveat(o options) string {
 }
 
 func runForget(o options, key [32]byte, out io.Writer) error {
+	if !o.verifyReceipt && len(o.id) < 64 {
+		snap, err := defaultVaultCache.snapshot(o.dir, key)
+		if err != nil {
+			return err
+		}
+		id, proceed, err := resolveForgetRef(snap, o, out)
+		if !proceed {
+			return err
+		}
+		o.id = id
+		if o.yes {
+			fmt.Fprintf(out, "对上的完整 ID：%s\n", id)
+		}
+	}
 	if o.verifyReceipt {
 		match, err := verifyForgetReceipt(o.dir, key, o.id)
 		if err != nil {
@@ -108,7 +123,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 			return err
 		}
 		if r := snap.byID[o.id]; r != nil {
-			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n%s", o.id, r["source"], r["role"], forgetWarning, previewCaveat(o)); err != nil {
+			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s%s\n%s", o.id, termSafe(r["source"], false), r["role"], forgetHead(r, o.outTTY), forgetWarning, previewCaveat(o)); err != nil {
 				return err
 			}
 			return errForgetPending

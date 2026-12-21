@@ -146,7 +146,7 @@ func commandHelp(cmd string) string {
 type options struct {
 	forgetOptions
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos, text string
-	noOpen, yes, verifyReceipt, fixedPort                                            bool
+	noOpen, yes, verifyReceipt, fixedPort, outTTY                                    bool
 	sa                                                                               searchArgs
 }
 
@@ -317,6 +317,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	if err != nil {
 		return err
 	}
+	o.outTTY = outTTY
 	if o.command == "--version" {
 		info, ok := debug.ReadBuildInfo()
 		if !ok {
