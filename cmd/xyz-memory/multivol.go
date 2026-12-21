@@ -345,10 +345,6 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 	return []record{makeRecord(source, srcSHA, "file:"+filename, "note", text)}, nil
 }
 
-func sameRecord(a, b record) bool {
-	return maps.Equal(a, b)
-}
-
 // mergeRecords is the one conflict rule for two copies of the same id: the six
 // fixed fields must be equal, and an optional key present in both must agree.
 // The result carries every key either copy has, so a later import of the same
