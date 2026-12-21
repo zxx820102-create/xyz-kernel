@@ -114,6 +114,7 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 	for k, v := range snap.bySource {
 		res.BySource[k] = v
 	}
+	res.noteHidden(snap)
 	if o.Around != "" {
 		return o.aroundResult(snap, res)
 	}

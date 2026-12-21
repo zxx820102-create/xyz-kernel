@@ -192,6 +192,8 @@ func execSearch(o options, out io.Writer) error {
 	if newKey {
 		b.WriteString(newKeyNotice(o.key))
 	}
-	_, err = io.WriteString(out, b.String())
+	if _, err = io.WriteString(out, b.String()); err == nil {
+		warn(res.terminalNotice(vaultRef{key: o.key, dir: o.dir}))
+	}
 	return err
 }

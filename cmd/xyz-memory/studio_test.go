@@ -311,7 +311,7 @@ func TestStudioHTTPFlowAndLoopbackGuard(t *testing.T) {
 	if _, err := buildHandoffExcerpt(vaultDir, wrongKey, []string{sr.Matches[0].ID}); err == nil {
 		t.Fatalf("expected wrong-key excerpt error")
 	}
-	if err := runStatsDir(vaultDir, wrongKey, &out); err == nil {
+	if err := runStatsDir(vaultRef{dir: vaultDir}, wrongKey, &out); err == nil {
 		t.Fatalf("expected wrong-key stats-dir error")
 	}
 	if _, _, _, err := ingestRecordsToDir(vaultDir, wrongKey, []record{plainNote}, 0); err == nil {

@@ -45,6 +45,10 @@ type vaultSearchResult struct {
 	Matches  []vaultSearchItem `json:"matches"`
 	Matched  int               `json:"matched,omitempty"` // matches before the limit cut
 	Undated  int               `json:"undated,omitempty"` // matches left out of a date window: volume has no time
+	// Old volumes holding forgotten records (never shown), and whether the
+	// receipt could not be read, which skips the check.
+	Hidden             []hiddenVol `json:"hidden_volumes,omitempty"`
+	ReceiptsUnreadable bool        `json:"receipts_unreadable,omitempty"`
 }
 
 func listVaultVolumes(dir string) ([]string, error) {
@@ -155,12 +159,14 @@ func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
 	}
 	bySource := make(map[string]int, len(snap.bySource))
 	maps.Copy(bySource, snap.bySource)
-	return vaultSearchResult{
+	res := vaultSearchResult{
 		Volumes:  snap.volCount,
 		Total:    len(snap.byID),
 		BySource: bySource,
 		Matches:  []vaultSearchItem{},
-	}, nil
+	}
+	res.noteHidden(snap)
+	return res, nil
 }
 
 func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit int) (vaultSearchResult, error) {
@@ -179,6 +185,7 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 		BySource: bySource,
 		Matches:  []vaultSearchItem{},
 	}
+	res.noteHidden(snap)
 	q := strings.ToLower(strings.TrimSpace(query))
 	sf := strings.TrimSpace(sourceFilter)
 	qToks := tokenizeLocal(q)
@@ -337,11 +344,13 @@ func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) erro
 	return err
 }
 
-func runStatsDir(dir string, key [32]byte, out io.Writer) error {
-	res, err := vaultStatsDir(dir, key)
+func runStatsDir(ref vaultRef, key [32]byte, out io.Writer) error {
+	res, err := vaultStatsDir(ref.dir, key)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total)
+	if _, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total); err == nil {
+		warn(res.terminalNotice(ref))
+	}
 	return err
 }

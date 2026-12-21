@@ -14,7 +14,7 @@ func warn(s string) {
 }
 
 // 候选措辞，待 Zack 定。
-const receiptUnreadableNotice = "删除回执读不出来，没法核对有没有已忘记的内容，这次按原样读。 / The deletion receipt could not be read, so forgotten content was not checked and everything is read as it is.\n"
+const receiptUnreadableNotice = "删除回执（forget-receipts.xyze）读不出来，没法核对有没有已忘记的内容，这次按原样读。 / The deletion receipt (forget-receipts.xyze) could not be read, so forgotten content was not checked and everything is read as it is.\n"
 
 // dropForgotten applies the receipts of each folder named (the folder holding
 // the capsule file, and for merge the folder the result lands in) to rows read

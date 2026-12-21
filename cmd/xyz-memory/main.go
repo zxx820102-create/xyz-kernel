@@ -273,7 +273,7 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	case "import-folder":
 		return importFolderToDir(o.dir, o.from, o.source, key, out)
 	case "stats-dir":
-		return runStatsDir(o.dir, key, out)
+		return runStatsDir(vaultRef{key: o.key, dir: o.dir}, key, out)
 	case "scan-garbled":
 		return runScanGarbled(o.dir, key, out)
 	case "studio":
