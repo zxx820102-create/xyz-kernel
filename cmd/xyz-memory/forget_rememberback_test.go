@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,6 +118,47 @@ func TestForgetAgainAfterHandSaveStillHidesEarlierCopy(t *testing.T) {
 		res, err := searchVaultDir(f.dir, f.key, "note to forget", "", 50)
 		if err != nil || len(res.Matches) != 0 || len(res.StaleVolumes) != 1 {
 			t.Fatalf("older=%v an earlier copy came back after forget, save, forget: %+v %v", older, res, err)
+		}
+	}
+}
+
+// The Studio note box is the owner typing; a dropped file is a bulk path. Only
+// the note box (by_hand) brings a forgotten sentence back, and says so.
+func TestStudioImportByHandSavesForgottenNote(t *testing.T) {
+	f := newForgetFixture(t)
+	out, err := runOut(t, "remember", "--key", f.keyPath, "--dir", f.dir, "a", "studio", "note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := forgetRecord(f.dir, f.key, strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:])); err != nil {
+		t.Fatal(err)
+	}
+	h := newStudioHandler(f.dir, f.key, "test-token")
+	post := func(extra string) string {
+		r := httptest.NewRequest("POST", "http://127.0.0.1/api/import", strings.NewReader(`{"source":"text","filename":"note.md","content":"a studio note"`+extra+"}"))
+		r.AddCookie(&http.Cookie{Name: studioCookieName, Value: "test-token"})
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("import: %d %s", w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if got := post(""); !strings.Contains(got, `"added":0`) || !strings.Contains(got, `"blocked_forgotten":1`) || strings.Contains(got, "resaved") {
+		t.Fatalf("a dropped file brought it back: %s", got)
+	}
+	if got := post(`,"by_hand":true`); !strings.Contains(got, `"added":1`) || !strings.Contains(got, `"resaved":1`) {
+		t.Fatalf("the note box did not save it again: %s", got)
+	}
+	if res, err := searchVaultDir(f.dir, f.key, "studio note", "", 50); err != nil || len(res.Matches) != 1 {
+		t.Fatalf("saved note: %+v %v", res, err)
+	}
+	// 候选措辞，待 Zack 定：页面里要有这两句，并且只从笔记框发 by_hand。
+	for _, want := range []string{"by_hand", "这句之前忘掉过，现在按你的意思重新记下", "You had forgotten this one before", "blocked_forgotten"} {
+		if !strings.Contains(studioScript, want) {
+			t.Fatalf("Studio script lacks %q", want)
 		}
 	}
 }
