@@ -46,7 +46,7 @@ func buildHeirloomCards(shares [3]string) []heirloomCard {
 
 func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodPost, token) {
+		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOrigin(w, r) {
 			return
 		}
 		shares, err := splitKey2Of3(key)
@@ -71,7 +71,7 @@ func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 
 func handleStudioKeyVerifyRecovery(key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodPost, token) {
+		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOrigin(w, r) {
 			return
 		}
 		var req struct {
