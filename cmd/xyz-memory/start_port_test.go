@@ -134,7 +134,9 @@ func TestExplicitPortRerunReusesRunningStudio(t *testing.T) {
 	port := strconv.Itoa(probe.Addr().(*net.TCPAddr).Port)
 	probe.Close()
 	out := &lockedBuf{}
-	go func() { _ = run([]string{"start", "--no-open", "--port", port}, strings.NewReader(""), out, false, false) }()
+	go func() {
+		_ = run([]string{"start", "--no-open", "--port", port}, strings.NewReader(""), out, false, false)
+	}()
 	up := false
 	for i := 0; i < 60 && !up; i++ {
 		if resp, err := http.Get("http://127.0.0.1:" + port + "/"); err == nil {

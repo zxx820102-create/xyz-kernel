@@ -248,7 +248,7 @@ func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) err
 		return serveMCP(vd, k, cosmosPath, stdin, out)
 	}
 	autoOpen := shouldAutoOpen(outTTY, o.noOpen)
-	if o.listen == "" && tryReuseRunningStudio(vd, out, autoOpen) {
+	if (o.listen == "" && tryReuseRunningStudio(vd, out, autoOpen)) || (o.fixedPort && tryReuseOnPort(vd, o.listen, out, autoOpen)) {
 		return nil
 	}
 	if !launchMode() {
