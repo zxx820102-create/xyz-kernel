@@ -222,16 +222,28 @@ func TestForgetResurrectedVolumeLegacyReceipt(t *testing.T) {
 	assertStaysForgotten(t, f, gone)
 }
 
-// Importing the same export again is an explicit save, as on main.
-func TestForgetThenReimportComesBack(t *testing.T) {
+// Importing an export again is a bulk path, not the owner saying the sentence
+// again: forgotten records stay out (this build's and older builds'), and the
+// hint says how to bring one back by hand. stdout stays parseable.
+func TestForgetThenReimportStaysBlocked(t *testing.T) {
 	f := newForgetFixture(t)
+	forgetLikeOlderBuild(t, f, f.rows[0]["id"])
 	f.cli(t, "--yes")
-	added, skipped, _, err := ingestRecordsToDir(f.dir, f.key, f.rows, 3)
-	if err != nil || added != 1 || skipped != 2 {
-		t.Fatalf("re-import: added=%d skipped=%d %v", added, skipped, err)
+	enc, err := encodeRows(f.rows)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if res, err := searchVaultDir(f.dir, f.key, f.rows[1]["text"], "", 50); err != nil || res.Total != 3 || len(res.Matches) != 1 {
-		t.Fatalf("re-imported record: %+v %v", res, err)
+	warn := captureWarn(t)
+	var out bytes.Buffer
+	if err := run([]string{"import-dir", "--key", f.keyPath, "--dir", f.dir}, bytes.NewReader(enc), &out, false, false); err != nil {
+		t.Fatal(err)
+	}
+	// 候选措辞，待 Zack 定。
+	if out.String() != "added=0 skipped=3 volumes_written=0\n" || !strings.Contains(warn.String(), "xyz-memory remember") {
+		t.Fatalf("re-import: %q warn=%q", out.String(), warn.String())
+	}
+	if res, err := searchVaultDir(f.dir, f.key, "", "", 50); err != nil || res.Total != 1 {
+		t.Fatalf("re-imported records came back: %+v %v", res, err)
 	}
 }
 
