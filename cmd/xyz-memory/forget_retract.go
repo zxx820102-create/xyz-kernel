@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
 // markUnlisted records IDs whose earlier copies no list names (see forgetVolumes).
@@ -54,50 +56,74 @@ func retractForget(dir string, key [32]byte, ids []string) error {
 			return err
 		}
 	}
+	idTags, legacyTags := retractTags(key, ids)
 	cur, old := filepath.Join(dir, forgetReceiptFile), filepath.Join(dir, legacyReceiptFile)
 	_, curErr := os.Lstat(cur)
 	legacy := os.IsNotExist(curErr)
-	idTags, legacyTags := map[string]bool{}, map[string]bool{}
+	target, keep := cur, keptRows
+	if legacy {
+		target, keep = old, keptLegacyLines
+	}
+	buf, kept, err := keep(target, key, rows, idTags, legacyTags)
+	if err != nil || kept == len(rows) {
+		return err
+	}
+	if kept == 0 {
+		if os.Remove(target) != nil {
+			return errPublish
+		}
+		return syncVaultDir(dir)
+	}
+	return replaceReceipt(dir, key, target, buf, legacy)
+}
+
+func retractTags(key [32]byte, ids []string) (idTags, legacyTags map[string]bool) {
+	idTags, legacyTags = map[string]bool{}, map[string]bool{}
 	for _, id := range ids {
 		sum := sha256.Sum256([]byte(id))
 		idTags[receiptTag(key, "id", id)] = true
 		legacyTags[receiptTag(key, "legacy", hex.EncodeToString(sum[:]))] = true
 	}
-	var buf bytes.Buffer
-	kept := 0
-	if legacy {
-		data, err := os.ReadFile(old)
-		if err != nil {
-			return errPrivate
+	return idTags, legacyTags
+}
+
+// keptRows re-encodes the current receipt without the retracted rows.
+func keptRows(_ string, _ [32]byte, rows []forgetReceipt, idTags, legacyTags map[string]bool) (buf []byte, kept int, err error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	for _, row := range rows {
+		if idTags[row.IDMAC] || legacyTags[row.LegacyMAC] {
+			continue
 		}
-		for _, line := range bytes.SplitAfter(data, []byte("\n")) {
-			row, err := decodeReceipt(bytes.TrimSuffix(line, []byte("\n")), key, true)
-			if len(line) > 0 && (err != nil || !legacyTags[row.LegacyMAC]) {
-				buf.Write(line)
-				kept++
-			}
+		if enc.Encode(row) != nil || b.Len() > maxJSON {
+			return nil, 0, errPublish
 		}
-	} else {
-		enc := json.NewEncoder(&buf)
-		for _, row := range rows {
-			if idTags[row.IDMAC] || legacyTags[row.LegacyMAC] {
-				continue
-			}
-			if enc.Encode(row) != nil || buf.Len() > maxJSON {
-				return errPublish
-			}
+		kept++
+	}
+	return b.Bytes(), kept, nil
+}
+
+// keptLegacyLines keeps the plaintext log's own lines, which cannot be rebuilt from rows.
+func keptLegacyLines(path string, key [32]byte, _ []forgetReceipt, _, legacyTags map[string]bool) (buf []byte, kept int, err error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, 0, errPrivate
+	}
+	var b bytes.Buffer
+	for _, line := range bytes.SplitAfter(data, []byte("\n")) {
+		row, err := decodeReceipt(bytes.TrimSuffix(line, []byte("\n")), key, true)
+		if len(line) > 0 && (err != nil || !legacyTags[row.LegacyMAC]) {
+			b.Write(line)
 			kept++
 		}
 	}
-	if kept == len(rows) {
-		return nil
-	}
-	target := cur
+	return b.Bytes(), kept, nil
+}
+
+// replaceReceipt publishes the new receipt with one rename.
+func replaceReceipt(dir string, key [32]byte, target string, buf []byte, legacy bool) error {
 	if legacy {
-		target = old
-	}
-	if kept == 0 {
-		if err := os.Remove(target); err != nil {
+		if core.AtomicWriteFile(target, buf, 0o600) != nil {
 			return errPublish
 		}
 		return syncVaultDir(dir)
@@ -108,15 +134,7 @@ func retractForget(dir string, key [32]byte, ids []string) error {
 	}
 	defer os.RemoveAll(tmp)
 	staged := filepath.Join(tmp, filepath.Base(target))
-	if legacy {
-		err = os.WriteFile(staged, buf.Bytes(), 0o600)
-	} else {
-		err = seal(staged, key, buf.Bytes())
-	}
-	if err != nil {
-		return errPublish
-	}
-	if os.Rename(staged, target) != nil {
+	if seal(staged, key, buf) != nil || os.Rename(staged, target) != nil {
 		return errPublish
 	}
 	return syncVaultDir(dir)
