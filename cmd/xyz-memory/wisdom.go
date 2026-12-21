@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -124,6 +125,24 @@ func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note 
 	return rows, "", err
 }
 
+// kindCounts lists the sources found, like "chatgpt:3,text:1", in name order.
+func kindCounts(rows []record) string {
+	n := map[string]int{}
+	for _, r := range rows {
+		n[r["source"]]++
+	}
+	names := make([]string, 0, len(n))
+	for k := range n {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	parts := make([]string, len(names))
+	for i, k := range names {
+		parts[i] = fmt.Sprintf("%s:%d", k, n[k])
+	}
+	return strings.Join(parts, ",")
+}
+
 // readFolderEntries reads every supported file in one folder listing; notes say which were left out and why.
 func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []record, notes []string, filesRead, unsupported int) {
 	for _, e := range entries {
@@ -176,7 +195,7 @@ func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io
 	if err != nil {
 		return err
 	}
-	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d", filesRead, res.Added, res.Skipped, res.Written, unsupported); err != nil {
+	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d recognised=%s", filesRead, res.Added, res.Skipped, res.Written, unsupported, kindCounts(all)); err != nil {
 		return err
 	}
 	if res.Enriched > 0 {
