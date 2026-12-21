@@ -37,6 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 **下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。
 
+- 提示「command not found（找不到命令）」时，直接运行完整路径：`~/.local/bin/xyz-memory start`。
 - 每次启动的链接都会换新，上次的旧链接作废。
 - 这个终端窗口要一直开着，关掉它记忆室就停了；想固定端口：`start --port 数字`。
 

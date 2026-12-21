@@ -39,6 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 **下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。
 
+- 提示「command not found（找不到命令）」时，直接运行完整路径：`~/.local/bin/xyz-memory start`。
 - 每次启动的链接都会换新，上次的旧链接作废。
 - 这个终端窗口要一直开着，关掉它记忆室就停了；想固定端口：`start --port 数字`。
 
@@ -59,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 This is a pre-release (alpha). Do not keep your only copy here. It is not a medical product.
 
-**Install (macOS on Apple silicon or Intel / Linux x86_64; Linux ARM64 from v1.0.0-alpha.5)**: three steps. 1) Open a terminal (macOS: press ⌘+Space, type Terminal, press Enter). 2) Paste the one-line command above and press Enter: it downloads the newest release (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. 3) When you see `Verified & installed`, run the last command it prints (like `~/.local/bin/xyz-memory start`). If that directory is not on your PATH, the installer appends two marked lines to your shell file (`~/.zshrc`; `~/.bashrc` or `~/.bash_profile` for bash; `~/.profile` otherwise), keeps a backup and tells you how to undo it; set `XYZ_NO_MODIFY_PATH=1` to stop it. The first run creates your key: open a second terminal window and back it up with `key-split` right away. Next time, open a terminal and run `xyz start` again (or `xyz-memory start`): every start prints a new link and the old link stops working; keep that window open, because closing it stops Studio. On Windows, download the .exe below. Versions, an existing file at the same path, another install directory and the short name `xyz` are in [docs/INSTALL.md](docs/INSTALL.md).
+**Install (macOS on Apple silicon or Intel / Linux x86_64; Linux ARM64 from v1.0.0-alpha.5)**: three steps. 1) Open a terminal (macOS: press ⌘+Space, type Terminal, press Enter). 2) Paste the one-line command above and press Enter: it downloads the newest release (pre-releases included), checks its SHA-256 and installs `~/.local/bin/xyz-memory`. 3) When you see `Verified & installed`, run the last command it prints (like `~/.local/bin/xyz-memory start`). If that directory is not on your PATH, the installer appends two marked lines to your shell file (`~/.zshrc`; `~/.bashrc` or `~/.bash_profile` for bash; `~/.profile` otherwise), keeps a backup and tells you how to undo it; set `XYZ_NO_MODIFY_PATH=1` to stop it. The first run creates your key: open a second terminal window and back it up with `key-split` right away. Next time, open a terminal and run `xyz start` again (or `xyz-memory start`; if the shell says command not found, run `~/.local/bin/xyz-memory start`): every start prints a new link and the old link stops working; keep that window open, because closing it stops Studio. On Windows, download the .exe below. Versions, an existing file at the same path, another install directory and the short name `xyz` are in [docs/INSTALL.md](docs/INSTALL.md).
 
 **Names**: XYZ is the open-source kernel and file format, for developers and AI agents; 星际疗愈 is the app and website for people. The repository `xyz-kernel` and the command `xyz-memory` keep their names; from v1.0.0-alpha.5 there is also the short name `xyz` for the same program.
 
