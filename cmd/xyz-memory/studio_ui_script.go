@@ -22,7 +22,7 @@ const I18N = {
     copyAICfg: '复制 MCP 配置 JSON',
     tip: '备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。',
     keyWiz: '2-of-3 备份向导',
-    keyWizTitle: '2-of-3 恢复份额与演练（份额只显示在这一页，请抄在纸上分开放）',
+    keyWizTitle: '2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）',
     genShares: '生成 3 份恢复份额',
     verifyShares: '验证能否恢复钥匙',
     dismiss: '知道了',
@@ -74,6 +74,7 @@ const I18N = {
     copy: '复制选中的内容',
     wisdom: '复制成经验摘要',
     failed: '复制成避坑摘要',
+    experience: '复制成经验卡（表格）',
     clear: '取消勾选',
     forgetOne: s => '忘记这条：' + s,
     forgetAsk: s => '要忘记的是这一条：「' + s + '」\n\n',
@@ -107,7 +108,7 @@ const I18N = {
     copyAICfg: 'Copy MCP Config JSON',
     tip: 'Back up your key: if the key is lost, nothing here can be opened. The wizard on the right writes out 3 recovery shares (old format; copy them again after an upgrade).',
     keyWiz: '2-of-3 Backup Wizard',
-    keyWizTitle: '2-of-3 Recovery Shares & Drill (shown only on this page; write them on paper and keep them apart)',
+    keyWizTitle: '2-of-3 Recovery Shares & Drill (shares are blurred against onlookers; click, tap or hover one to show it, write them on paper and keep them apart; shown only on this page)',
     genShares: 'Generate 3 Shares',
     verifyShares: 'Verify Recovery',
     dismiss: 'Got it',
@@ -159,6 +160,7 @@ const I18N = {
     copy: 'Copy selected',
     wisdom: 'Copy as lesson summary',
     failed: 'Copy as pitfall summary',
+    experience: 'Copy as experience card (table)',
     clear: 'Clear selection',
     forgetOne: s => 'Forget: ' + s,
     forgetAsk: s => 'You are about to forget: "' + s + '"\n\n',
@@ -240,6 +242,7 @@ function applyLang() {
   $('copyBtn').textContent = t.copy;
   $('wisdomBtn').textContent = t.wisdom;
   $('failedBtn').textContent = t.failed;
+  $('experienceBtn').textContent = t.experience;
   $('clearBtn').textContent = t.clear;
   updateBar();
 }

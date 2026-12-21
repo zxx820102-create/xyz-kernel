@@ -77,6 +77,10 @@ jobs:
           go test -race -count=1 -timeout 10m -cover ./... 2>&1 | tee bin/xyz-kernel-cov.out
           python3 scripts/covcheck.py bin/xyz-kernel-cov.out coverage.baseline
 
+      - name: Desktop bundle packaging tests (launcher targets exist in each zip)
+        shell: bash
+        run: python3 -I -S scripts/test_package_desktop.py
+
       - name: Dead-code ratchet (unreachable functions may only shrink; SKIP if Go proxy unavailable)
         if: runner.os == 'Linux'
         shell: bash
@@ -122,6 +126,7 @@ jobs:
           rustc -O verifiers/rust/verify_xyz_v2.rs -o "bin/xyz-verify-rust${EXT}"
           "./bin/xyz-verify-rust${EXT}" bin/ci-kernel-v2.xyz
           python3 -B verifiers/tamper_parity.py
+          python3 -B scripts/test_friction_card.py
 
       - name: Memory-survival cartridge (pack, Go + Python verify, chain check, README commands)
         shell: bash

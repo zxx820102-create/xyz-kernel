@@ -205,6 +205,7 @@ $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制。发给别人之前，请自己再看一遍。', 'Copied. Read it over yourself before sending it to anyone.');
 $('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制。会尽量遮掉邮箱、路径、电话、密钥，发出去之前请自己再看一遍。', 'Copied. Emails, paths, phone numbers and keys are masked where found; read it over before sending.');
 $('failedBtn').onclick = () => copyEndpoint('/api/failed-lesson', '已复制避坑摘要（带证伪模板）。发出去之前请自己再看一遍。', 'Copied pitfall summary (with a falsification template). Read it over before sending.');
+$('experienceBtn').onclick = () => copyEndpoint('/api/experience-card', '已复制经验卡。只遮掉了邮箱、路径、电话、证件和卡号、密码和密钥这几类；人名、地址等认不出来，原句那一列留空。发出去之前请自己逐字看一遍。', 'Copied the experience card. Only emails, paths, phone numbers, ID and card numbers, passwords and keys are masked; names and addresses are not recognised, and the quote column is left empty. Read every word before sending it.');
 $('betaAckBtn').onclick = () => { betaAck = true; $('betaAckBtn').hidden = true; $('msg').textContent = T().betaOk; $('note').focus(); };
 $('moreBtn').onclick = () => {
   const open = $('moreBtn').getAttribute('aria-expanded') !== 'true';
@@ -286,7 +287,7 @@ $('genSharesBtn').onclick = async () => {
   const r = await fetch('/api/key/split', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
   if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
-  (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
+  (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.tabIndex = 0; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
   $('keyWizMsg').textContent = lang === 'zh' ? '请把 3 份分别抄下来放在不同地方：任意 2 份能恢复钥匙，只有 1 份恢复不了。' : 'Store these 3 shares in separate places: any 2 recover your key; 1 alone cannot.';
 };
 $('verifySharesBtn').onclick = async () => {

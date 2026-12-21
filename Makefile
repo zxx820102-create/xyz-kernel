@@ -130,6 +130,7 @@ verify-all: test build
 	rustc -O verifiers/rust/verify_xyz_v2.rs -o bin/xyz-verify-rust
 	./bin/xyz-verify-rust bin/check-v2.xyz
 	python3 -B verifiers/tamper_parity.py bin/check-v2.xyz ./$(BINARY) verifiers/python/verify_xyz_v2.py ./bin/xyz-verify-rust
+	python3 -B scripts/test_friction_card.py
 
 .PHONY: cosmos-status
 cosmos-status: build
