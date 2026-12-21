@@ -37,7 +37,7 @@ const liveEvolutionLensOverlayHTML = `<style>
     const btn = document.createElement('button');
     btn.className = 'liveBtn';
     btn.id = 'btnEvoLens';
-    btn.textContent = '🌌 经验卡与进化闭环';
+    btn.textContent = '🌌 经验卡与决策记录';
     btn.onclick = async () => {
       setLens(!lensOn);
       if (!lensOn) return;
