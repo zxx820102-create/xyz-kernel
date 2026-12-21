@@ -161,8 +161,9 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol) (*vaultSnaps
 	return snap, nil
 }
 
-// orderConversationsByTime puts the records of one conversation (same conv, each
-// with a time) in the order they were written. A record whose time was added
+// orderConversationsByTime puts the records of one conversation (same conv and
+// the same source file, each with a time) in the order they were written. Two
+// exports of one conversation stay two groups: mixing them would cut each in half. A record whose time was added
 // later by a re-import still sits where an older version stored it, in random
 // node-ID order. Only the slots those records already hold are reused, so
 // everything else keeps its place; equal times keep their stored order.
@@ -171,7 +172,8 @@ func (s *vaultSnapshot) orderConversationsByTime() {
 	for i, id := range s.order {
 		r := s.byID[id]
 		if _, err := time.Parse(timeLayout, r["time"]); err == nil && r["conv"] != "" {
-			slots[r["conv"]] = append(slots[r["conv"]], i)
+			key := r["conv"] + "\x00" + r["source_sha256"]
+			slots[key] = append(slots[key], i)
 		}
 	}
 	for _, at := range slots {
