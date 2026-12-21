@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,10 +21,9 @@ import (
 
 const (
 	studioCookieName = "xyz_memory_studio"
-	maxStudioImport  = 8 << 20
+	maxStudioImport  = 64 << 20
 	maxStudioForget  = 1 << 10
 	// 候选措辞
-	studioUnauthorized = "没有登录：请双击桌面上的图标重新打开；用命令行的，请用终端里打印的那个链接。\nNot signed in: double-click the desktop icon again; on the command line, use the link printed in the terminal."
 )
 
 func isLoopbackAddr(addr string) bool {
@@ -67,7 +67,7 @@ func handleStudioRoot(token string) http.HandlerFunc {
 			return
 		}
 		if !studioAuthed(r, token) {
-			http.Error(w, studioUnauthorized, http.StatusUnauthorized)
+			http.Error(w, studioUnauthorizedText(), http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -148,6 +148,19 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 	}
 }
 
+// handleStudioImportHelp gives the page the same over-the-limit text the server
+// sends with a 413: the page stops a big file itself, before any upload, and
+// still owes the person the command with this vault's real key and folder.
+func handleStudioImportHelp(dir, token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !requireStudioAuth(w, r, http.MethodGet, token) {
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(tooBigMessage(dir)))
+	}
+}
+
 func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
@@ -157,12 +170,29 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			Source   string `json:"source"`
 			Filename string `json:"filename"`
 			Content  string `json:"content"`
+			// A zip is binary: the page sends it as base64, never as text.
+			ContentB64 string `json:"content_b64"`
+			// ByHand is sent only by the note box: the owner typing, not a dropped file.
+			ByHand bool `json:"by_hand"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStudioImport)).Decode(&req); err != nil {
+			var tooBig *http.MaxBytesError
+			if errors.As(err, &tooBig) {
+				http.Error(w, tooBigMessage(dir), http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		rows, err := parseDirectInput(req.Source, req.Filename, []byte(req.Content))
+		raw := []byte(req.Content)
+		if req.ContentB64 != "" {
+			var derr error
+			if raw, derr = base64.StdEncoding.DecodeString(req.ContentB64); derr != nil {
+				http.Error(w, "content_b64 不是有效的 base64，先没有存。 / content_b64 is not valid base64; nothing was saved.", http.StatusBadRequest)
+				return
+			}
+		}
+		rows, err := parseImportRows(req.ByHand, req.Source, req.Filename, raw)
 		if errors.Is(err, errNotText) {
 			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
 			return
@@ -172,13 +202,20 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+		res, err := ingestRecords(dir, key, rows, maxRecords, req.ByHand)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeStudioJSON(w, map[string]int{"added": added, "skipped_dup": skipped, "volumes_written": written})
+		out := map[string]any{"added": res.Added, "skipped_dup": res.Skipped - res.Blocked, "enriched": res.Enriched, "volumes_written": res.Written, "kind": recognisedKind(rows), "found": len(rows)}
+		if n := len(res.Resaved); n > 0 {
+			out["resaved"] = n
+		}
+		if res.Blocked > 0 {
+			out["blocked_forgotten"] = res.Blocked
+		}
+		writeStudioJSON(w, out)
 	}
 }
 
@@ -234,67 +271,6 @@ func handleStudioSelection(mu *sync.Mutex, dir string, key [32]byte, token strin
 	}
 }
 
-func handleStudioCosmosStatus(dir, token string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodGet, token) {
-			return
-		}
-		paths := discoverCausalCapsules(dir)
-		if len(paths) == 0 {
-			writeStudioJSON(w, map[string]any{"attached": false})
-			return
-		}
-		cartridges := make([]map[string]any, 0, len(paths))
-		for _, p := range paths {
-			vc, err := loadVerifiedCosmosForVault(dir, p)
-			if err != nil {
-				writeStudioJSON(w, map[string]any{"attached": false, "error": err.Error()})
-				return
-			}
-			cartridges = append(cartridges, cosmosSummaryMap(vc))
-		}
-		out := map[string]any{"attached": true, "cartridges": cartridges}
-		for k, v := range cartridges[0] {
-			out[k] = v
-		}
-		writeStudioJSON(w, out)
-	}
-}
-
-func handleStudioCosmosPath(dir, token string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !requireStudioAuth(w, r, http.MethodGet, token) {
-			return
-		}
-		target := strings.TrimSpace(r.URL.Query().Get("target"))
-		if target == "" {
-			http.Error(w, "target is required", http.StatusBadRequest)
-			return
-		}
-		mode := r.URL.Query().Get("mode")
-		if mode == "" {
-			mode = "B"
-		}
-		paths := discoverCausalCapsules(dir)
-		if len(paths) == 0 {
-			http.Error(w, "no cosmos.xyz capsule attached", http.StatusNotFound)
-			return
-		}
-		cartName, p, err := resolveCosmosPathForVault(dir, paths, strings.TrimSpace(r.URL.Query().Get("capsule")), target, mode)
-		if err != nil {
-			code := http.StatusNotFound
-			if strings.Contains(err.Error(), "cosmos capsule") || strings.Contains(err.Error(), "trusted signer") {
-				code = http.StatusBadRequest
-			}
-			http.Error(w, err.Error(), code)
-			return
-		}
-		w.Header().Set("X-XYZ-Cartridge", cartName)
-		writeStudioJSON(w, p)
-	}
-}
-
-// Match the literal HTTP authority without resolving it or accepting all of 127/8.
 func validStudioHost(host string) bool {
 	if _, port, err := net.SplitHostPort(host); err == nil {
 		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
@@ -312,6 +288,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/capabilities", handleStudioCapabilities(dir, token))
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
+	mux.HandleFunc("/api/import-help", handleStudioImportHelp(dir, token))
 	mux.HandleFunc("/api/forget", handleStudioForget(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))
@@ -348,9 +325,15 @@ func studioAuthed(r *http.Request, token string) bool {
 }
 
 func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
+	return listenStudioAt(dir, key, listen, false, out, autoOpen)
+}
+
+// listenStudioAt: fixedPort means the person chose the port with --port, so it is never
+// swapped for another one, and the session is remembered so a later start finds it.
+func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out io.Writer, autoOpen bool) (*http.Server, net.Listener, error) {
 	defaultPort := listen == ""
 	if defaultPort {
-		listen = "127.0.0.1:8798"
+		listen = defaultStudioAddr
 	}
 	if !isLoopbackAddr(listen) {
 		return nil, nil, errLoopback
@@ -362,13 +345,18 @@ func listenStudio(dir string, key [32]byte, listen string, out io.Writer, autoOp
 	tok := hex.EncodeToString(raw[:])
 	ln, err := net.Listen("tcp", listen)
 	if err != nil && defaultPort {
-		ln, err = net.Listen("tcp", "127.0.0.1:0")
+		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err == nil {
+			notePortBusy(out, ln.Addr().String())
+		}
+	}
+	if err != nil && fixedPort {
+		return nil, nil, portBusyError(listen, err)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	url := fmt.Sprintf("http://%s/?token=%s", ln.Addr().String(), tok)
-	if defaultPort {
+	if defaultPort || fixedPort {
 		writeStudioSession(dir, url, tok)
 	}
 	announceStudio(out, url, "XYZ 主权记忆室已就绪（仅本机）：%s\n", launcherReady, autoOpen)
@@ -399,6 +387,18 @@ func announceStudio(out io.Writer, url, cliLine, launchLine string, autoOpen boo
 
 func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) error {
 	srv, ln, err := listenStudio(dir, key, listen, out, autoOpen)
+	if err != nil {
+		return err
+	}
+	return srv.Serve(ln)
+}
+
+// serveStudioAt is serveStudio for a port the person chose with --port.
+func serveStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out io.Writer, autoOpen bool) error {
+	if !fixedPort {
+		return serveStudio(dir, key, listen, out, autoOpen)
+	}
+	srv, ln, err := listenStudioAt(dir, key, listen, true, out, autoOpen)
 	if err != nil {
 		return err
 	}

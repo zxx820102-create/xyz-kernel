@@ -7,7 +7,8 @@ import (
 	"slices"
 )
 
-func parse(args []string) (options, error) {
+// parseArgs 是通用的 --选项 值 语法；对外的 parse 在 cmd_usage.go，把用法错误收窄到这个命令。
+func parseArgs(args []string) (options, error) {
 	if o, handled, err := parseSubcommand(args); handled {
 		return o, err
 	}
@@ -30,6 +31,13 @@ func parse(args []string) (options, error) {
 	o := options{command: args[0], key: flags["--key"], in: flags["--in"], out: flags["--out"], id: flags["--id"], with: flags["--with"], dir: flags["--dir"], listen: flags["--listen"], from: flags["--from"], source: flags["--source"], s1: flags["--s1"], s2: flags["--s2"], cosmos: flags["--cosmos"], noOpen: noOpen}
 	if !optionsValid(o) {
 		return options{}, errUsage
+	}
+	if p := flags["--port"]; p != "" {
+		addr, err := portListen(p)
+		if err != nil {
+			return options{}, err
+		}
+		o.listen, o.fixedPort = addr, true
 	}
 	return o, nil
 }
@@ -75,9 +83,12 @@ func flagsForArity(args, required []string) ([]string, bool) {
 	extra := len(args) == maxLen+2
 	switch {
 	case (cmd == "studio" || cmd == "start") && extra:
-		return append(append([]string(nil), required...), "--listen"), true
+		return append(append([]string(nil), required...), "--listen", "--port"), true
 	case cmd == "key-recover" && extra:
 		return append(append([]string(nil), required...), "--dir"), true
+	case cmd == "import-folder" && len(args) == maxLen-2:
+		// --source is optional: the content says where it came from.
+		return required[:len(required)-1], true
 	case cmd == "mcp" && len(args) == 1:
 		return nil, true
 	case cmd == "mcp" && len(args) == 3 && args[1] == "--cosmos":
@@ -105,7 +116,7 @@ func parseFlagPairs(args, allowed []string) (map[string]string, bool) {
 
 // optionsValid checks the shape of --id, --cosmos and the .xyze paths.
 func optionsValid(o options) bool {
-	if o.id != "" && !digest.MatchString(o.id) {
+	if o.id != "" && !(digest.MatchString(o.id) || (o.command == "show" && isIDRef(o.id))) {
 		return false
 	}
 	if o.cosmos != "" && filepath.Ext(o.cosmos) != ".xyz" {

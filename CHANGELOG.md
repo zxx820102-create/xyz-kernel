@@ -4,8 +4,41 @@ All notable changes to `xyz-kernel` are documented here.
 
 ## [Unreleased]
 
-### Added
-- **Search with context, date windows and neighbours (`cmd/xyz-memory/`)**: new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. Dates mean when a record entered the vault (the volume's sealed time in its name), not when it was first written; alpha.2/3 volumes have no time and are reported as left out of a date window, never guessed. MCP search is unchanged (mainline limits only: 10 per call, short queries refused; no new parameters).
+## [1.0.0-alpha.6] - 2026-12-21
+
+本版包含 v1.0.0-alpha.5 之后合入 main 的 PR：#2、#34、#35、#36、#37、#38、#39、#40、#41、#42、#43、#45、#48、#56、#60（`git log v1.0.0-alpha.5..origin/main --merges` 逐个核过，合入到提交 38d2dbb）。桌面双击包（PR #46）还没合入，不在本版。发布包由 `.github/workflows/release.yml` 在推 `v*` 标签时构建；从源码构建需要 Go ≥ 1.26（`go.mod`）。下面按 PR 号标出每一条的来源。
+
+### 新增
+- **搜索带前后文、日期窗口、相邻记录**（#34，接替未合入的 #31）：详见下面「Search with context」一节。
+- **导入不用选来源**（#60，`cmd/xyz-memory/import_onebox.go`、`studio*.go`、`main.go`）：Studio 首页去掉了「这段内容来自哪里」的下拉框。拖进来的文件按内容认：ChatGPT 官方导出（`.json` 或 `.zip`）和 Claude 官方导出能认出，导入完成后提示「认出是 X 的导出，共 N 条」；认不出的当作笔记存（`.jsonl` 按行）。直接粘贴或手打的文字一律存成一条笔记，不去猜它像不像导出。命令行 `import-folder` 的 `--source` 改成可不填，不填就按内容认，原来的写法照样能用。以前手动选过来源存下的内容，再导入同一个文件时按「同一份文件、同一角色、同一段文字」对上，不会多出一份（`import_crosssource_test.go`）。搜索页按来源筛选的按钮保留（那一处是看的，不是填的）。
+- **短 ID 能直接用**（#56，`cmd/xyz-memory/id_prefix.go`、`forget_shortid.go`）：搜索结果里显示的是 ID 前 12 位（`id:f377cb4faf26`）。`forget`、`show`、`search --around` 现在认这种短 ID（8–64 位十六进制，开头的 `id:` 可带可不带）：库里恰好对上一条才用这一条；对上多条就列出候选（最多 10 个）、什么都不做；一条都对不上就写「库里没有这个 ID」。`forget` 的预览多显示完整 ID，在终端里还显示原文开头 40 个字（管道或文件里不显示原文）。`drop --id` 仍要写完整 64 位。命令参数写错时，只打印这个命令自己的用法并说明错在哪（原来是整页帮助）；不认识的命令或没写命令仍打整页帮助。
+- **DeepSeek、Kimi、通义千问（Qwen）的导出转换器**（#38，`scripts/memory/memory_import.py`）：`--source deepseek|kimi|qwen`，Python 标准库，只读你明确列出的文件。只用合成样本测过，没有用真实导出验证。这三家请走这个转换器（先 `--emit` 再交给 `xyz-memory import`）；`xyz-memory` 自己的 Studio 拖入和 `import-folder` 里没有针对这三家的识别。
+- **开发者命令**（`xyz-hyper`，不是普通使用要用的）：`xyz-hyper contract continuity <handoff.json>`（#41，`kernel/contract/continuity.go`）：同一段对话有多份长短不同的存档时，给出 confirmed / needs_confirmation / needs_recheck / cancelled 四种状态，请求的行范围超出存档长度时报「被截断」，不再悄悄取最后一行；只给建议，不改数据。`xyz-hyper twin [--json]`（#43）：只读自检，要在 `xyz-kernel` 仓库里运行，查 import 环、两个命令是否都在、样例钥匙拆分与恢复、样例保留计划；任一项失败退出码 1，在仓库外运行退出码 2 并说明没有做任何检查。
+
+### 修正与变更
+- **forget 之后不复活：回执命中就藏**（#48，`cmd/xyz-memory/forget_*.go`）：已忘记的 ID 只要和库目录里 `forget-receipts.xyze` 的回执对上，读（search、stats、show、list、merge、导出、MCP、Studio）时就不显示，不管它出现在库目录顶层的哪一卷或备份里；会告诉你对那个 ID 再运行 `forget` 能把旧卷里的那份永久清掉（预览和提示都先写明「会永久删除、没法撤销」）。你自己亲手 `remember`（或 Studio 的笔记框）已忘记的那一句，会重新存下并撤掉这条的回执行（其余回执不动）；批量 import、拖进来的文件和 `import-folder` 带不回已忘记的条目，并提示怎么亲手记回。`--no-receipt` 照实说明：没有回执就没有东西记着这条，之后更早的旧副本放回库里它会回来，而且没有提示。
+- **搜索同分时顺序固定**（#35，`cmd/xyz-memory/multivol.go`、`search_window.go`）：分数高的在前；同分按时间新→旧（记录自己有 `time` 就用它，否则用卷封存时间；两样都没有的排最后），再按 ID 升序。命令行、Studio、MCP 共用同一个比较。以前同分记录的先后每次可能不同。
+- **（#42）导入 ChatGPT / Claude 官方导出时保留时间、对话标题、会话**（`cmd/xyz-memory/direct_parsers.go`、`records.go`；坑 PIT-S1221-02）：记录多了三个可选键 `time`（UTC，精确到秒）、`title`、`conv`，只有导出里真有才写，不猜；同一段对话按写下的先后排。`id` 的算法没变。日期窗和同分排序对有 `time` 的记录按它自己的时间算，没有的仍按卷封存时间。搜索结果带 `title`、`conv`。
+- **（#42）重导同一个文件会给旧记录补上时间和标题**：同一 id 的两份只要六个固定键相等、可选键不互相矛盾就合并；补的内容写进一个新卷，旧卷不动；Studio 回报 `enriched`。六个固定键对不上仍报冲突。
+- **（#42）Studio 和 `import-folder` 认 ChatGPT 官方 `.zip`**（`export_zip.go`；PIT-S1221-04/05）：只解出 `conversations*.json`，条目 ≤ 10 万、单个文件 ≤ 128 MB、合计 ≤ 1 GB（按实际读到的字节算）。Studio 单次上限 8 → 64 MB，超限回 413 并写明上限和命令行办法；`import-folder` 不再悄悄跳过大文件。
+- **（#42）搜索页一直说「命中 N 条」、封顶时明说「只显示前 N 条」，统计行写成「库里共 N 条」**（PIT-S1221-06）。接口里 `total` 仍是库里总条数（界面统计行、来源标签、空库提示在用），`matched` 是命中数。Studio 结果行显示对话标题；`import-folder` 补了时间会印 `enriched=N`。
+- **（#42）新导出（同一批对话、多了新的）不再整次导入失败**：同 id 的两份只差来源哈希或对话标题（平台上改过名）时算同一条，留先入库的那份哈希和标题；时间、正文对不上仍报冲突，报错现在中英都写明怎么办。同一段对话里、来自同一份导出的带时间记录，「看前后」按时间排（老记录补上时间后也一样；同一段对话被整份再存过一遍时，两份各排各的、各自连贯）；同一秒内的提问和回答按时间的小数部分排，存的时间仍只到秒。Studio 拦下超限文件时，页面会取一条带真实钥匙和库路径的命令给你复制，命令开头是正在运行的程序的绝对路径（不依赖它在不在 PATH 里）。
+- **（#37）装完回来更不容易卡住（陌生人走查 PIT-S1221-01／09／10／13／14，候选措辞）**：`scripts/install.sh` 在安装目录不在 PATH 时，按 SHELL 往 `~/.zshrc`／`~/.bashrc`／`~/.bash_profile`／`~/.profile` 末尾追加带标记的两行（先备份、不重复；fish 写自己的 `conf.d` 文件），写明加在哪、怎么撤回；`XYZ_NO_MODIFY_PATH=1` 可关；读写不了或目录名含引号就只打印命令。`start` 打印的备份钥匙命令改用完整路径，并说明窗口要开着、下次再运行一次 `start`（旧链接作废）；Studio 401 页先教回终端；`start`／`studio` 新增 `--port`（自己选的端口被占就拒绝，默认端口被占时说清换了哪个）；README 安装段拆成三步并教怎么打开终端。未做：`start` 仍占着前台窗口。
+
+### Search with context, date windows and neighbours（#34）
+- new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. A date means the record's own `time` when it has one (kept by #42 from ChatGPT/Claude exports), otherwise when it entered the vault (the volume's sealed time in its name), not when it was first written; records with neither (alpha.2/3 volumes) are reported as left out of a date window, never guessed. MCP search is unchanged (mainline limits only: 10 per call, short queries refused; no new parameters).
+
+### 已知限制
+- **带 `time`/`title`/`conv` 的卷，旧版 xyz-memory 和 `scripts/memory/memory_import.py` 读不了**（旧版只认六个键）。要退回旧版，先别导入 ChatGPT/Claude 导出，或留一份旧版的备份。`memory_import.py` 仍不写时间。
+- 导出里的对话序号每次可能变：新对话排在前面再导出时，整份导出会再存一遍（同一句话在库里有两条，搜索结果成对出现）。id 里含序号，不能改，否则补不了老记录的时间；ChatGPT 导出是否新对话在前，还没用真导出核过。
+- 冻结的心钥格式说明书（`docs/vault/`）写的是外层容器，没有规定里面每条记录的键，所以不受影响；记录键的约定在 `cmd/xyz-memory/records.go`。
+- 对话标题还不参与搜索，只随结果显示。
+- `--no-receipt` 的删除没有回执，旧卷放回后会复活（见 #48 一条）；库目录子文件夹里的卷用 `show --in` 点名读时不核回执。
+- #38 的三家转换器只用合成样本测过；`xyz-memory` 自己的 Studio 拖入和 `import-folder` 没有针对这三家的识别，请用转换器。
+
+### 文档与内部
+- **文档**：对外说法降调、只写能验的，愿景段落移到 `docs/ROADMAP-2030.md`（开头注明是想法不是承诺），补致谢、「已知的不足」和用任意 2 份恢复码还原钥匙的步骤，搜索说法改为中文或英文关键词搜索、不是跨语言（#36）；`docs/RELEASE-RULER.md` 发版尺子，并清掉 3 处注释里的个人名字（#39）；`docs/STUDIO-PREVIEW.md` 与合成数据的 Studio 截图（#40）；INSTALL 里的最新版本说法改到本版。
+- **内部，没有行为变化**：`heal_portal` 的 HTTP 部分与命令行/终端读取拆成两个文件（#45）；CI 里 `actions/setup-node` 从 4 升到 7（#2）。
 
 ## [1.0.0-alpha.5] - 2026-12-21
 

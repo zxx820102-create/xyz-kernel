@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -88,35 +89,75 @@ func buildFailedLessonCapsule(dir string, key [32]byte, ids []string) (string, e
 	return b.String(), nil
 }
 
-// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
-// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
-func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Writer) error {
-	entries, err := os.ReadDir(srcDir)
-	if err != nil {
-		return err
+func folderExtOK(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".md", ".txt", ".jsonl", ".json", ".zip":
+		return true
 	}
-	var all []record
-	filesRead, unsupported := 0, 0
+	return false
+}
+
+// readFolderEntry reads one supported file. note, when set, is shown to the
+// person (a file left out and why); a non-nil err means no records came from it.
+func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note string, err error) {
+	p := filepath.Join(srcDir, e.Name())
+	fi, err := e.Info()
+	if err != nil || fi.Size() <= 0 {
+		return nil, "", errFormat
+	}
+	if strings.ToLower(filepath.Ext(e.Name())) == ".zip" {
+		// Read from disk: only conversations*.json is unzipped, so the zip itself can be large.
+		rows, err = parseExportZipFile(source, p, fi.Size())
+		if err != nil {
+			note = e.Name() + ": " + err.Error() + "\n"
+		}
+		return rows, note, err
+	}
+	if fi.Size() > maxExportJSON {
+		// 候选措辞
+		return nil, fmt.Sprintf("没存：%s 有 %d MB，超过一次能读的 %d MB；原文件没动。 / Skipped %s (%d MB): over the %d MB limit; your original is untouched.\n", e.Name(), fi.Size()>>20, maxExportJSON>>20, e.Name(), fi.Size()>>20, maxExportJSON>>20), errFormat
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return nil, "", err
+	}
+	rows, err = parseDirectInput(source, e.Name(), raw)
+	return rows, "", err
+}
+
+// kindCounts lists the sources found, like "chatgpt:3,text:1", in name order.
+func kindCounts(rows []record) string {
+	n := map[string]int{}
+	for _, r := range rows {
+		n[r["source"]]++
+	}
+	names := make([]string, 0, len(n))
+	for k := range n {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	parts := make([]string, len(names))
+	for i, k := range names {
+		parts[i] = fmt.Sprintf("%s:%d", k, n[k])
+	}
+	return strings.Join(parts, ",")
+}
+
+// readFolderEntries reads every supported file in one folder listing; notes say which were left out and why.
+func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []record, notes []string, filesRead, unsupported int) {
 	for _, e := range entries {
 		// Hidden files such as .DS_Store belong to the system, not to the person.
 		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		ext := strings.ToLower(filepath.Ext(e.Name()))
-		if ext != ".md" && ext != ".txt" && ext != ".jsonl" && ext != ".json" {
+		if !folderExtOK(e.Name()) {
 			unsupported++
 			continue
 		}
-		p := filepath.Join(srcDir, e.Name())
-		fi, err := e.Info()
-		if err != nil || fi.Size() <= 0 || fi.Size() > maxStudioImport {
-			continue
+		rows, note, err := readFolderEntry(source, srcDir, e)
+		if note != "" {
+			notes = append(notes, note)
 		}
-		raw, err := os.ReadFile(p)
-		if err != nil {
-			continue
-		}
-		rows, err := parseDirectInput(source, e.Name(), raw)
 		if errors.Is(err, errNotText) {
 			unsupported++
 		}
@@ -126,6 +167,22 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 		filesRead++
 		all = append(all, rows...)
 	}
+	return all, notes, filesRead, unsupported
+}
+
+// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
+// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
+func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io.Writer) error {
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		return err
+	}
+	all, notes, filesRead, unsupported := readFolderEntries(source, srcDir, entries)
+	for _, n := range notes {
+		if _, err := io.WriteString(out, n); err != nil {
+			return err
+		}
+	}
 	if unsupported > 0 {
 		if _, err := fmt.Fprintf(out, "跳过了 %d 个不支持的文件（音频、图片等），它们没有存进来。 / Skipped %d unsupported file(s) such as audio or images; they were not saved.\n", unsupported, unsupported); err != nil {
 			return err
@@ -134,10 +191,21 @@ func importFolderToDir(vaultDir, srcDir, source string, key [32]byte, out io.Wri
 	if len(all) == 0 {
 		return errFormat
 	}
-	added, skipped, written, err := ingestRecordsToDir(vaultDir, key, all, maxRecords)
+	res, err := ingestRecords(ref.dir, key, all, maxRecords, false)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d\n", filesRead, added, skipped, written, unsupported)
+	if _, err = fmt.Fprintf(out, "files=%d added=%d skipped=%d volumes_written=%d unsupported=%d recognised=%s", filesRead, res.Added, res.Skipped, res.Written, unsupported, kindCounts(all)); err != nil {
+		return err
+	}
+	if res.Enriched > 0 {
+		// 候选措辞：补的内容写进了一个新卷，旧卷没动。
+		if _, err = fmt.Fprintf(out, " enriched=%d", res.Enriched); err != nil {
+			return err
+		}
+	}
+	if _, err = fmt.Fprintln(out); err == nil {
+		warn(res.blockedNotice(ref))
+	}
 	return err
 }
