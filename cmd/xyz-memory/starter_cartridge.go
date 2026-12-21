@@ -21,6 +21,9 @@ func handleStudioStarterCartridge(dir, token string) http.HandlerFunc {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		if !studioSameOrigin(w, r) {
+			return
+		}
 		capBytes, err := forgeCausalCartridge(builtinStarterCartridgeTSV)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
