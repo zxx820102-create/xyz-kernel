@@ -14,7 +14,7 @@ import (
 )
 
 // 短名 xyz：装好 xyz-memory 后，只有在 xyz 没被占用时才建 xyz -> xyz-memory 链接（rc 扫描只是提示用）；
-// 绝不覆盖已有程序，绝不改 shell 配置。每个夹具一个假 HOME，PATH 只放系统目录，
+// 绝不覆盖已有程序，短名这一步绝不改 shell 配置（PATH 的写入另见 install_path_test.go）。每个夹具一个假 HOME，PATH 只放系统目录，
 // 免得本机已有的 xyz（例如 ~/bin/xyz）让结果因机器而异。
 func TestInstallShortName(t *testing.T) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {

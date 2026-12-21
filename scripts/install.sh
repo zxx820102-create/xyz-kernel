@@ -81,8 +81,9 @@ fetch() {
 # 打印 ours（已是指向 xyz-memory 的链接）、第一个占用者，或什么都不打印。
 # 安全只靠两条：ln -s 不加 -f（绝不覆盖已有文件）；PATH 里已有 xyz（含悬空链接）就不建。
 # 读 shell 配置只是提示用：alias/函数在交互 shell 里本来就压过 PATH，认漏了也劫持不了它们。
-# shell 配置文件只用 grep 读，不执行、不修改；那里的 alias 用 command -v 看不到。
-# Short name xyz, made only when nothing else answers to xyz; rc files are only grepped.
+# 这一步（建短名）只用 grep 读 shell 配置文件，不执行、不修改；那里的 alias 用 command -v 看不到。
+# 只有后面的 path_steps 在安装目录不在 PATH 时才会往其中一个文件末尾追加两行（先备份，XYZ_NO_MODIFY_PATH=1 可关）。
+# Short name xyz, made only when nothing else answers to xyz; this step only greps the rc files (path_steps below may append two PATH lines to one of them).
 # 认得出的 alias 写法 / Alias forms caught: alias xyz=…, alias 'xyz=…', alias "xyz=…", alias a=b xyz=…, fish alias xyz '…'，
 # 不在行首也算（[ -x … ] && alias xyz=…、then alias xyz=…、A=1; alias xyz=…）；# 开头的注释行不算。
 # 名字带引号（alias "xyz"=…、alias 'xyz'='…'）、\alias xyz=…、zsh-abbr 的 abbr xyz=… 也算。
@@ -170,6 +171,7 @@ add_path_to_rc() {
     if [ -s "$rc" ] && [ -n "$(tail -c 1 "$rc")" ]; then printf '\n'; fi
     printf '%s\n%s\n' "$XYZ_PATH_MARK" "$PATH_LINE"
   } >>"$rc" 2>/dev/null || return 1
+  PATH_LAST=$(wc -l <"$rc" | tr -d ' ')
 }
 
 # 安装目录不在 PATH 里时的收尾：能写就写，再告诉他写在哪、怎么撤回；任何时候都给「这个窗口里现在就用」的完整路径。
@@ -181,7 +183,7 @@ path_steps() {
   fi
   case "$st" in
     0)
-      say "已把 PATH 写进 $rc 的最后两行 / Added to the end of $rc:"
+      say "已把 PATH 写进 $rc 的第 $((PATH_LAST - 1))–$PATH_LAST 行（最后两行） / Added as lines $((PATH_LAST - 1))–$PATH_LAST (the last two) of $rc:"
       say "  $XYZ_PATH_MARK"
       say "  $PATH_LINE"
       if [ -n "$PATH_BAK" ]; then say "原文件备份在 / Backup of the old file: $PATH_BAK"; fi
@@ -193,7 +195,10 @@ path_steps() {
       say "新开的终端窗口里直接打 / In a new terminal window, just type: $1" ;;
     *)
       say "$INSTALL_DIR 还不在 PATH 里（没有改你的配置文件）。想加的话（之后新开的终端生效）： / Not on PATH (no shell file was changed). To add it:"
-      say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc" ;;
+      case "$rc" in
+        *.fish) say "  fish_add_path \"$INSTALL_DIR\"" ;;
+        *) say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc" ;;
+      esac ;;
   esac
   say "这个窗口里现在就用 / Right now in this window:"
   say "  \"$TARGET\" start"
