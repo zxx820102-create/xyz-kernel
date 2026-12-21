@@ -13,10 +13,19 @@ on:
 permissions:
   contents: read
 
+# 同一个 PR 又推了新提交时，取消上一轮还在排队/跑的：macOS runner 并发名额少，旧轮占着位子会让别的 PR 排到被取消。
+# 只对 pull_request 生效；push main、tag 发版（workflow_call）每次都跑完，用 run_id 做组名不互相取消。
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # 只管「拿到 runner 之后」的时间：真卡住时 25 分钟内收场，不占 runner 到 6 小时（默认值）。
+    # 排队等不到 runner（macOS 常见）不算在内，那种情况实测排队满约 15 分钟就被取消，作业记成 cancelled、0 个步骤、runner_id 0（12-21 夜多次）。
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -64,7 +73,8 @@ jobs:
         run: |
           set -eo pipefail
           mkdir -p bin
-          go test -race -count=1 -cover ./... 2>&1 | tee bin/xyz-kernel-cov.out
+          # -timeout 10m（比作业时限短）：某个包真卡住时 go test 会打印全部 goroutine 栈再退出，日志里看得出卡在哪。
+          go test -race -count=1 -timeout 10m -cover ./... 2>&1 | tee bin/xyz-kernel-cov.out
           python3 scripts/covcheck.py bin/xyz-kernel-cov.out coverage.baseline
 
       - name: Dead-code ratchet (unreachable functions may only shrink; SKIP if Go proxy unavailable)
@@ -74,7 +84,7 @@ jobs:
 
       - name: Run full test suite (Windows)
         if: runner.os == 'Windows'
-        run: go test -count=1 ./...
+        run: go test -count=1 -timeout 10m ./...
 
       - name: Cross-compile check (Linux + Windows + macOS + WASM)
         if: runner.os == 'Linux'
@@ -112,3 +122,4 @@ jobs:
           rustc -O verifiers/rust/verify_xyz_v2.rs -o "bin/xyz-verify-rust${EXT}"
           "./bin/xyz-verify-rust${EXT}" bin/ci-kernel-v2.xyz
           python3 -B verifiers/tamper_parity.py
+          python3 -B scripts/test_friction_card.py
