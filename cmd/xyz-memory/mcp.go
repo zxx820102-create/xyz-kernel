@@ -182,7 +182,7 @@ func dispatchMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath 
 			return mcpErrorResp(id, mcpErrServer, err.Error())
 		}
 		stats := map[string]any{"volumes": res.Volumes, "total": res.Total, "by_source": res.BySource}
-		if n := staleNoticeForAI(res.StaleVolumes, res.ReceiptsUnreadable); n != "" {
+		if n := staleNoticeForAI(res.StaleVolumes, res.ReceiptsUnreadable) + res.listNotice(); n != "" {
 			stats["notice"] = n
 		}
 		summary, _ := json.Marshal(stats)
@@ -212,7 +212,7 @@ func dispatchMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath 
 			}
 			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, recordID, m.Text)
 		}
-		b.WriteString(staleNoticeForAI(res.StaleVolumes, res.ReceiptsUnreadable))
+		b.WriteString(staleNoticeForAI(res.StaleVolumes, res.ReceiptsUnreadable) + res.listNotice())
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": b.String()}}}}
 	case "xyz_cosmos_reach":
 		if cosmosPath == "" {

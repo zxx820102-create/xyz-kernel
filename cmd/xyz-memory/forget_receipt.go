@@ -79,12 +79,29 @@ func newForgottenSet(key [32]byte, rows []forgetReceipt, fv forgetVolumes) *forg
 
 // errForgetListDamaged: forget refuses while the volume list cannot be read.
 // 候选措辞，待 Zack 定。
-var errForgetListDamaged = errors.New("已忘记清单（forget-volumes.xyze）读不出来，forget 先不做；已忘记的内容一律不显示。如果有一句是你自己重新记回的，请再亲手 remember 一次就能找回。 / The forgotten-volumes list (forget-volumes.xyze) cannot be read, so forget is paused and forgotten content stays hidden. If you saved a sentence again yourself, run remember on it once more by hand to get it back.")
+var errForgetListDamaged = errors.New("已忘记清单（forget-volumes.xyze）读不出来，forget 先不做；已忘记的内容一律不显示。如果有一句是你自己重新记回的，请再亲手 remember 一次就能找回。要继续删：加 --no-receipt 再运行一次（不用清单，但不留回执）。 / The forgotten-volumes list (forget-volumes.xyze) cannot be read, so forget is paused and forgotten content stays hidden. If you saved a sentence again yourself, run remember on it once more by hand to get it back. To go on deleting, run the same command with --no-receipt (no list needed, but no receipt is kept).")
+
+// forgetListMissing: sealed receipts exist but the volume list is gone. A lost
+// list looks just like receipts an older build left (it wrote no list), so
+// forget goes on, but hides the ID it forgets in every copy. Plaintext legacy
+// receipts predate the list, so they never count.
+func forgetListMissing(dir string) bool {
+	_, ce := os.Lstat(filepath.Join(dir, forgetReceiptFile))
+	_, le := os.Lstat(filepath.Join(dir, legacyReceiptFile))
+	_, ve := os.Lstat(filepath.Join(dir, forgetVolumesFile))
+	return ce == nil && os.IsNotExist(le) && os.IsNotExist(ve)
+}
+
+// forgetListLost: the volume list is gone, or unreadable while no receipt is
+// left that it protected. known and damaged come from loadForgottenForRead.
+func forgetListLost(dir string, known *forgottenSet, damaged bool) bool {
+	return forgetListMissing(dir) || (damaged && known == nil)
+}
 
 // loadForgotten returns nil, nil when the vault has no receipt.
 func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 	set, damaged, err := loadForgottenForRead(dir, key)
-	if err == nil && damaged {
+	if err == nil && damaged && set != nil {
 		return nil, errForgetListDamaged
 	}
 	return set, err
@@ -104,7 +121,7 @@ func loadForgottenForRead(dir string, key [32]byte) (set *forgottenSet, damaged 
 		fv = forgetVolumes{}
 	}
 	set = newForgottenSet(key, rows, fv)
-	return set, ferr != nil && set != nil, nil
+	return set, ferr != nil, nil
 }
 
 // covers reports whether id's forget listed the volumes it rewrote. Such an

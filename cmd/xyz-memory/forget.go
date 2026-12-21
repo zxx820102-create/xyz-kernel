@@ -125,8 +125,9 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 		return 0, errPrivate
 	}
 	// An unreadable receipt hides nothing here; the receipt path below says so.
-	hidden, _, herr := loadForgottenForRead(dir, key)
-	if herr != nil {
+	known, damaged, kerr := loadForgottenForRead(dir, key)
+	hidden := known
+	if kerr != nil {
 		hidden = nil
 	}
 	changed, err := stageForget(dir, stage, key, id, hidden)
@@ -136,9 +137,20 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 	if len(opt) == 0 || !opt[0].noReceipt {
 		// Clearing a restored old copy of a forgotten record keeps the one
 		// existing receipt instead of logging a second time.
-		known, err := loadForgotten(dir, key)
-		if err != nil {
-			return 0, err
+		if kerr != nil {
+			return 0, kerr
+		}
+		if damaged && known != nil {
+			return 0, errForgetListDamaged
+		}
+		// A list that is gone, or unreadable with no receipt left to protect,
+		// cannot say which old copies exist, so the new ID is not tagged and
+		// stays hidden in every copy. An unreadable list is replaced.
+		lost := forgetListLost(dir, known, damaged)
+		if lost && damaged {
+			if err := writeForgetVolumes(dir, key, forgetVolumes{}); err != nil {
+				return 0, err
+			}
 		}
 		// An ID an older build forgot stays hidden in every copy: the volumes
 		// that build rewrote are not listed, so tagging the ID now would only
@@ -149,7 +161,7 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 				return 0, err
 			}
 			changed = append(changed, filepath.Join(dir, forgetReceiptFile))
-			tagID = true
+			tagID = !lost
 		}
 		if err := recordForgetVolumes(dir, key, id, changed, tagID); err != nil {
 			return 0, err

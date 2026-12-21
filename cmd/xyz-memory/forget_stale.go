@@ -54,6 +54,22 @@ const blockedNotice = "有 %d 条之前忘掉过，这次批量导入没有带�
 const listDamagedNotice = "发现含已忘记内容的旧卷：%s。已忘记清单（forget-volumes.xyze）读不出来，这部分内容一律不显示，forget 先不做。如果有一句是你自己重新记回的，请再亲手 remember 一次就能找回。 / Found an old volume with forgotten content: %s. The forgotten-volumes list (forget-volumes.xyze) cannot be read, so that content stays hidden and forget is paused. If you saved a sentence again yourself, run remember on it once more by hand to get it back.\n"
 
 // 候选措辞，待 Zack 定。
+const listDamagedVaultNotice = "已忘记清单（forget-volumes.xyze）读不出来。已忘记的内容一律不显示；如果有一句是你自己重新记回的，请再亲手 remember 一次就能找回。库里还有删除回执时，forget 先不做（要继续删请加 --no-receipt）；没有回执时，forget 会自己换一份新清单，这次删的那句在所有副本里一律藏起来。 / The forgotten-volumes list (forget-volumes.xyze) cannot be read. Forgotten content stays hidden; if you saved a sentence again yourself, run remember on it once more by hand to get it back. While deletion receipts remain, forget is paused (add --no-receipt to go on deleting); with none left, forget starts a new list by itself and hides the sentence it deletes in every copy.\n"
+
+// listLostNotice follows a forget that went on without a usable list.
+// 候选措辞，待 Zack 定。
+const listLostNotice = "已忘记清单（forget-volumes.xyze）找不到或读不出来，已重新建了一份。这句在所有副本里一律藏起来，之前忘掉的也仍然一律藏着；如果那份清单是你挪走的，可以放回库目录。 / The forgotten-volumes list (forget-volumes.xyze) was missing or unreadable, so a new one was started. This sentence stays hidden in every copy, and what was forgotten before stays hidden too; if you moved the old list away, you can put it back in the vault folder.\n"
+
+// listNotice says the volume list is damaged when no old volume carries that
+// message already (a vault with no stale copy, or no receipt left at all).
+func (r vaultSearchResult) listNotice() string {
+	if !r.ListDamaged || slices.ContainsFunc(r.StaleVolumes, func(v staleVolume) bool { return v.ListDamaged }) {
+		return ""
+	}
+	return listDamagedVaultNotice
+}
+
+// 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
 
 // staleNotice names IDs only for the owner's own terminal or Studio. MCP

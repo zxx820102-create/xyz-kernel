@@ -107,7 +107,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		if snap.listDamaged {
+		if snap.listDamaged && snap.forgotten != nil && !o.noReceipt {
 			return errForgetListDamaged
 		}
 		if r := snap.byID[o.id]; r != nil {
@@ -125,9 +125,14 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		_, err = fmt.Fprintln(out, forgetAbsentPreview)
 		return err
 	}
+	set, damaged, _ := loadForgottenForRead(o.dir, key)
+	lost := !o.noReceipt && forgetListLost(o.dir, set, damaged)
 	n, err := forgetRecord(o.dir, key, o.id, o.forgetOptions)
 	if err != nil {
 		return err
+	}
+	if lost && n > 0 {
+		fmt.Fprint(warnOut, listLostNotice)
 	}
 	_, err = fmt.Fprint(out, forgetResultText(n, !o.noReceipt))
 	return err

@@ -49,6 +49,9 @@ type vaultSearchResult struct {
 	// could not be checked; forgotten records are never in Matches or Total.
 	StaleVolumes       []staleVolume `json:"stale_volumes,omitempty"`
 	ReceiptsUnreadable bool          `json:"receipts_unreadable,omitempty"`
+	// ListDamaged: the volume list cannot be read, whether or not an old volume
+	// is named; forget refuses until it is dealt with.
+	ListDamaged bool `json:"list_damaged,omitempty"`
 }
 
 func listVaultVolumes(dir string) ([]string, error) {
@@ -195,6 +198,7 @@ func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
 		Matches:            []vaultSearchItem{},
 		StaleVolumes:       snap.staleVolumes(),
 		ReceiptsUnreadable: snap.receiptErr,
+		ListDamaged:        snap.listDamaged,
 	}, nil
 }
 
@@ -215,6 +219,7 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 		Matches:            []vaultSearchItem{},
 		StaleVolumes:       snap.staleVolumes(),
 		ReceiptsUnreadable: snap.receiptErr,
+		ListDamaged:        snap.listDamaged,
 	}
 	q := strings.ToLower(strings.TrimSpace(query))
 	sf := strings.TrimSpace(sourceFilter)
@@ -380,7 +385,7 @@ func runStatsDir(dir string, key [32]byte, out io.Writer) error {
 		return err
 	}
 	if _, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total); err == nil {
-		fmt.Fprint(warnOut, staleNotice(res.StaleVolumes, res.ReceiptsUnreadable))
+		fmt.Fprint(warnOut, staleNotice(res.StaleVolumes, res.ReceiptsUnreadable)+res.listNotice())
 	}
 	return err
 }
