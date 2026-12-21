@@ -32,7 +32,7 @@ const studioMarkup = `<!doctype html>
   .drop:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .drop.over { border-color:var(--accent); background:#fdf1ea; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
-  select, input[type=text], textarea { font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  select, input[type=text], input[type=date], textarea { font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
   input[type=text] { flex:1; min-width:200px; }
   textarea { width:100%; min-height:68px; margin-top:10px; resize:vertical; }
   button { cursor:pointer; border:none; border-radius:999px; padding:8px 16px; font:inherit; font-size:13px; font-weight:500; }
@@ -51,7 +51,11 @@ const studioMarkup = `<!doctype html>
   .msg { font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; overflow-wrap:anywhere; }
   .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fdf4e7; border:1px solid #ead4b7; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#5e3f24; }
   .tip code { background:rgba(184,93,59,.1); padding:1px 6px; border-radius:6px; font-size:12px; }
-  select, input[type=text], textarea { max-width:100%; }
+  select, input[type=text], input[type=date], textarea { max-width:100%; }
+  .text mark { background:#ffe58a; color:var(--ink); border-radius:3px; padding:0 1px; }
+  .item.self { border-color:var(--accent); border-width:2px; }
+  .meta .around, .text-more { padding:4px 10px; font-size:12px; }
+  .text-more { margin-top:6px; }
   @media (max-width:600px) { .wrap { padding:16px 12px 96px; } .card { padding:14px; } input[type=text] { min-width:0; width:100%; } button { width:auto; } }
 </style>
 </head>
@@ -165,6 +169,13 @@ const studioMarkup = `<!doctype html>
       <input type="text" id="q" aria-label="搜索记忆" placeholder="找一句存过的话…" />
       <button class="primary" id="searchBtn">搜索</button>
     </div>
+    <div class="row" id="searchOpts">
+      <input type="date" id="dateFrom" aria-label="起始日期（按入库时间）" />
+      <input type="date" id="dateTo" aria-label="结束日期（含当天）" />
+      <select id="ctxSel" aria-label="命中处前后各留多少字"><option value="100"></option><option value="200" selected></option><option value="400"></option><option value="0"></option></select>
+    </div>
+    <div class="sub" id="dateNote"></div>
+    <div class="msg" id="searchNote"></div>
     <div class="row" id="filters"></div>
     <div class="list" id="list"></div>
   </section>

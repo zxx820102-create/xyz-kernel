@@ -32,6 +32,10 @@ type vaultSnapshot struct {
 	docFreq   map[string]int
 	docToks   map[string]map[string]bool
 	avgDocLen float64
+	// order lists every record ID once, volumes in name order then row order;
+	// seq is the inverse. Old and new volumes alike have this order.
+	order []string
+	seq   map[string]int
 }
 
 type vaultCache struct {
@@ -119,6 +123,7 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol) (*vaultSnaps
 		bySource: make(map[string]int),
 		docFreq:  make(map[string]int),
 		docToks:  make(map[string]map[string]bool),
+		seq:      make(map[string]int),
 	}
 	totalToks := 0
 	for _, vp := range vols {
@@ -132,6 +137,8 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol) (*vaultSnaps
 				continue
 			}
 			snap.byID[id] = r
+			snap.seq[id] = len(snap.order)
+			snap.order = append(snap.order, id)
 			snap.volOf[id] = base
 			snap.bySource[r["source"]]++
 			toks := tokenizeLocal(r["text"])

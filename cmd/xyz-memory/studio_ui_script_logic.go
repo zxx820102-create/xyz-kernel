@@ -31,10 +31,31 @@ const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, te
 
 async function doSearch() {
   const version = forgetVersion;
-  const r = await fetch('/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc));
-  if (!r.ok) return;
+  let url = '/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc) + '&context=' + encodeURIComponent($('ctxSel').value);
+  if ($('dateFrom').value) url += '&from=' + encodeURIComponent($('dateFrom').value);
+  if ($('dateTo').value) url += '&to=' + encodeURIComponent($('dateTo').value);
+  if (aroundId) url = '/api/search?context=' + encodeURIComponent($('ctxSel').value) + '&around=' + encodeURIComponent(aroundId) + '&k=5';
+  const r = await fetch(url);
+  const note = $('searchNote');
+  if (!r.ok) {
+    if (aroundId) { aroundId = ''; return doSearch(); }
+    note.textContent = r.status === 400 ? await r.text() : '';
+    return;
+  }
   const d = await r.json();
   if (version !== forgetVersion) return;
+  note.replaceChildren();
+  const notes = [];
+  if (aroundId) notes.push(T().aroundNote);
+  else if (d.matched > (d.matches || []).length) notes.push(T().shown(d.matches.length, d.matched));
+  if (d.undated) notes.push(T().undated(d.undated));
+  note.append(notes.join(' '));
+  if (aroundId) {
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'soft';
+    back.textContent = T().backBtn;
+    back.onclick = () => { aroundId = ''; doSearch(); };
+    note.append(' ', back);
+  }
   $('stats').textContent = T().stats(d.volumes, d.total);
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
@@ -43,7 +64,7 @@ async function doSearch() {
     const b = document.createElement('button');
     b.className = 'soft' + (activeSrc === k ? ' active' : '');
     b.textContent = label;
-    b.onclick = () => { activeSrc = k; doSearch(); };
+    b.onclick = () => { activeSrc = k; aroundId = ''; doSearch(); };
     f.appendChild(b);
   });
   const l = $('list'); l.replaceChildren();
@@ -58,7 +79,15 @@ async function doSearch() {
     const body = document.createElement('div'); body.className = 'item-body';
     const meta = document.createElement('div'); meta.className = 'meta';
     const s = document.createElement('span'); s.className = 'badge'; s.textContent = m.source;
-    const role = document.createElement('span'); role.textContent = m.role;
+    const role = document.createElement('span'); role.textContent = m.role + ' · ' + m.volume;
+    const when = document.createElement('span');
+    when.textContent = m.time ? new Date(m.time).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : T().timeUnknown;
+    if (m.self) { el.classList.add('self'); el.setAttribute('aria-current', 'true'); when.textContent += ' · ' + T().thisOne; }
+    const near = document.createElement('button');
+    near.type = 'button'; near.className = 'soft around';
+    near.textContent = T().aroundBtn;
+    near.setAttribute('aria-label', T().aroundOne(brief(m.text)));
+    near.onclick = () => { aroundId = m.id; doSearch(); };
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
     forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
@@ -67,9 +96,25 @@ async function doSearch() {
     const label = document.createElement('label');
     label.append(omit, lang === 'zh' ? '不留回执' : 'No receipt');
     forget.onclick = () => forgetMemory(m.id, forget, omit.checked, m.text);
-    meta.append(s, role, forget, label);
-    const txt = document.createElement('div'); txt.className = 'text'; txt.textContent = m.text;
-    body.append(meta, txt); el.append(cb, body); l.appendChild(el);
+    meta.append(s, role, when, near, forget, label);
+    const txt = document.createElement('div'); txt.className = 'text';
+    const fill = whole => {
+      txt.replaceChildren();
+      if (whole || !m.snippet) { txt.append(m.text); return; }
+      m.snippet.forEach(sp => {
+        if (!sp.h) { txt.append(sp.t); return; }
+        const mk = document.createElement('mark'); mk.textContent = sp.t; txt.appendChild(mk);
+      });
+    };
+    fill(false);
+    body.append(meta, txt);
+    if (m.cut) {
+      let whole = false;
+      const more = document.createElement('button'); more.type = 'button'; more.className = 'soft text-more';
+      more.textContent = T().showFull;
+      more.onclick = () => { whole = !whole; fill(whole); more.textContent = whole ? T().showSnippet : T().showFull; };
+      body.append(more);
+    } el.append(cb, body); l.appendChild(el);
   });
 }
 
@@ -117,8 +162,9 @@ async function copyEndpoint(url, okZh, okEn) {
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
 $('saveBtn').onclick = () => { if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; return; } importPayload('note.md', $('note').value); };
 $('note').onkeydown = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && $('note').value.trim()) importPayload('note.md', $('note').value); };
-$('searchBtn').onclick = doSearch;
-$('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+$('searchBtn').onclick = () => { aroundId = ''; doSearch(); };
+$('q').onkeydown = e => { if (e.key === 'Enter') { aroundId = ''; doSearch(); } };
+['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => { doSearch(); }; });
 $('drop').onclick = () => $('file').click();
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');

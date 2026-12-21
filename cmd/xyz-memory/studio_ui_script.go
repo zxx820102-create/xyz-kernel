@@ -51,6 +51,21 @@ const I18N = {
     cosmosPh: '输入任意节点名或 ID，离线追溯完整因果链…',
     trace: '追溯因果链',
     searchPh: '找一句存过的话…',
+    dateFromLabel: '起始日期（按入库时间）',
+    dateToLabel: '结束日期（含当天）',
+    ctxLabel: '命中处前后各留多少字',
+    ctxOpts: ['前后各 100 字', '前后各 200 字', '前后各 400 字', '整条全文'],
+    dateNote: '日期按这条记录入库（卷封存）的时间算，不是它最初写下的时间；旧版本存的记录没有时间。',
+    aroundBtn: '看前后',
+    aroundOne: s => '看这条前后的记录：' + s,
+    backBtn: '回到搜索结果',
+    thisOne: '这条',
+    timeUnknown: '时间不明',
+    showFull: '展开全文',
+    showSnippet: '收起',
+    shown: (n, total) => '共 ' + total + ' 条匹配，显示前 ' + n + ' 条。',
+    undated: n => '另有 ' + n + ' 条旧记录没有时间，没列入日期窗。',
+    aroundNote: '这是按入库顺序排的前后相邻记录。',
     search: '搜索',
     all: '全部',
     empty: '暂无匹配记录。',
@@ -114,6 +129,21 @@ const I18N = {
     cosmosPh: 'Enter any node name or ID to trace its verified causal chain offline…',
     trace: 'Trace Chain',
     searchPh: 'Find something you saved…',
+    dateFromLabel: 'From date (by time saved)',
+    dateToLabel: 'To date (inclusive)',
+    ctxLabel: 'Characters kept around each hit',
+    ctxOpts: ['100 characters each side', '200 characters each side', '400 characters each side', 'Whole text'],
+    dateNote: 'Dates are when a record entered the vault (volume sealed), not when it was first written; records saved by older versions have no time.',
+    aroundBtn: 'Nearby',
+    aroundOne: s => 'Show records next to: ' + s,
+    backBtn: 'Back to results',
+    thisOne: 'This one',
+    timeUnknown: 'time unknown',
+    showFull: 'Show full text',
+    showSnippet: 'Collapse',
+    shown: (n, total) => total + ' matches, showing the first ' + n + '.',
+    undated: n => n + ' older records have no time and were left out of the date window.',
+    aroundNote: 'Neighbouring records in the order they entered the vault.',
     search: 'Search',
     all: 'All',
     empty: 'No matching records.',
@@ -137,7 +167,7 @@ let lang = (function() {
   try { const s = localStorage.getItem('xyz_lang'); if (s === 'zh' || s === 'en') return s; } catch {}
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
-let activeSrc = '', selected = new Set(), forgetVersion = 0;
+let activeSrc = '', aroundId = '', selected = new Set(), forgetVersion = 0;
 let betaAck = false; // page memory only: asked again every time the page opens (RED P0-2)
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
@@ -167,6 +197,11 @@ function applyLang() {
   $('note').setAttribute('aria-label', t.noteLabel);
   $('src').setAttribute('aria-label', t.srcLabel);
   $('q').setAttribute('aria-label', t.searchLabel);
+  $('dateFrom').setAttribute('aria-label', t.dateFromLabel);
+  $('dateTo').setAttribute('aria-label', t.dateToLabel);
+  $('ctxSel').setAttribute('aria-label', t.ctxLabel);
+  Array.from($('ctxSel').options).forEach((o, i) => { o.textContent = t.ctxOpts[i]; });
+  $('dateNote').textContent = t.dateNote;
   $('aiCfgOut').setAttribute('aria-label', t.aiCfgLabel);
   $('shA').setAttribute('aria-label', t.shareALabel);
   $('shB').setAttribute('aria-label', t.shareBLabel);

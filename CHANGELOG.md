@@ -4,6 +4,9 @@ All notable changes to `xyz-kernel` are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Search with context, date windows and neighbours (`cmd/xyz-memory/`)**: new `xyz-memory search WORDS [--from D --to D | --month YYYY-MM] [-c CHARS] [-n N]` and `search --around ID -k N` (terminal only, like `show`/`find`); Studio's `/api/search` takes the same `context/from/to/month/around/k`, highlights hits with `<mark>` and keeps `text` whole. Dates mean when a record entered the vault (the volume's sealed time in its name), not when it was first written; alpha.2/3 volumes have no time and are reported as left out of a date window, never guessed. MCP search is unchanged (mainline limits only: 10 per call, short queries refused; no new parameters).
+
 ## [1.0.0-alpha.5] - 2026-12-21
 
 v1.0.0-alpha.4 标签（2026-12-19，提交 b441e39）存在，但 GitHub Releases 上没有它的发布包。它带来的内容原写在 [Unreleased]，现归入本版末尾「来自 v1.0.0-alpha.4 标签」一节，随 alpha.5 第一次进入发布包。本版包含 alpha.3 之后合入 main 的 PR #6–#30、#32；PR #31（搜索上下文片段、日期窗、`--around`）仍未合入，不在本版。发布包由 `.github/workflows/release.yml` 在推 `v*` 标签时构建，产物含 `xyz-memory-<平台>` 和同字节的短名 `xyz-<平台>`。从源码构建需要 Go ≥ 1.26（`go.mod`）。
