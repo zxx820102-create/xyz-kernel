@@ -134,3 +134,47 @@ func TestParseContinuityRequestValidation(t *testing.T) {
 		t.Fatalf("valid parse failed: %v", err)
 	}
 }
+
+func TestContinuityEdgeBranchesAndTieBreak(t *testing.T) {
+	if _, err := CheckArchiveRange(ArchiveRef{TotalLines: 10}, 1, 2); err == nil {
+		t.Fatal("expected error for empty archive_id")
+	}
+	if _, err := CheckArchiveRange(ArchiveRef{ArchiveID: "a", TotalLines: 0}, 1, 2); err == nil {
+		t.Fatal("expected error for total_lines < 1")
+	}
+	if _, err := CheckArchiveRange(ArchiveRef{ArchiveID: "a", TotalLines: 10}, 5, 2); err == nil {
+		t.Fatal("expected error for end < start")
+	}
+	if _, err := ParseContinuityRequest(nil); err == nil {
+		t.Fatal("expected error for empty payload")
+	}
+	if _, err := ParseContinuityRequest([]byte(`{"conversation_id":"c1","revisions":[]}`)); err == nil {
+		t.Fatal("expected error for empty revisions")
+	}
+	if _, err := ResolveContinuity(ContinuityRequest{}); err == nil {
+		t.Fatal("expected error for empty request")
+	}
+	// Invalid range propagated through ResolveContinuity + empty facts + tie-breakers.
+	rA := ArchiveRevision{Archive: ArchiveRef{ArchiveID: "b", TotalLines: 10}, Seq: 1, Readable: true}
+	rB := ArchiveRevision{Archive: ArchiveRef{ArchiveID: "a", TotalLines: 10}, Seq: 1, Readable: true}
+	rC := ArchiveRevision{Archive: ArchiveRef{ArchiveID: "c", TotalLines: 20}, Seq: 1, Readable: true}
+	if _, err := ResolveContinuity(ContinuityRequest{
+		ConversationID: "tie",
+		RequestedStart: 5,
+		RequestedEnd:   2,
+		Revisions:      []ArchiveRevision{rC, rA, rB},
+	}); err == nil {
+		t.Fatal("expected invalid range error")
+	}
+	v, err := ResolveContinuity(ContinuityRequest{
+		ConversationID: "tie",
+		Revisions:      []ArchiveRevision{rA, rB, rC},
+	})
+	if err != nil || v.Status != ContinuityConfirmed || v.WinningArchive.ArchiveID != "c" || v.ConfirmedFacts != nil {
+		t.Fatalf("unexpected tie-break verdict: %+v err=%v", v, err)
+	}
+	// uniqueSorted skips empty strings and handles nil.
+	if got := uniqueSorted([]string{"", "b", "a", "a"}); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("uniqueSorted wrong: %v", got)
+	}
+}
