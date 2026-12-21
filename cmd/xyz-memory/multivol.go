@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -169,6 +170,17 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 				continue
 			}
 			res.Resaved = append(res.Resaved, r["id"])
+			// An old copy comes back the moment the receipt row goes: it is the
+			// same sentence, so it is the one that stays. A second, different
+			// record under one ID would lock the vault; copies that disagree
+			// with each other would too, so nothing is done then.
+			if olds := snap.hiddenRows[r["id"]]; len(olds) > 0 {
+				if slices.ContainsFunc(olds, func(o record) bool { return !sameRecord(o, olds[0]) }) {
+					return nil, errDirConflict
+				}
+				res.Added++
+				continue
+			}
 		}
 		if prev, exists := existing[r["id"]]; exists {
 			if !sameRecord(prev, r) {

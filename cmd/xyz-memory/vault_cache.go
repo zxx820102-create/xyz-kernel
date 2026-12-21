@@ -31,6 +31,7 @@ type vaultSnapshot struct {
 	// old copy) to those volume names. receiptErr: the receipt could not be read,
 	// so nothing was checked.
 	hidden     map[string][]string
+	hiddenRows map[string][]record
 	forgotten  *forgottenSet
 	receiptErr bool
 	byID       map[string]record
@@ -148,15 +149,16 @@ func (e *cachedVaultEntry) matchesDisk(vols []string) bool {
 
 func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *forgottenSet) (*vaultSnapshot, error) {
 	snap := &vaultSnapshot{
-		hidden:    make(map[string][]string),
-		forgotten: forgotten,
-		volCount:  len(vols),
-		byID:      make(map[string]record),
-		volOf:     make(map[string]string),
-		bySource:  make(map[string]int),
-		docFreq:   make(map[string]int),
-		docToks:   make(map[string]map[string]bool),
-		seq:       make(map[string]int),
+		hidden:     make(map[string][]string),
+		hiddenRows: make(map[string][]record),
+		forgotten:  forgotten,
+		volCount:   len(vols),
+		byID:       make(map[string]record),
+		volOf:      make(map[string]string),
+		bySource:   make(map[string]int),
+		docFreq:    make(map[string]int),
+		docToks:    make(map[string]map[string]bool),
+		seq:        make(map[string]int),
 	}
 	totalToks := 0
 	for _, vp := range vols {
@@ -168,6 +170,7 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 				if !slices.Contains(snap.hidden[id], base) {
 					snap.hidden[id] = append(snap.hidden[id], base)
 				}
+				snap.hiddenRows[id] = append(snap.hiddenRows[id], r)
 				continue
 			}
 			if prev, exists := snap.byID[id]; exists {
