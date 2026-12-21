@@ -79,6 +79,7 @@ const I18N = {
     forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => t + ' 条',
+    // 候选措辞，待 Zack 定：stale、staleCaveat、noReceiptNote 三句（中英各一）。
     stale: (names) => '发现含已忘记内容的旧卷：' + names + '，建议再运行 forget 清掉',
     staleCaveat: '如果这是你 forget 之后自己重新记回的，再运行 forget 会把它永久删掉。',
     noReceiptNote: '\n\n不留回执的提醒：以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，旧副本里别的、带回执删掉的记录也可能读出来，而且不会有提示。',
@@ -160,6 +161,7 @@ const I18N = {
     forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => t + ' items',
+    // Candidate wording (待 Zack 定): stale, staleCaveat, noReceiptNote.
     stale: (names) => 'Found an old volume with forgotten content: ' + names + '. Run forget again to clear it',
     staleCaveat: 'If you saved it again yourself after forgetting it, running forget will delete it for good.',
     noReceiptNote: '\n\nNo-receipt note: if an earlier copy of this volume (a backup or a folder copy) is put back later, this memory comes back, and other records in that copy, even ones deleted with a receipt, may be read back with no warning.',
