@@ -23,7 +23,6 @@ const (
 	maxStudioImport  = 8 << 20
 	maxStudioForget  = 1 << 10
 	// 候选措辞
-	studioUnauthorized = "没有登录：请双击桌面上的图标重新打开；用命令行的，请用终端里打印的那个链接。\nNot signed in: double-click the desktop icon again; on the command line, use the link printed in the terminal."
 )
 
 func isLoopbackAddr(addr string) bool {
@@ -67,7 +66,7 @@ func handleStudioRoot(token string) http.HandlerFunc {
 			return
 		}
 		if !studioAuthed(r, token) {
-			http.Error(w, studioUnauthorized, http.StatusUnauthorized)
+			http.Error(w, studioUnauthorizedText(), http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

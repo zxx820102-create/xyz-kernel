@@ -251,6 +251,9 @@ func runDefaultVault(o options, stdin io.Reader, out io.Writer, outTTY bool) err
 	if o.listen == "" && tryReuseRunningStudio(vd, out, autoOpen) {
 		return nil
 	}
+	if !launchMode() {
+		fmt.Fprint(out, startKeepOpenNote())
+	}
 	return serveStudio(vd, k, o.listen, out, autoOpen)
 }
 
