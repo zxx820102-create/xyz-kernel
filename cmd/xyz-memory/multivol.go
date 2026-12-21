@@ -48,6 +48,10 @@ type vaultSearchResult struct {
 	Matches  []vaultSearchItem `json:"matches"`
 	Matched  int               `json:"matched,omitempty"` // matches before the limit cut
 	Undated  int               `json:"undated,omitempty"` // matches left out of a date window: volume has no time
+	// Old volumes holding forgotten records (never shown), and whether the
+	// receipt could not be read, which skips the check.
+	Hidden             []hiddenVol `json:"hidden_volumes,omitempty"`
+	ReceiptsUnreadable bool        `json:"receipts_unreadable,omitempty"`
 }
 
 func listVaultVolumes(dir string) ([]string, error) {
@@ -98,41 +102,110 @@ func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string 
 	return filepath.Join(dir, fmt.Sprintf("%s-%09d.xyze", prefix, now.UTC().UnixNano()%1_000_000_000))
 }
 
-func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
-	st, err := ingestRecordsEx(dir, key, incoming, perVol)
-	return st.Added, st.Skipped, st.Written, err
+// ingestResult: Blocked counts records skipped because they were forgotten
+// (they are also in Skipped); Resaved lists forgotten IDs the owner saved again
+// by hand. Enriched counts records already in the vault that gained a time,
+// title or conversation from this import: they are written again (append-only,
+// the old volume is untouched) but are not new records, so not in Added.
+type ingestResult struct {
+	Added, Skipped, Enriched, Written, Blocked int
+	Resaved                                    []string
 }
 
-// ingestStats: Enriched counts records already in the vault that gained a time,
-// title or conversation from this import. They are written again (append-only,
-// the old volume is untouched) but are not new records.
-type ingestStats struct{ Added, Skipped, Enriched, Written int }
+// errRetract: the sentence was forgotten, saving it again needs its receipt row
+// taken back, and that failed. Nothing was written.
+var errRetract = errors.New("这句之前忘掉过，想记回需要先撤掉它的删除回执，但这一步没成，所以什么都没记下，库里也没有改动。请再运行一次；还不行，请查看库目录里的 forget-receipts.xyze 和 .xyz-forget。 / This sentence was forgotten before. Saving it again needs its deletion receipt row taken back, which failed, so nothing was saved and nothing changed. Run it again; if it still fails, check forget-receipts.xyze and .xyz-forget in the vault folder.")
 
-func ingestRecordsEx(dir string, key [32]byte, incoming []record, perVol int) (st ingestStats, err error) {
-	added, skipped, written := 0, 0, 0
+// ingestRecords is the one way records enter a vault (import-dir, import-folder,
+// Studio file drop and note box, remember). A forgotten ID is skipped unless
+// byHand: the owner typing the sentence again is a new, explicit choice, so it
+// is saved and its deletion receipt row is taken back first.
+func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool) (res ingestResult, err error) {
 	if perVol <= 0 || perVol > maxRecords {
 		perVol = maxRecords
 	}
 	if err = core.MkdirPrivate(dir); err != nil {
-		return st, errPublish
+		return res, errPublish
 	}
-	existing, _, _, err := loadAllVolumeRecords(dir, key)
+	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
-		return st, err
+		return res, err
 	}
+	fresh, enriched, err := planIngest(snap, incoming, byHand, &res)
+	if err != nil {
+		return res, err
+	}
+	res.Enriched = len(enriched)
+	// Retract before writing: if it fails nothing was saved and nothing changed.
+	if len(res.Resaved) > 0 && retractForget(dir, key, res.Resaved) != nil {
+		return ingestResult{}, errRetract
+	}
+	for start := 0; start < len(fresh); {
+		end := min(start+perVol, len(fresh))
+		raw, eErr := encodeRows(fresh[start:end])
+		for eErr != nil && end-start > 1 {
+			end = start + (end-start)/2
+			raw, eErr = encodeRows(fresh[start:end])
+		}
+		if eErr != nil {
+			return res, eErr
+		}
+		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
+		if err = seal(volPath, key, raw); err != nil {
+			return res, err
+		}
+		for _, r := range fresh[start:end] {
+			if !enriched[r["id"]] {
+				res.Added++
+			}
+		}
+		res.Written++
+		start = end
+	}
+	return res, nil
+}
+
+// planIngest decides which incoming records are new, which only add a time,
+// title or conversation to a stored one (enriched; the merged record is what is
+// written), and which are skipped. It fills the counters in res.
+func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult) ([]record, map[string]bool, error) {
+	existing := maps.Clone(snap.byID)
 	var fresh []record
 	enriched := map[string]bool{}
 	for _, r := range incoming {
 		if !r.valid() {
-			return st, errFormat
+			return nil, nil, errFormat
+		}
+		if snap.forgotten.has(r["id"]) {
+			if !byHand {
+				res.Skipped++
+				res.Blocked++
+				continue
+			}
+			res.Resaved = append(res.Resaved, r["id"])
+			// An old copy comes back the moment the receipt row goes: it is the
+			// same sentence, so it is the one that stays. A second, different
+			// record under one ID would lock the vault; copies that disagree
+			// with each other would too, so nothing is done then.
+			if olds := snap.hiddenRows[r["id"]]; len(olds) > 0 {
+				acc := olds[0]
+				for _, o := range olds[1:] {
+					var ok bool
+					if acc, ok = mergeRecords(acc, o); !ok {
+						return nil, nil, errDirConflict
+					}
+				}
+				res.Added++
+				continue
+			}
 		}
 		if prev, exists := existing[r["id"]]; exists {
 			merged, ok := mergeRecords(prev, r)
 			if !ok {
-				return st, errDirConflict
+				return nil, nil, errDirConflict
 			}
 			if len(merged) == len(prev) {
-				skipped++
+				res.Skipped++
 				continue
 			}
 			existing[r["id"]] = merged
@@ -143,36 +216,7 @@ func ingestRecordsEx(dir string, key [32]byte, incoming []record, perVol int) (s
 		existing[r["id"]] = r
 		fresh = append(fresh, r)
 	}
-	st.Skipped, st.Enriched = skipped, len(enriched)
-	if len(fresh) == 0 {
-		return st, nil
-	}
-	for start := 0; start < len(fresh); {
-		end := start + perVol
-		if end > len(fresh) {
-			end = len(fresh)
-		}
-		raw, eErr := encodeRows(fresh[start:end])
-		for eErr != nil && end-start > 1 {
-			end = start + (end-start)/2
-			raw, eErr = encodeRows(fresh[start:end])
-		}
-		if eErr != nil {
-			return ingestStats{added, skipped, st.Enriched, written}, eErr
-		}
-		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
-		if err = seal(volPath, key, raw); err != nil {
-			return ingestStats{added, skipped, st.Enriched, written}, err
-		}
-		for _, r := range fresh[start:end] {
-			if !enriched[r["id"]] {
-				added++
-			}
-		}
-		written++
-		start = end
-	}
-	return ingestStats{added, skipped, st.Enriched, written}, nil
+	return fresh, enriched, nil
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
@@ -182,12 +226,14 @@ func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
 	}
 	bySource := make(map[string]int, len(snap.bySource))
 	maps.Copy(bySource, snap.bySource)
-	return vaultSearchResult{
+	res := vaultSearchResult{
 		Volumes:  snap.volCount,
 		Total:    len(snap.byID),
 		BySource: bySource,
 		Matches:  []vaultSearchItem{},
-	}, nil
+	}
+	res.noteHidden(snap)
+	return res, nil
 }
 
 func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit int) (vaultSearchResult, error) {
@@ -206,6 +252,7 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 		BySource: bySource,
 		Matches:  []vaultSearchItem{},
 	}
+	res.noteHidden(snap)
 	q := strings.ToLower(strings.TrimSpace(query))
 	sf := strings.TrimSpace(sourceFilter)
 	qToks := tokenizeLocal(q)
@@ -370,7 +417,7 @@ func mergeRecords(a, b record) (record, bool) {
 	return out, true
 }
 
-func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) error {
+func runImportDir(ref vaultRef, key [32]byte, stdin io.Reader, out io.Writer) error {
 	raw, err := io.ReadAll(io.LimitReader(stdin, maxJSON+1))
 	if err != nil {
 		return errFormat
@@ -379,19 +426,23 @@ func runImportDir(dir string, key [32]byte, stdin io.Reader, out io.Writer) erro
 	if err != nil || len(rows) == 0 {
 		return errFormat
 	}
-	added, skipped, written, err := ingestRecordsToDir(dir, key, rows, maxRecords)
+	res, err := ingestRecords(ref.dir, key, rows, maxRecords, false)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "added=%d skipped=%d volumes_written=%d\n", added, skipped, written)
+	if _, err = fmt.Fprintf(out, "added=%d skipped=%d volumes_written=%d\n", res.Added, res.Skipped, res.Written); err == nil {
+		warn(res.blockedNotice(ref))
+	}
 	return err
 }
 
-func runStatsDir(dir string, key [32]byte, out io.Writer) error {
-	res, err := vaultStatsDir(dir, key)
+func runStatsDir(ref vaultRef, key [32]byte, out io.Writer) error {
+	res, err := vaultStatsDir(ref.dir, key)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total)
+	if _, err = fmt.Fprintf(out, "volumes=%d records=%d\n", res.Volumes, res.Total); err == nil {
+		warn(res.terminalNotice(ref))
+	}
 	return err
 }
