@@ -286,7 +286,7 @@ $('genSharesBtn').onclick = async () => {
   const r = await fetch('/api/key/split', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
   if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
-  (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
+  (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.tabIndex = 0; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
   $('keyWizMsg').textContent = lang === 'zh' ? '请把 3 份分别抄下来放在不同地方：任意 2 份能恢复钥匙，只有 1 份恢复不了。' : 'Store these 3 shares in separate places: any 2 recover your key; 1 alone cannot.';
 };
 $('verifySharesBtn').onclick = async () => {
