@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -32,6 +33,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
   forget ID [--yes [--no-receipt] | --verify-receipt] [--key FILE --dir DIR]
+                                 --no-receipt keeps no receipt: an earlier copy of that volume put back later brings the entry back, with no warning
   search WORDS [--key FILE --dir DIR] [--source S] [-n N] [-c CHARS] [--from DATE] [--to DATE | --month YYYY-MM]
   search --around ID [-k N] [--key FILE --dir DIR]   list the records next to ID in vault order; terminal only
   remember TEXT [--key FILE --dir DIR]   save one note like the Studio note box (alias: add; TEXT - reads stdin)
@@ -128,6 +130,8 @@ func commandHelp(cmd string) string {
 	for _, line := range strings.Split(usageText, "\n")[1:] {
 		if strings.HasPrefix(line, "  "+cmd+" ") {
 			lines = append(lines, "usage: xyz-memory "+strings.TrimSpace(line))
+		} else if cmd == "forget" && len(lines) == 1 && strings.HasPrefix(line, "                 ") {
+			lines = append(lines, "  "+strings.TrimSpace(line))
 		}
 	}
 	if len(lines) == 0 {
@@ -179,6 +183,13 @@ func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
 	rows, err := decode(raw)
 	if err != nil {
 		return nil, err
+	}
+	if o.command != "import" && o.command != "verify" {
+		dirs := []string{filepath.Dir(o.in)}
+		if o.command == "merge" {
+			dirs = append(dirs, filepath.Dir(o.out))
+		}
+		rows = dropForgotten(key, rows, dirs...)
 	}
 	if o.command == "import" {
 		if len(rows) == 0 {
@@ -264,11 +275,11 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	case "key-split":
 		return runKeySplit(key, out)
 	case "import-dir":
-		return runImportDir(o.dir, key, stdin, out)
+		return runImportDir(vaultRef{key: o.key, dir: o.dir}, key, stdin, out)
 	case "import-folder":
-		return importFolderToDir(o.dir, o.from, o.source, key, out)
+		return importFolderToDir(vaultRef{key: o.key, dir: o.dir}, o.from, o.source, key, out)
 	case "stats-dir":
-		return runStatsDir(o.dir, key, out)
+		return runStatsDir(vaultRef{key: o.key, dir: o.dir}, key, out)
 	case "scan-garbled":
 		return runScanGarbled(o.dir, key, out)
 	case "studio":

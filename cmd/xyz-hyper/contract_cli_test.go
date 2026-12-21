@@ -26,3 +26,18 @@ func TestContractCLIRetentionAndCheck(t *testing.T) {
 		t.Fatalf("ValidateBytes retention: %v", err)
 	}
 }
+
+func TestContractCLIContinuity(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "handoff.json")
+	payload := `{"conversation_id":"saturday-tree","requested_start":22109,"requested_end":22112,"revisions":[{"archive":{"archive_id":"short","source_sha256":"a1","total_lines":8425},"seq":1,"readable":true,"facts":{"place":"North Gate","time":"09:00"}}]}`
+	if err := os.WriteFile(p, []byte(payload), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	verdict, err := runContractContinuity(p)
+	if err != nil {
+		t.Fatalf("runContractContinuity: %v", err)
+	}
+	if verdict.Status != contract.ContinuityNeedsConfirmation || verdict.Range == nil || verdict.Range.Status != contract.RangeTruncated {
+		t.Fatalf("unexpected verdict: %+v", verdict)
+	}
+}
