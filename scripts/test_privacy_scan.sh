@@ -42,6 +42,9 @@ expect_green() { # 名称 扫描参数…
   else bad "绿  ${name}（退出码 ${rc}，应为 0）"; printf '%s\n' "$out" | sed 's/^/        /'; fi
 }
 range() { echo "--range $BASE..HEAD"; }
+# 把 ASCII 数字换成全角数字（０-９，UTF-8 是 EF BC 90..99）。运行时拼出来，本文件里不留全角字面量。
+fw() { local s=$1 i c out=''; for ((i = 0; i < ${#s}; i++)); do c=${s:i:1}; case "$c" in [0-9]) out+=$(printf "\\357\\274\\$(printf %o $((144 + c)))") ;; *) out+=$c ;; esac; done; printf '%s' "$out"; }
+FWAT=$(printf '\357\274\240')   # 全角 ＠
 
 # ---- 干净提交必须绿 ----
 newrepo; echo 'hello world' >a.txt; commit_all
@@ -66,6 +69,18 @@ for d in "$U" "$V" "$H"; do
   newrepo; echo "see /$d/someone/work" >doc.txt; commit_all
   expect_red "路径 /$d/" path --range "$BASE..HEAD"
 done
+# 不分大小写：macOS 的盘不分大小写，小写、大写写法都是真路径（12-22 PR #79 复核）
+for d in users USERS volumes VOLUMES Home; do
+  newrepo; echo "see /$d/someone/work" >doc.txt; commit_all
+  expect_red "路径大小写变体 /$d/（range）" path --range "$BASE..HEAD"
+  expect_red "路径大小写变体 /$d/（整棵树）" path --tree
+done
+newrepo; echo x >doc.txt; commit_all "see /$(printf %s "$U" | tr A-Z a-z)/someone/work"
+expect_red '提交信息里的小写路径' path --range "$BASE..HEAD"
+newrepo; printf 'see /%s/someone/x\n' users >"$tmp/body-lc.txt"
+expect_red 'PR 正文里的小写路径' path --text "$tmp/body-lc.txt"
+newrepo; echo "GET https://api.example.org/users/12 and /v1/users/12 and curl api.test/${U}/9" >doc.txt; commit_all
+expect_green '路径：URL 里的 users 不误拦' --range "$BASE..HEAD"
 newrepo; echo "see /$H/runner/work/x and https://example.org/$H/page" >doc.txt; commit_all
 expect_green '路径白名单（runner 的 home）' --range "$BASE..HEAD"
 newrepo; echo "x" >doc.txt; commit_all "see /$U/someone/work"
@@ -87,13 +102,50 @@ expect_red '邮箱样式（整棵树）' email --tree
 newrepo; { echo "a${AT}example.com"; echo "b${AT}x.example.org"; echo "c${AT}mail.invalid"; echo "noreply${AT}github.com"; echo "1+x${AT}users.noreply.github.com"; echo "FAKE-TOKEN${AT}github.com"; } >doc.txt; commit_all
 expect_green '邮箱白名单' --range "$BASE..HEAD"
 
+# ---- 邮箱（@ 两侧空白、全角＠） ----
+for sep in " $AT " " $AT" "$AT " "  $AT  " "$FWAT" " $FWAT "; do
+  sample=someone${sep}corp.test
+  newrepo; echo "mail ${sample}" >doc.txt; commit_all
+  expect_red "邮箱变体「${sample}」（新增行）" email --range "$BASE..HEAD"
+  expect_red "邮箱变体「${sample}」（整棵树）" email --tree
+done
+newrepo; echo x >doc.txt; commit_all "contact someone ${AT} corp.test"
+expect_red '邮箱变体（提交信息）' email --range "$BASE..HEAD"
+newrepo; printf 'cc someone %s corp.test\n' "$AT" >"$tmp/body-em.txt"
+expect_red 'PR 正文里的空白邮箱' email --text "$tmp/body-em.txt"
+newrepo; echo "a $AT example.com and b${FWAT}x.example.org and noreply $AT github.com and FAKE-T $AT github.com" >doc.txt; commit_all
+expect_green '邮箱变体也走白名单' --range "$BASE..HEAD"
+newrepo; echo "see $AT mention, scope ${AT}latest and a $AT b" >doc.txt; commit_all
+expect_green '邮箱：没有域名样式的 @ 不误拦' --range "$BASE..HEAD"
+
 # ---- 手机号 ----
-newrepo; ph="139""12340000"; echo "call ${ph} now" >doc.txt; commit_all
+newrepo; ph="137""43211111"; echo "call ${ph} now" >doc.txt; commit_all
 expect_red '手机号（11 位）' phone --range "$BASE..HEAD"
-newrepo; echo "call +""86 139 1234 0000" >doc.txt; commit_all
+newrepo; echo "call +""86 137"" 4321 1111" >doc.txt; commit_all
 expect_red '手机号（+86）' phone --range "$BASE..HEAD"
 newrepo; echo "docs 138""00138000 and 138""12345678 and +864 and 1700000000000 ts" >doc.txt; commit_all
 expect_green '手机号白名单与长数字' --range "$BASE..HEAD"
+# 全角数字、常见分隔（空格、-、.）先规范化再匹配
+newrepo; echo "call $(fw "137""43211111") now" >doc.txt; commit_all
+expect_red '手机号（全角数字，range）' phone --range "$BASE..HEAD"
+expect_red '手机号（全角数字，整棵树）' phone --tree
+newrepo; echo "call $(fw 137)43211111 now" >doc.txt; commit_all
+expect_red '手机号（全角半角混写）' phone --range "$BASE..HEAD"
+mkph() { printf '%s%s%s%s%s' 137 "$1" 4321 "$1" 1111; }   # 手机号样本运行时拼：分隔符由参数给
+for sample in "$(mkph ' ')" "$(mkph -)" "$(mkph .)" "$(printf '137%s43211111' ' ')" "+86 $(mkph -)" "$(fw "$(mkph ' ')")"; do
+  newrepo; echo "tel: ${sample}" >doc.txt; commit_all
+  expect_red "手机号分段「${sample}」（range）" phone --range "$BASE..HEAD"
+  expect_red "手机号分段「${sample}」（整棵树）" phone --tree
+done
+newrepo; echo x >doc.txt; commit_all "tel $(mkph ' ')"
+expect_red '手机号分段（提交信息）' phone --range "$BASE..HEAD"
+newrepo; printf 'tel %s\n' "$(mkph -)" >"$tmp/body-ph.txt"
+expect_red 'PR 正文里的分段手机号' phone --text "$tmp/body-ph.txt"
+newrepo; echo "ip 192.168.10.100 and 172.16.100.100, v1.2.3.4, date 2026-12-22 13:45:00, id 1234-5678-9012 and 12 13 14 15 16 17 18" >doc.txt; commit_all
+expect_green '手机号：IP、日期、版本号、数字串不误拦' --range "$BASE..HEAD"
+expect_green '手机号：IP、日期、版本号、数字串不误拦（整棵树）' --tree
+newrepo; echo "docs 138 0013 8000 and 138-1234-5678" >doc.txt; commit_all
+expect_green '手机号：白名单示例号分段写法也放行' --range "$BASE..HEAD"
 
 # ---- 钥匙 ----
 KEYS=("-----BEGIN ""PRIVATE KEY-----" "-----BEGIN RSA ""PRIVATE KEY-----" "gh""p_aaaaaaaaaaaaaaaaaaaaaaaaaaaa" "github""_pat_aaaaaaaaaaaaaaaaaaaaaaaa" "s""k-aaaaaaaaaaaaaaaaaaaaaaaa" "AK""IA0123456789ABCDEF")
@@ -170,6 +222,15 @@ expect_red 'PR 正文里的路径' path --text "$tmp/body2.txt"
 newrepo; echo "mail zzlongname.private${AT}corp.test" >doc.txt; commit_all
 run_scan --range "$BASE..HEAD"
 printf '%s' "$out" | grep -q 'zzlongname' && bad '命中内容不应整段出现在输出里' || ok '命中内容只露前两个字符'
+
+# ---- CI：没设私词表时 job 照过，但要在日志和 job summary 里写醒目一行 ----
+repo_root=$(cd "$here/.." && pwd)
+ci=$repo_root/.github/workflows/ci.yml
+notice='私词检查未启用：未设私词表'
+if grep -q -F "$notice" "$ci" && grep -q 'GITHUB_STEP_SUMMARY' "$ci"; then ok 'CI：没设私词表时写醒目提示（日志＋job summary）'
+else bad "CI：ci.yml 里应有「${notice}」并写入 GITHUB_STEP_SUMMARY"; fi
+if grep -q 'PRIVACY_WORDS' "$repo_root/CONTRIBUTING.md" && grep -q 'PRIVACY_WORDS' "$repo_root/README.md"; then ok '文档：README 与 CONTRIBUTING 说明怎么设 PRIVACY_WORDS'
+else bad '文档：README 与 CONTRIBUTING 都应说明怎么设 PRIVACY_WORDS'; fi
 
 # ---- 用法 ----
 run_scan

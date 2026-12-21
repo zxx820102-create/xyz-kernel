@@ -54,6 +54,16 @@ jobs:
           if [ -n "$PRIVACY_WORDS" ]; then
             printf '%s\n' "$PRIVACY_WORDS" > "$RUNNER_TEMP/privacy-words.txt"
             export PRIVACY_WORDS_FILE="$RUNNER_TEMP/privacy-words.txt"
+          else
+            # 没设私词表：job 仍然过（fork PR 本来就拿不到 secret），但不能让人以为人名也查过了，所以在日志和 job summary 里各写一行醒目的。
+            notice='私词检查未启用：未设私词表'
+            echo "::warning title=$notice::Actions secret PRIVACY_WORDS 没设（或这是 fork PR 拿不到 secret）；本次只查了路径、邮箱、手机号、钥匙、身份等，没查人名和家人词。设置方法见 CONTRIBUTING.md 第 3 节。"
+            echo "!!! $notice !!!"
+            {
+              echo "### ⚠️ $notice"
+              echo
+              echo "这次隐私闸**没有查人名和家人词**：仓库没有设 Actions secret \`PRIVACY_WORDS\`（fork PR 也拿不到）。其余各类（身份、路径、邮箱、手机号、钥匙、大文件、二进制、敏感文件名）照常查了。设置步骤见 CONTRIBUTING.md「Private word list」。"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$EVENT" = "pull_request" ]; then
             printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"

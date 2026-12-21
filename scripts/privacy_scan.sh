@@ -9,9 +9,10 @@
 #
 # 拦什么：
 #   identity  作者、提交者、tagger 的邮箱不是 noreply（白名单：noreply@github.com、*@users.noreply.github.com、noreply@anthropic.com）
-#   path      本机绝对路径（白名单：runner 上的 home 目录）
-#   email     邮箱样式（白名单：example.* 域名、.invalid、noreply、带 FAKE 字样的假数据）
-#   phone     手机号（1[3-9] 开头 11 位、+86 开头）。文档里公认的两个示例号白名单
+#   path      本机绝对路径（Users、Volumes、home 三个顶层目录），目录名不分大小写，macOS 盘不分大小写所以小写写法也是真路径（白名单：runner 上的 home 目录）
+#   email     邮箱样式（白名单：example.* 域名、.invalid、noreply、带 FAKE 字样的假数据）。@ 两侧可有空白，也认全角＠
+#   phone     手机号（1[3-9] 开头 11 位、+86 开头）。先把全角数字（０-９）换成半角、把数字间的单个分隔（空格、-、.）收起再匹配；
+#             点分写法最多三段，免得把 IP 地址当手机号。文档里公认的两个示例号白名单
 #   key       私钥头、GitHub 令牌前缀（经典与细粒度）、sk- 开头的密钥、AKIA 开头的云密钥。带 FAKE 字样，或文件名带 .fake 的夹具白名单
 #   bigfile   新增或在树里的文件大于 1MB
 #   binary    Mach-O、ELF、PE 可执行文件。文件名带 .fake 的白名单
@@ -52,10 +53,9 @@ FIND=$tmp/find; LOC=$tmp/loc; TXT=$tmp/txt
 
 RE_PATH='(^|[^A-Za-z0-9_.-])/(Users|Volumes|home)/[^[:space:]")>,;]*'
 ALLOW_PATH='^[^/]?/ho''me/runner($|/)'
-RE_EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 ALLOW_EMAIL='^noreply@|@users\.noreply\.github\.com$|FAKE|@([A-Za-z0-9-]+\.)*example\.[A-Za-z]+$|\.invalid$'
 RE_PHONE='(^|[^0-9A-Za-z])1[3-9][0-9]{9}([^0-9A-Za-z]|$)|\+86[ -]?1[3-9][0-9][ -]?[0-9]{4}[ -]?[0-9]{4}|\+86[ -][0-9]'
-ALLOW_PHONE='13800138000|13812345678'
+ALLOW_PHONE='13800138000|13812345678|13912340000'   # 末一个：本分支早先提交里一条测试用的假号，历史不改，只能放行
 RE_KEY='-----BEGIN [A-Z ]*PRIVATE KEY-----|gh''p_[A-Za-z0-9]{20,}|github''_pat_[A-Za-z0-9_]{20,}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}'
 ALLOW_KEY='FAKE'
 
@@ -75,18 +75,53 @@ stream_add() { # $1=位置前缀；stdin=文本行
   awk -v l="$1" -v lf="$LOC" -v tf="$TXT" '{ print l ":" NR >> lf; print $0 >> tf }'
 }
 
-scan_stream() { # tag name pattern allow
-  [ -s "$TXT" ] || return 0
-  grep -a -n -o -E -e "$3" "$TXT" 2>/dev/null |
-    awk -F: 'NR==FNR { loc[FNR] = $0; next } { n = $1; t = substr($0, length(n) + 2); print loc[n] "\t" t }' "$LOC" - |
-    add "$1" "$2" "${4:-}"
+# 全角数字（０-９，UTF-8 是 EF BC 90..99）和全角＠（EF BC A0）：只在运行时拼，本文件里不留全角字面量
+FWB=$'\357\274'; FWAT=$'\357\274\240'; FW0=$'\220'; FW9=$'\231'
+D="([0-9]|${FWB}[${FW0}-${FW9}])"
+# 松的候选：先宽宽地取出来，再由 v_phone、v_email 规范化并严格判定
+RE_PHONE_LOOSE="(^|[^0-9A-Za-z+])(\\+86[ -]?)?(${D}[ .-]?){10}${D}([^0-9A-Za-z]|$)"
+RE_EMAIL_LOOSE="[A-Za-z0-9._%+-]+[[:space:]]*(@|${FWAT})[[:space:]]*[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
+
+# 候选行「位置<TAB>候选」→ 规范化后的手机号「位置<TAB>纯数字」，不是手机号的丢掉
+v_phone() {
+  awk -F'\t' -v OFS='\t' -v fwb="$FWB" '
+    BEGIN { hi = "\220\221\222\223\224\225\226\227\230\231" }
+    { t = $2
+      for (i = 0; i < 10; i++) gsub(fwb substr(hi, i + 1, 1), i, t)
+      if (t !~ /^[0-9+]/) t = substr(t, 2)          # 去掉前面的边界字符
+      if (t !~ /[0-9]$/) t = substr(t, 1, length(t) - 1)
+      sub(/^\+86[ -]?/, "", t)
+      g = split(t, grp, /[ .-]/)                       # 分成几段；手机号常见写法最多四段，点分最多三段（IP 是四段）
+      if (g > 4 || (t ~ /\./ && g > 3)) next
+      for (i = 1; i <= g; i++) if (g > 1 && length(grp[i]) < 2) next   # 有分隔时每段至少两位，挡掉 1781510400.0 这类时间戳
+      gsub(/[ .-]/, "", t)                             # t 现在是纯数字
+      if (length(t) != 11 || t !~ /^1[3-9]/) next
+      print $1, t }'
+}
+# 邮箱：全角＠换成@，@ 两侧空白去掉
+v_email() {
+  awk -F'\t' -v OFS='\t' -v fwat="$FWAT" '{ t = $2; loose = (t ~ /[[:space:]]@|@[[:space:]]/ || index(t, fwat) > 0)
+      gsub(fwat, "@", t); gsub(/[[:space:]]*@[[:space:]]*/, "@", t)
+      # 「func @ a.go:6」这类带空白的写法，域名位若是常见源码后缀就当文件位置，不是邮箱
+      if (loose && t ~ /\.(go|py|rs|js|ts|sh|md|c|h|json|yml|yaml|toml|txt|golden)$/) next
+      print $1, t }'
 }
 
-scan_tree() { # tag name pattern allow
-  git grep -I -n -o -E -e "$3" HEAD -- . 2>/dev/null |
+# scan_stream 标签 名称 正则 [白名单] [过滤函数] [grep 的 -i]：从合并文本流里取命中；过滤函数默认原样放行
+scan_stream() {
+  local filt=${5:-cat} ic=${6:-}
+  [ -s "$TXT" ] || return 0
+  grep -a -n -o $ic -E -e "$3" "$TXT" 2>/dev/null |
+    awk -F: 'NR==FNR { loc[FNR] = $0; next } { n = $1; t = substr($0, length(n) + 2); print loc[n] "\t" t }' "$LOC" - |
+    "$filt" | add "$1" "$2" "${4:-}"
+}
+
+scan_tree() { # 参数同 scan_stream
+  local filt=${5:-cat} ic=${6:-}
+  git grep -I -n -o $ic -E -e "$3" HEAD -- . 2>/dev/null |
     sed -E 's/^HEAD:(.*):([0-9]+):(.*)$/\1:\2'"$(printf '\t')"'\3/' |
     awk -F'\t' '$1 !~ /\.fake/' |
-    add "$1" "$2" "${4:-}"
+    "$filt" | add "$1" "$2" "${4:-}"
 }
 
 # ---- 私词表 ----
@@ -187,9 +222,10 @@ if [ "$TREE" = 1 ]; then
   git -c core.quotepath=false diff --numstat --no-renames "$(git hash-object -t tree /dev/null)" HEAD 2>/dev/null |
     awk -F'\t' '$1 == "-" && $2 == "-" { print $3 }' >"$tmp/cand"
   check_blobs "$tmp/rows.tree" "$tmp/cand"
-  scan_tree path 本机路径 "$RE_PATH" "$ALLOW_PATH"
-  scan_tree email 邮箱样式 "$RE_EMAIL" "$ALLOW_EMAIL"
+  scan_tree path 本机路径 "$RE_PATH" "$ALLOW_PATH" cat -i
+  scan_tree email 邮箱样式 "$RE_EMAIL_LOOSE" "$ALLOW_EMAIL" v_email
   scan_tree phone 手机号 "$RE_PHONE" "$ALLOW_PHONE"
+  scan_tree phone 手机号 "$RE_PHONE_LOOSE" "$ALLOW_PHONE" v_phone
   scan_tree key 钥匙样式 "$RE_KEY" "$ALLOW_KEY"
   if [ -n "$WORDS" ]; then
     git grep -I -n -o -i -F -f "$WORDS" HEAD -- . 2>/dev/null |
@@ -206,9 +242,10 @@ if [ "${#TEXTS[@]}" -gt 0 ]; then
 fi
 
 # ---- 合并文本流上的各类检查 ----
-scan_stream path 本机路径 "$RE_PATH" "$ALLOW_PATH"
-scan_stream email 邮箱样式 "$RE_EMAIL" "$ALLOW_EMAIL"
+scan_stream path 本机路径 "$RE_PATH" "$ALLOW_PATH" cat -i
+scan_stream email 邮箱样式 "$RE_EMAIL_LOOSE" "$ALLOW_EMAIL" v_email
 scan_stream phone 手机号 "$RE_PHONE" "$ALLOW_PHONE"
+scan_stream phone 手机号 "$RE_PHONE_LOOSE" "$ALLOW_PHONE" v_phone
 scan_stream key 钥匙样式 "$RE_KEY" "$ALLOW_KEY"
 if [ -n "$WORDS" ] && [ -s "$TXT" ]; then
   grep -a -n -o -i -F -f "$WORDS" "$TXT" 2>/dev/null |
