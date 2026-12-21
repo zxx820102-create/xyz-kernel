@@ -172,6 +172,7 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 	existing := maps.Clone(snap.byID)
 	var fresh []record
 	enriched := map[string]bool{}
+	xs := newCrossSource(snap, incoming)
 	for _, r := range incoming {
 		if !r.valid() {
 			return nil, nil, errFormat
@@ -199,6 +200,7 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 				continue
 			}
 		}
+		r = xs.rebase(r, existing)
 		if prev, exists := existing[r["id"]]; exists {
 			merged, ok := mergeRecords(prev, r)
 			if !ok {
