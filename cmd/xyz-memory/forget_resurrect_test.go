@@ -319,24 +319,6 @@ func TestForgetOlderBuildResavedWarnsBeforeForget(t *testing.T) {
 	}
 }
 
-// remember must not exit 0 when it saved nothing because of an older forget.
-func TestForgetOlderBuildRememberFails(t *testing.T) {
-	f := newForgetFixture(t)
-	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
-	out, err := runOut(t, args...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	forgetLikeOlderBuild(t, f, strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:]))
-	out, err = runOut(t, args...)
-	if !errors.Is(err, errRememberForgotten) || strings.Contains(out, "forget 删过") {
-		t.Fatalf("remember after an older forget: %v %q", err, out)
-	}
-	if s, _ := vaultStatsDir(f.dir, f.key); s.Total != 3 {
-		t.Fatalf("total=%d", s.Total)
-	}
-}
-
 // Following the hint to run forget again on an ID an older build forgot must
 // not turn "always hidden" into "hidden only in the copies listed": a still
 // older copy put back afterwards stays hidden.

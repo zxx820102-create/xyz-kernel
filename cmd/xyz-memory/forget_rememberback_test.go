@@ -57,8 +57,14 @@ func TestRememberForgottenNoteBringsItBack(t *testing.T) {
 // The last forgotten note leaves no receipt at all, not an empty unreadable one.
 func TestRememberLastForgottenNoteLeavesNoReceipt(t *testing.T) {
 	f := newForgetFixture(t)
-	f.cli(t, "--yes")
-	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "cobaltmemoryforgetmarker"}
+	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "lone", "note"}
+	out, err := runOut(t, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := forgetRecord(f.dir, f.key, strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:])); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := runOut(t, args...); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +72,7 @@ func TestRememberLastForgottenNoteLeavesNoReceipt(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(f.dir, forgetReceiptFile)); !os.IsNotExist(err) {
 		t.Fatalf("the receipt file should be gone: %v", err)
 	}
-	if res, err := searchVaultDir(f.dir, f.key, "", "", 50); err != nil || res.ReceiptsUnreadable || res.Total != 3 || warn.Len() != 0 {
+	if res, err := searchVaultDir(f.dir, f.key, "", "", 50); err != nil || res.ReceiptsUnreadable || res.Total != 4 || warn.Len() != 0 {
 		t.Fatalf("after the last receipt row went: %+v %v %q", res, err, warn.String())
 	}
 }

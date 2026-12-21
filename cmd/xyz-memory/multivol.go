@@ -99,41 +99,56 @@ func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string 
 	return filepath.Join(dir, fmt.Sprintf("%s-%09d.xyze", prefix, now.UTC().UnixNano()%1_000_000_000))
 }
 
+// Blocked: skipped because forgotten. Resaved: forgotten IDs saved again by hand.
+type ingestResult struct {
+	Added, Skipped, Written, Blocked int
+	Resaved                          []string
+}
+
+// ingestRecordsToDir is the batch path (import-dir, Studio file drop, wisdom).
 func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
+	res, err := ingestRecords(dir, key, incoming, perVol, false)
+	return res.Added, res.Skipped, res.Written, err
+}
+
+// ingestRecords saves incoming records. A forgotten ID is skipped unless
+// byHand: the owner typing the sentence again is a new, explicit choice, so it
+// is saved and its deletion receipt row is retracted.
+func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool) (res ingestResult, err error) {
 	if perVol <= 0 || perVol > maxRecords {
 		perVol = maxRecords
 	}
 	if err = core.MkdirPrivate(dir); err != nil {
-		return 0, 0, 0, errPublish
+		return res, errPublish
 	}
 	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
-		return 0, 0, 0, err
+		return res, err
 	}
 	existing := maps.Clone(snap.byID)
 	var fresh []record
 	for _, r := range incoming {
 		if !r.valid() {
-			return 0, 0, 0, errFormat
+			return res, errFormat
 		}
-		// An ID forgotten by an older build has no volume list, so a new copy
-		// would be hidden like any other; IDs forgotten since are saved again.
-		if snap.forgotten.has(r["id"]) && !snap.forgotten.covers(r["id"]) {
-			skipped++
-			continue
+		if snap.forgotten.has(r["id"]) {
+			if byHand {
+				res.Resaved = append(res.Resaved, r["id"])
+			} else if !snap.forgotten.covers(r["id"]) {
+				res.Skipped++
+				res.Blocked++
+				continue
+			}
 		}
 		if prev, exists := existing[r["id"]]; exists {
 			if !sameRecord(prev, r) {
-				return 0, 0, 0, errDirConflict
+				return res, errDirConflict
 			}
-			skipped++
+			res.Skipped++
 			continue
 		}
 		existing[r["id"]] = r
 		fresh = append(fresh, r)
-	}
-	if len(fresh) == 0 {
-		return 0, skipped, 0, nil
 	}
 	for start := 0; start < len(fresh); {
 		end := start + perVol
@@ -146,17 +161,21 @@ func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int)
 			raw, eErr = encodeRows(fresh[start:end])
 		}
 		if eErr != nil {
-			return added, skipped, written, eErr
+			return res, eErr
 		}
 		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
 		if err = seal(volPath, key, raw); err != nil {
-			return added, skipped, written, err
+			return res, err
 		}
-		added += end - start
-		written++
+		res.Added += end - start
+		res.Written++
 		start = end
 	}
-	return added, skipped, written, nil
+	// Retract after the write: if it fails, the note is saved and can be said again.
+	if len(res.Resaved) > 0 {
+		err = retractForget(dir, key, res.Resaved)
+	}
+	return res, err
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {

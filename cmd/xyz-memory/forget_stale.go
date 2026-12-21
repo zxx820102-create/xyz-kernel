@@ -43,6 +43,9 @@ func (s *vaultSnapshot) staleVolumes() []staleVolume {
 const resavedCaveat = "如果这是你 forget 之后自己重新记回的，再运行 forget 会把它永久删掉。 / If you saved it again yourself after forgetting it, running forget will delete it for good.\n"
 
 // 候选措辞，待 Zack 定。
+const resavedNotice = "这句之前忘掉过，现在按你的意思重新记下。 / You had forgotten this one before; it is saved again now, as you asked.\n"
+
+// 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
 
 // staleNotice names IDs only for the owner's own terminal or Studio. MCP
