@@ -14,16 +14,26 @@ import (
 var (
 	reEmail     = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	reUnixHome  = regexp.MustCompile("/" + "Users" + `/[^/\s"']+|/` + "home" + `/[^/\s"']+|/` + "Volumes" + `/[^/\s"']+`)
-	reWinHome   = regexp.MustCompile(`[A-Za-z]:\\` + "Users" + `\\[^\\\s"']+`)
-	reLongPhone = regexp.MustCompile(`\b1[3-9]\d{9}\b|\+[1-9]\d{0,2}[\s\-]?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}`)
+	reWinHome   = regexp.MustCompile(`[A-Za-z]:[\\/]` + "Users" + `[\\/][^\\/\s"']+`)
+	reLongPhone = regexp.MustCompile(`\b1[3-9]\d[\s\-]?\d{4}[\s\-]?\d{4}\b|\+[1-9]\d{0,2}[\s\-]?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}`)
+	// file:// URLs carry a whole local path (often with the user name in it).
+	reFileURL = regexp.MustCompile(`(?i)file:/{2,3}[^\s"'<>)]+`)
+	// Password-looking text: "password=abc", "pwd: abc", "密码：abc", "token=...".
+	rePassword = regexp.MustCompile(`(?i)(?:password|passwd|passphrase|pwd|secret|token|api[_\-]?key|密码|口令)\s*[:=：]\s*[^\s,;，；"']+`)
+	// Recovery shares from key-split: "1-" .. "3-" followed by 64 hex digits.
+	reShare     = regexp.MustCompile(`(?i)\b[1-3]\s?-\s?[0-9a-f]{64}\b`)
 	reSecretKey = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|` + "gh" + `p_[A-Za-z0-9]{20,}|` + "github_" + `pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z\-_]{20,})\b`)
 )
 
 // sanitizeForWisdom strips personal identifiers (emails, Unix/Windows paths,
-// domestic/international phone numbers, and common API tokens) before exporting
+// domestic/international phone numbers, file:// URLs, password-looking text,
+// 2-of-3 recovery shares and common API tokens) before exporting
 // a user-selected wisdom or negative-knowledge capsule for Medium/Large XYZ.
 func sanitizeForWisdom(s string) string {
 	s = reSecretKey.ReplaceAllString(s, "[redacted-secret]")
+	s = reShare.ReplaceAllString(s, "[redacted-secret]")
+	s = rePassword.ReplaceAllString(s, "[redacted-secret]")
+	s = reFileURL.ReplaceAllString(s, "[redacted-path]")
 	s = reEmail.ReplaceAllString(s, "[redacted-email]")
 	s = reUnixHome.ReplaceAllString(s, "[redacted-path]")
 	s = reWinHome.ReplaceAllString(s, "[redacted-path]")
@@ -40,7 +50,7 @@ func buildWisdomCapsule(dir string, key [32]byte, ids []string) (string, error) 
 	}
 	var b strings.Builder
 	b.WriteString("# XYZ 脱敏经验胶囊（可反哺中 XYZ / 大 XYZ · 原件仍锁在本地）\n\n")
-	b.WriteString("- 适用前提：仅含本人勾选并自动脱敏的条目（已自动遮蔽邮箱、本机路径与手机号）\n")
+	b.WriteString("- 适用前提：仅含本人勾选并自动脱敏的条目（会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额；复制给别人或 AI 前请自己再看一遍）\n")
 	b.WriteString("- 证伪条件：请补充一条能证明旧做法失败、新做法通过的最小反例\n\n")
 	b.WriteString("## 提炼条目\n")
 	count := 0
@@ -67,9 +77,9 @@ func buildFailedLessonCapsule(dir string, key [32]byte, ids []string) (string, e
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString("# XYZ 负知识避坑胶囊（xyz.failed_lesson.v1 · 已自动脱敏）\n\n")
+	b.WriteString("# XYZ 负知识避坑胶囊（xyz.failed_lesson.v1 · 会遮住看得出的个人信息，仍请自己再看一遍）\n\n")
 	b.WriteString("- 协议定位：记录已验证的踩坑/死胡同/反例，防止 83 亿人与 AI 重复消耗\n")
-	b.WriteString("- 隐私门禁：已自动遮蔽邮箱、本机路径与手机号；原件仍锁在本地 .xyze\n")
+	b.WriteString("- 隐私门禁：会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额；复制给别人或 AI 前请自己再看一遍；原件仍留在本地 .xyze\n")
 	b.WriteString("- 必备证伪条件（Falsifier）：请写明「在什么前提下此避坑结论会失效」\n")
 	b.WriteString("- 禁止重踩规则（Do-Not-Repeat）：可直接转化为回归测试或断言\n\n")
 	b.WriteString("## 脱敏踩坑记录\n")
