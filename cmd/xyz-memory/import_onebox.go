@@ -3,6 +3,9 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -39,4 +42,59 @@ func recognisedKind(rows []record) string {
 		kind = r["source"]
 	}
 	return kind
+}
+
+// crossSource finds the stored copy of a sentence that an older Studio saved
+// under another source label (the person picked one from a list, or an old
+// command line said --source). The id covers the source, so the same sentence
+// from the same file now gets a new id; this is how it is still seen as the
+// same one. Same file hash, role and text, and a different source: a stored
+// copy is used up by one incoming row, so two equal sentences at two positions
+// stay two.
+type crossSource struct {
+	snap  *vaultSnapshot
+	shas  map[string]bool
+	byKey map[string][]string
+}
+
+func newCrossSource(snap *vaultSnapshot, incoming []record) *crossSource {
+	shas := map[string]bool{}
+	for _, r := range incoming {
+		shas[r["source_sha256"]] = true
+	}
+	return &crossSource{snap: snap, shas: shas}
+}
+
+func contentKey(r record) string {
+	b, _ := json.Marshal([]string{r["source_sha256"], r["role"], r["text"]})
+	return string(b)
+}
+
+// rebase gives r the id and source of the stored copy it repeats, so the usual
+// same-id merge adds only a missing time or title. With no such copy, or when
+// the two disagree on a time, r comes back unchanged and is a new record.
+func (c *crossSource) rebase(r record) record {
+	if c.byKey == nil {
+		c.byKey = map[string][]string{}
+		for _, id := range c.snap.order {
+			if s, ok := c.snap.byID[id]; ok && c.shas[s["source_sha256"]] {
+				c.byKey[contentKey(s)] = append(c.byKey[contentKey(s)], id)
+			}
+		}
+	}
+	k := contentKey(r)
+	for i, id := range c.byKey[k] {
+		prev := c.snap.byID[id]
+		if prev["source"] == r["source"] {
+			continue
+		}
+		moved := maps.Clone(r)
+		moved["id"], moved["source"] = id, prev["source"]
+		if _, ok := mergeRecords(prev, moved); !ok {
+			continue
+		}
+		c.byKey[k] = slices.Delete(slices.Clone(c.byKey[k]), i, i+1)
+		return moved
+	}
+	return r
 }
