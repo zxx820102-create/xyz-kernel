@@ -152,6 +152,11 @@ func TestExperienceCartridgeMasksEachKind(t *testing.T) {
 		{"bank card spaced", "卡号 6222 0202 0011 2233 绑定", "0011 2233"},
 		{"phone spaced", "电话 138 1234 5678 请回", "1234 5678"},
 		{"landline", "座机 010-12345678 请回", "12345678"},
+		{"file url", "附件 file:///private/var/folders/abc/secret.txt 在盘里", "folders/abc"},
+		{"unc share", "共享 \\\\fileserver\\私人\\病历 放着", "病历"},
+		{"password then space", "数据库密码 Hunter2Secret! 别忘了", "Hunter2Secret"},
+		{"base64 key without prefix", "云钥匙 wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEYab 别外传", "wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY"},
+		{"single-level tilde path", "清单在 ~/notes2026.txt 里", "notes2026"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
