@@ -31,6 +31,13 @@ func parse(args []string) (options, error) {
 	if !optionsValid(o) {
 		return options{}, errUsage
 	}
+	if p := flags["--port"]; p != "" {
+		addr, err := portListen(p)
+		if err != nil {
+			return options{}, err
+		}
+		o.listen, o.fixedPort = addr, true
+	}
 	return o, nil
 }
 
@@ -75,7 +82,7 @@ func flagsForArity(args, required []string) ([]string, bool) {
 	extra := len(args) == maxLen+2
 	switch {
 	case (cmd == "studio" || cmd == "start") && extra:
-		return append(append([]string(nil), required...), "--listen"), true
+		return append(append([]string(nil), required...), "--listen", "--port"), true
 	case cmd == "key-recover" && extra:
 		return append(append([]string(nil), required...), "--dir"), true
 	case cmd == "mcp" && len(args) == 1:
