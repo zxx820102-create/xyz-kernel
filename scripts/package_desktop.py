@@ -49,15 +49,34 @@ exec "$HERE/XYZ.app/Contents/MacOS/xyz-memory" start
 
 MAC_README = """XYZ — Local Sovereign Memory Studio (macOS)
 
-Recommended on unsigned pre-releases: double-click Start-XYZ.command to open
-your private local memory studio in your browser (double-clicking it again
-safely re-opens the browser tab).
-You can also open XYZ.app (if macOS Gatekeeper asks once on an unsigned build,
-right-click -> Open -> Open).
+This is a pre-release. It is not signed or notarized by Apple, so macOS stops it
+the first time you open it. XYZ.app is stopped, and Start-XYZ.command is also blocked.
 
-推荐做法（未公证预发布版）：直接双击 Start-XYZ.command，会自动在浏览器打开你的本地加密记忆室；
-再次双击也会安全重新打开页面，不会卡死。
-也可以右键 XYZ.app -> 打开 -> 仍要打开。
+macOS 15 or later:
+  1. Double-click Start-XYZ.command (or XYZ.app) once, and click "Done".
+  2. Open System Settings -> Privacy & Security, scroll down to the line about XYZ,
+     click "Open Anyway", and enter your password.
+  3. Open it again. Right-click -> Open does not work on macOS 15 and later.
+macOS 12 to 14: right-click Start-XYZ.command (or XYZ.app) -> Open -> Open.
+If macOS asks again about the xyz-memory file inside, allow it the same way.
+
+After that, double-click Start-XYZ.command to open your private local memory studio
+in your browser. Double-clicking it again re-opens the page; it does not start a second copy.
+Keep XYZ.app and Start-XYZ.command in the same folder.
+
+这是预发布版，没有经过 Apple 签名和公证，所以 macOS 第一次打开时会拦下它；
+XYZ.app 会被拦，Start-XYZ.command 同样会被系统拦下。
+
+macOS 15 及以后：
+  1. 双击一次 Start-XYZ.command（或 XYZ.app），点「完成」。
+  2. 打开「系统设置 → 隐私与安全性」，往下找到关于 XYZ 的那一条，点「仍要打开」，输入密码。
+  3. 再打开一次。macOS 15 及以后，右键 → 打开 已经绕不过去。
+macOS 12 到 14：右键 Start-XYZ.command（或 XYZ.app）→ 打开 → 打开。
+如果系统又问到里面的 xyz-memory，用同样的办法允许。
+
+放行之后，双击 Start-XYZ.command，就会在浏览器里打开你的本地加密记忆室；
+再次双击只会重新打开页面，不会重复打开第二个。
+请让 XYZ.app 和 Start-XYZ.command 放在同一个文件夹里。
 """
 
 WIN_BAT = (
@@ -74,12 +93,16 @@ WIN_BAT = (
 WIN_README = (
     "XYZ - Local Sovereign Memory Studio (Windows)\r\n\r\n"
     "Double-click Start-XYZ.bat to open your private local memory studio.\r\n"
-    "双击 Start-XYZ.bat 即可打开本地加密记忆室，无需手敲命令行。\r\n"
+    "双击 Start-XYZ.bat 即可打开本地加密记忆室，无需手敲命令行。\r\n\r\n"
+    "This is an unsigned pre-release. If Windows SmartScreen says it protected your PC,\r\n"
+    "click \"More info\", then \"Run anyway\".\r\n"
+    "这是未签名的预发布版。如果 Windows SmartScreen 拦下它，点「更多信息」，再点「仍要运行」。\r\n"
 )
 
 LINUX_LAUNCH = """#!/bin/sh
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
+export XYZ_MEMORY_LAUNCHER=1
 exec "$HERE/xyz" start
 """
 
