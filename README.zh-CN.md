@@ -19,6 +19,8 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
+**给不想敲命令的普通人（最简单）**：前往 [GitHub Releases](https://github.com/zxx820102-create/xyz-kernel/releases) 下载对应系统的桌面打包版（解压后双击 `Start-XYZ.command` / `Start-XYZ.bat` 即可打开本机记忆室；命令行安装见下方）。<!-- 候选措辞 -->
+
 **安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64；Linux ARM64 从 v1.0.0-alpha.5 起）**：三步，每步一行。
 
 1. 打开终端：macOS 按 ⌘＋空格，输入「终端」，回车；Linux 一般按 Ctrl＋Alt＋T。
