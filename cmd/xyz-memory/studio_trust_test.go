@@ -174,7 +174,7 @@ func TestStudioTrustConflictIsNotUnopenable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := seal(filepath.Join(dir, fmt.Sprintf("vol-%04d.xyze", i+1)), key, raw); err != nil {
+		if err := seal(filepath.Join(dir, fmt.Sprintf("vol-%04d.xyze", i+1)), key, raw); err != nil { // antibody-ok: 要造「同 id 正文不同」的两卷，产品写入命令会按 errDirConflict 拒绝，只能直接封卷
 			t.Fatal(err)
 		}
 	}
