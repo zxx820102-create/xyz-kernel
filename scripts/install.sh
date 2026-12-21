@@ -136,6 +136,7 @@ pick_rc() {
         say "$HOME/.bashrc"
       fi ;;
     */fish) say "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/xyz-memory-path.fish" ;;
+    */csh | */tcsh) say "$HOME/.cshrc" ;; # 它们不读 .profile：不改文件（add_path_to_rc 拒绝 .cshrc），只打印它们认的写法
     *) say "$HOME/.profile" ;;
   esac
 }
@@ -146,6 +147,7 @@ add_path_to_rc() {
   rc=$1; PATH_BAK=
   nl='
 '
+  case "$rc" in */.cshrc) return 1 ;; esac
   case "$INSTALL_DIR" in /*) ;; *) return 1 ;; esac
   case "$INSTALL_DIR" in *'"'* | *'\'* | *'`'* | *"'"* | *'$'* | *"$nl"*) return 1 ;; esac
   case "$INSTALL_DIR" in
@@ -197,6 +199,7 @@ path_steps() {
       say "$INSTALL_DIR 还不在 PATH 里（没有改你的配置文件）。想加的话（之后新开的终端生效）： / Not on PATH (no shell file was changed). To add it:"
       case "$rc" in
         *.fish) say "  fish_add_path \"$INSTALL_DIR\"" ;;
+        */.cshrc) say "  echo 'set path = (\"$INSTALL_DIR\" \$path)' >> $rc  # csh / tcsh" ;;
         *) say "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $rc" ;;
       esac ;;
   esac
