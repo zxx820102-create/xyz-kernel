@@ -68,8 +68,10 @@ class ReleaseTurtleCheckTests(unittest.TestCase):
 
 
 # A stand-in binary: runs the real xyz-memory, except that in one mode it breaks
-# exactly one promise. Each break below must make the check report red, so
-# deleting or weakening a check in release_turtle_check.py fails here.
+# exactly one promise. Each break below must make the check report red, and each
+# is aimed so that deleting the matching check in release_turtle_check.py turns
+# its own break green-to-red (checked by hand for the keep-search and the
+# count-after-forget checks, which earlier breaks did not isolate).
 STUB = '''#!/usr/bin/env python3
 import os, pathlib, sys
 real, mode = os.environ["REAL_XYZ"], os.environ.get("STUB_BREAK", "")
@@ -81,7 +83,7 @@ mark = pathlib.Path(__file__).with_name("forgot")
 if cmd == "search":
     if mode == "search_leaks_without_terminal" and not os.isatty(1):
         print("TURTLE-KEEP-"); sys.exit(0)
-    if mode == "search_finds_nothing":
+    if mode == "search_finds_nothing" and os.isatty(1) and not mark.exists():
         sys.exit(0)
     if mode == "forgotten_still_found" and mark.exists() and "旧伤放下" in a:
         print("TURTLE-FORGET-"); sys.exit(0)
@@ -89,6 +91,8 @@ if cmd == "search":
         sys.exit(0)
 elif cmd == "verify":
     if mode == "wrong_key_accepted" and "wrong.key" in opt("--key"):
+        print("2"); sys.exit(0)
+    if mode == "count_wrong_after_forget" and mark.exists() and "wrong.key" not in opt("--key"):
         print("2"); sys.exit(0)
     if mode == "verify_count_wrong" and not mark.exists() and "wrong.key" not in opt("--key"):
         print("3"); sys.exit(0)
@@ -104,6 +108,7 @@ BREAKS = (
     "search_finds_nothing",           # search must find the kept text
     "wrong_key_accepted",             # wrong key must not open the volume
     "verify_count_wrong",             # right key must verify 2 records
+    "count_wrong_after_forget",       # right key must verify 1 record after forget
     "forget_does_nothing",            # forget must leave 1 record
     "forgotten_still_found",          # forgotten text must not be found
     "kept_lost_after_forget",         # the other record must still be found
