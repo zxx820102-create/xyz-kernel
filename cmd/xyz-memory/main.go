@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -16,7 +17,7 @@ import (
 var (
 	errUsage   = errors.New(usageText)
 	errTTY     = errors.New("private display requires a terminal")
-	errUnknown = errors.New("no record with this ID")
+	errUnknown = errors.New("库里没有这个 ID，什么都没做。 / No record with this ID; nothing was done.")
 )
 
 const usageText = `usage: xyz-memory COMMAND [options]
@@ -27,16 +28,18 @@ const usageText = `usage: xyz-memory COMMAND [options]
   import --out NEW.xyze          seal xyz.memory.v1 from piped stdin
   verify --in FILE.xyze          validate and print only the count
   list --in FILE.xyze            IDs only, terminal required
-  show --in FILE.xyze --id ID    reveal one entry on a trusted terminal
+  show --in FILE.xyze --id ID    reveal one entry on a trusted terminal (ID: full, or the first 8+ characters if only one matches)
   find --in FILE.xyze            read a search term at the terminal, list matches
   merge --in A.xyze --with B.xyze --out NEW.xyze   combine under the same key
   drop --in FILE.xyze --id ID --out NEW.xyze   copy all other entries, original retained
   forget ID [--yes [--no-receipt] | --verify-receipt] [--key FILE --dir DIR]
+                                 ID: the full ID, or the first 8+ characters search shows (id:...); if more than one matches, nothing is deleted and the candidates are listed
+                                 --no-receipt keeps no receipt: an earlier copy of that volume put back later brings the entry back, with no warning
   search WORDS [--key FILE --dir DIR] [--source S] [-n N] [-c CHARS] [--from DATE] [--to DATE | --month YYYY-MM]
-  search --around ID [-k N] [--key FILE --dir DIR]   list the records next to ID in vault order; terminal only
+  search --around ID [-k N] [--key FILE --dir DIR]   list the records next to ID (full, or the first 8+ characters) in vault order; terminal only
   remember TEXT [--key FILE --dir DIR]   save one note like the Studio note box (alias: add; TEXT - reads stdin)
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
-  import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
+  import-folder --dir DIR --from SRC [--source TAG]   batch-import local folder into vol-*.xyze (source is recognised from the content; TAG is optional)
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
@@ -128,6 +131,8 @@ func commandHelp(cmd string) string {
 	for _, line := range strings.Split(usageText, "\n")[1:] {
 		if strings.HasPrefix(line, "  "+cmd+" ") {
 			lines = append(lines, "usage: xyz-memory "+strings.TrimSpace(line))
+		} else if cmd == "forget" && len(lines) >= 1 && strings.HasPrefix(line, "                 ") {
+			lines = append(lines, "  "+strings.TrimSpace(line))
 		}
 	}
 	if len(lines) == 0 {
@@ -142,7 +147,7 @@ func commandHelp(cmd string) string {
 type options struct {
 	forgetOptions
 	command, key, in, out, id, with, dir, listen, from, source, s1, s2, cosmos, text string
-	noOpen, yes, verifyReceipt, fixedPort                                            bool
+	noOpen, yes, verifyReceipt, fixedPort, outTTY                                    bool
 	sa                                                                               searchArgs
 }
 
@@ -180,6 +185,13 @@ func collect(o options, key [32]byte, stdin io.Reader) ([]record, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.command != "import" && o.command != "verify" {
+		dirs := []string{filepath.Dir(o.in)}
+		if o.command == "merge" {
+			dirs = append(dirs, filepath.Dir(o.out))
+		}
+		rows = dropForgotten(key, rows, dirs...)
+	}
 	if o.command == "import" {
 		if len(rows) == 0 {
 			return nil, errFormat
@@ -201,7 +213,14 @@ func output(o options, rows []record, key [32]byte, out io.Writer) error {
 		}
 		return nil
 	case "show", "drop":
-		i := slices.IndexFunc(rows, func(r record) bool { return r["id"] == o.id })
+		id := o.id
+		if o.command == "show" { // show takes a short ID (exactly one match); drop stays full-ID only
+			var err error
+			if id, err = resolveIDPrefix(rowIDs(rows), o.id); err != nil {
+				return err
+			}
+		}
+		i := slices.IndexFunc(rows, func(r record) bool { return r["id"] == id })
 		if i < 0 {
 			return errUnknown
 		}
@@ -264,11 +283,11 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	case "key-split":
 		return runKeySplit(key, out)
 	case "import-dir":
-		return runImportDir(o.dir, key, stdin, out)
+		return runImportDir(vaultRef{key: o.key, dir: o.dir}, key, stdin, out)
 	case "import-folder":
-		return importFolderToDir(o.dir, o.from, o.source, key, out)
+		return importFolderToDir(vaultRef{key: o.key, dir: o.dir}, o.from, o.source, key, out)
 	case "stats-dir":
-		return runStatsDir(o.dir, key, out)
+		return runStatsDir(vaultRef{key: o.key, dir: o.dir}, key, out)
 	case "scan-garbled":
 		return runScanGarbled(o.dir, key, out)
 	case "studio":
@@ -306,6 +325,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 	if err != nil {
 		return err
 	}
+	o.outTTY = outTTY
 	if o.command == "--version" {
 		info, ok := debug.ReadBuildInfo()
 		if !ok {

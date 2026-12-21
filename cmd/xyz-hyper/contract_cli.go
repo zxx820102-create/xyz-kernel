@@ -42,10 +42,34 @@ func cmdContract(args []string) {
 		}
 		out, _ := json.Marshal(plan)
 		fmt.Println(string(out))
+	case "continuity":
+		if len(args) < 4 {
+			fmt.Fprintln(os.Stderr, "usage: xyz-hyper contract continuity <handoff.json>")
+			os.Exit(1)
+		}
+		verdict, err := runContractContinuity(args[3])
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "contract continuity: %v\n", err)
+			os.Exit(1)
+		}
+		out, _ := json.Marshal(verdict)
+		fmt.Println(string(out))
 	default:
-		fmt.Println("usage: xyz-hyper contract [check <seed|proof|claim|retention> <file.json> | retention <records.json>]")
-		fmt.Println("  retention prints an advisory-only JSON plan; it never deletes or modifies files")
+		fmt.Println("usage: xyz-hyper contract [check <seed|proof|claim|retention> <file.json> | retention <records.json> | continuity <handoff.json>]")
+		fmt.Println("  retention/continuity print advisory-only JSON; they never delete or modify files")
 	}
+}
+
+func runContractContinuity(path string) (contract.ContinuityVerdict, error) {
+	raw, err := readContractFile(path)
+	if err != nil {
+		return contract.ContinuityVerdict{}, err
+	}
+	req, err := contract.ParseContinuityRequest(raw)
+	if err != nil {
+		return contract.ContinuityVerdict{}, err
+	}
+	return contract.ResolveContinuity(req)
 }
 
 func runContractRetention(path string, nowUnix int64) (contract.RetentionPlan, error) {

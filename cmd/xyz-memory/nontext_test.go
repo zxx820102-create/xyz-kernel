@@ -140,7 +140,7 @@ func TestImportFolderReportsUnsupported(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	if err := importFolderToDir(f.dir, src, "text", f.key, &out); err != nil {
+	if err := importFolderToDir(vaultRef{dir: f.dir}, src, "text", f.key, &out); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
@@ -150,7 +150,7 @@ func TestImportFolderReportsUnsupported(t *testing.T) {
 	only := t.TempDir()
 	_ = os.WriteFile(filepath.Join(only, "voice.wav"), fakeWAV(), 0o600)
 	out.Reset()
-	if err := importFolderToDir(f.dir, only, "text", f.key, &out); !errors.Is(err, errFormat) || !strings.Contains(out.String()+err.Error(), "跳过了 1 个不支持的文件") {
+	if err := importFolderToDir(vaultRef{dir: f.dir}, only, "text", f.key, &out); !errors.Is(err, errFormat) || !strings.Contains(out.String()+err.Error(), "跳过了 1 个不支持的文件") {
 		t.Fatalf("all-unsupported folder: %q %v", out.String(), err)
 	}
 }

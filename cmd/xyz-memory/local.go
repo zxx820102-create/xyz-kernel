@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -53,7 +54,7 @@ func merge(o options, key [32]byte, a []record) ([]record, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := combine(a, b)
+	rows, err := combine(a, dropForgotten(key, b, filepath.Dir(o.with), filepath.Dir(o.out)))
 	if err != nil {
 		return nil, err
 	}
