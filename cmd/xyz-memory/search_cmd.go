@@ -27,13 +27,6 @@ func parseSearch(args []string) (options, error) {
 	o := options{command: "search"}
 	sa := searchArgs{context: defaultContext}
 	var words []string
-	num := func(s string, min int) (int, error) {
-		n, err := strconv.Atoi(s)
-		if err != nil || n < min {
-			return 0, errUsage
-		}
-		return n, nil
-	}
 	seenK := false
 	for flags := true; len(args) > 0; args = args[1:] {
 		arg := args[0]
@@ -48,51 +41,73 @@ func parseSearch(args []string) (options, error) {
 		if len(args) < 2 || args[1] == "" {
 			return options{}, errUsage
 		}
-		val := args[1]
-		var err error
-		switch arg {
-		case "--key":
-			o.key = val
-		case "--dir":
-			o.dir = val
-		case "--source":
-			sa.source = val
-		case "--from":
-			sa.from = val
-		case "--to":
-			sa.to = val
-		case "--month":
-			sa.month = val
-		case "--around":
-			sa.around = val
-		case "-n", "--limit":
-			sa.limit, err = num(val, 1)
-		case "-c", "--context":
-			sa.context, err = num(val, 0)
-		case "-k":
-			sa.k, err = num(val, 1)
+		if arg == "-k" {
 			seenK = true
-		default:
-			return options{}, errUsage
 		}
-		if err != nil {
+		if err := setSearchFlag(&o, &sa, arg, args[1]); err != nil {
 			return options{}, err
 		}
 		args = args[1:]
 	}
 	sa.query = strings.TrimSpace(strings.Join(words, " "))
-	windowed := sa.from != "" || sa.to != "" || sa.month != ""
-	if (o.key == "") != (o.dir == "") || (seenK && sa.around == "") {
-		return options{}, errUsage
-	}
-	if sa.around != "" && (sa.query != "" || windowed || sa.source != "") {
-		return options{}, errUsage
-	}
-	if sa.query == "" && !windowed && sa.around == "" {
-		return options{}, errSearchEmpty
+	if err := checkSearchArgs(o, sa, seenK); err != nil {
+		return options{}, err
 	}
 	o.sa = sa
 	return o, nil
+}
+
+func searchNum(s string, min int) (int, error) {
+	n, err := strconv.Atoi(s)
+	if err != nil || n < min {
+		return 0, errUsage
+	}
+	return n, nil
+}
+
+// setSearchFlag stores one "NAME VALUE" pair into o or sa; an unknown name or a bad number is a usage error.
+func setSearchFlag(o *options, sa *searchArgs, arg, val string) (err error) {
+	switch arg {
+	case "--key":
+		o.key = val
+	case "--dir":
+		o.dir = val
+	case "--source":
+		sa.source = val
+	case "--from":
+		sa.from = val
+	case "--to":
+		sa.to = val
+	case "--month":
+		sa.month = val
+	case "--around":
+		sa.around = val
+	case "-n", "--limit":
+		sa.limit, err = searchNum(val, 1)
+	case "-c", "--context":
+		sa.context, err = searchNum(val, 0)
+	case "-k":
+		sa.k, err = searchNum(val, 1)
+	default:
+		return errUsage
+	}
+	return err
+}
+
+// checkSearchArgs rejects flag combinations that cannot mean anything: half a key/dir pair, -k without
+// --around, --around mixed with words/window/source, or nothing to search for at all.
+func checkSearchArgs(o options, sa searchArgs, seenK bool) error {
+	windowed := sa.from != "" || sa.to != "" || sa.month != ""
+	if (o.key == "") != (o.dir == "") || (seenK && sa.around == "") {
+		return errUsage
+	}
+	if sa.around != "" && (sa.query != "" || windowed || sa.source != "") {
+		return errUsage
+	}
+	if sa.query == "" && !windowed && sa.around == "" {
+		return errSearchEmpty
+	}
+	return nil
 }
 
 // termSafe makes text safe to print on a terminal: control characters and
