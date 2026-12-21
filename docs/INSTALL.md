@@ -28,7 +28,7 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 2. 不指定版本时，从 GitHub 取最新的 release。目前所有 release 都标为预发布，脚本也会取到。
 3. 下载对应的程序和同一个 release 里的 `SHA256SUMS.txt`，核对 SHA-256。对不上就立即中止，什么都不装。
 4. 装到当前用户目录，不需要 sudo 或管理员：macOS / Linux 是 `~/.local/bin/xyz-memory`，Windows 是 `%LOCALAPPDATA%\Programs\xyz-memory\xyz-memory.exe`。
-5. 只在 macOS / Linux：再建一个短名 `xyz`，它是指向 `xyz-memory` 的链接，同一个程序。安全上只守两条：绝不覆盖已有文件（`ln -s` 不加 `-f`，安装目录里已有同名文件、链接或文件夹就不建）；PATH 里已有叫 xyz 的程序（含指向不存在之处的链接）就不建。另外在常见 shell 配置（`.zshrc` 等、`.bash_login`、fish 的 `config.fish`、`conf.d`、`functions/xyz.fish`、`fish_variables`）里看到 xyz 的 alias、函数或缩写也不建——这一步只是提示用，认不全也不影响安全：交互 shell 里 alias 和函数本来就压过 PATH 里的程序，建了链接也劫持不了它们。不建时说明是谁占的，原样不动；设 `XYZ_NO_SHORT_NAME=1` 也不建。Windows 安装器不建短名（离线包里有同字节的 `xyz.exe`，自己复制要记得以后两个一起换）。
+5. 只在 macOS / Linux：再建一个短名 `xyz`，它是指向 `xyz-memory` 的链接，同一个程序。安全上只守两条：不覆盖已有文件（`ln -s` 不加 `-f`，安装目录里已有同名文件、链接或文件夹就不建）；PATH 里已有叫 xyz 的程序（含指向不存在之处的链接）就不建。另外在常见 shell 配置（`.zshrc` 等、`.bash_login`、fish 的 `config.fish`、`conf.d`、`functions/xyz.fish`、`fish_variables`）里看到 xyz 的 alias、函数或缩写也不建——这一步只是提示用，认不全也不影响安全：交互 shell 里 alias 和函数本来就压过 PATH 里的程序，建了链接也劫持不了它们。不建时说明是谁占的，原样不动；设 `XYZ_NO_SHORT_NAME=1` 也不建。Windows 安装器不建短名（离线包里有同字节的 `xyz.exe`，自己复制要记得以后两个一起换）。
 6. 这个目录还不在 PATH 里时，打印一行加进 PATH 的命令（只打印，不替你改）。最后提示下一步 `xyz-memory start`（建了短名就提示 `xyz start`，两条一样）。
 
 那里已经有一个 `xyz-memory` 时：和要装的逐字节相同，就不动程序文件、正常结束（macOS / Linux 上 `xyz` 没被占用时会补建短名链接）；不同（版本不同、认不出是什么程序都算），就停下、不下载程序、不动它，并打印已有和将装的版本。确定要换时加 `--force`（Windows 设 `XYZ_FORCE=1`），原文件会先改名成 `xyz-memory.bak-<UTC 时间>`（Windows 是 `xyz-memory.exe.bak-<UTC 时间>`）留在同一目录。
