@@ -120,11 +120,21 @@ xyz_taken_by() {
 # 用 XYZ_NO_MODIFY_PATH=1 关掉；写不了就退回「只打印命令」。
 XYZ_PATH_MARK='# added by xyz-memory install.sh - delete this line and the next one to undo (XYZ_NO_MODIFY_PATH=1 skips it)'
 
-# 要写进哪个文件。
+# 要写进哪个文件。zsh 看 ZDOTDIR；bash 在 macOS 上是登录 shell、不读 .bashrc，按 bash 自己的次序用第一个已有的文件，
+# 都没有才新建 .bash_profile（已有 .bash_login 时新建 .bash_profile 会把它顶掉）；fish 单独放一个 conf.d 文件，不碰用户的任何文件。
 pick_rc() {
   case "${SHELL:-}" in
-    */zsh) say "$HOME/.zshrc" ;;
-    */bash) say "$HOME/.bashrc" ;;
+    */zsh) say "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    */bash)
+      if [ "$(uname -s)" = Darwin ]; then
+        for f in .bash_profile .bash_login .profile; do
+          if [ -e "$HOME/$f" ]; then say "$HOME/$f"; return 0; fi
+        done
+        say "$HOME/.bash_profile"
+      else
+        say "$HOME/.bashrc"
+      fi ;;
+    */fish) say "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/xyz-memory-path.fish" ;;
     *) say "$HOME/.profile" ;;
   esac
 }
@@ -141,7 +151,10 @@ add_path_to_rc() {
     "$HOME"/*) pe="\$HOME/${INSTALL_DIR#"$HOME"/}" ;;
     *) pe=$INSTALL_DIR ;;
   esac
-  PATH_LINE="export PATH=\"$pe:\$PATH\""
+  case "$rc" in
+    *.fish) PATH_LINE="contains -- \"$pe\" \$PATH; or set -gx PATH \"$pe\" \$PATH" ;;
+    *) PATH_LINE="export PATH=\"$pe:\$PATH\"" ;;
+  esac
   if [ -L "$rc" ] && [ ! -e "$rc" ]; then return 1; fi
   if [ -e "$rc" ]; then
     { [ -f "$rc" ] && [ -r "$rc" ] && [ -w "$rc" ]; } || return 1
