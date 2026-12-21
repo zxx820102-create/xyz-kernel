@@ -155,6 +155,7 @@ func generateLivingAtlas(dir, outPath string) {
 		return edges[i].To < edges[j].To
 	})
 
+	clusters := computeAtlasClusters(nodes, edges)
 	payload, _ := json.Marshal(map[string]any{
 		"generated": time.Now().Format("2006-01-02 15:04:05 +08"),
 		"files":     len(nodes),
@@ -162,6 +163,7 @@ func generateLivingAtlas(dir, outPath string) {
 		"lines":     totalLines,
 		"nodes":     nodes,
 		"links":     edges,
+		"clusters":  clusters,
 	})
 
 	html := strings.Replace(livingAtlasHTMLTemplate, "__ATLAS_JSON__", string(payload), 1)
@@ -240,11 +242,25 @@ const COLORS = {
 const MODS = Object.keys(COLORS);
 let activeMod = null, selected = null;
 
+const RULE_NOTE = '启发式：内聚≥50%记晶格紧实，20%–50%记互助桥梁，其余待收束（单文件有跨群边记紧实，≤4 个文件有跨群边记桥梁）；只是边数统计，不是质量评分';
+const STATUS_META = {
+  crystal: { color:'#34d399', label:'晶格紧实' },
+  bridge:  { color:'#7dd3fc', label:'互助桥梁' },
+  diffuse: { color:'#fbbf24', label:'待收束' }
+};
+const CLUSTER_MAP = {};
+(DATA.clusters || []).forEach(c => { CLUSTER_MAP[c.name] = c; });
+
 const legend = document.getElementById('legend');
 MODS.forEach(m => {
+  const c = CLUSTER_MAP[m];
+  const st = c ? (STATUS_META[c.status] || STATUS_META.bridge) : null;
   const el = document.createElement('div');
   el.className = 'pill';
-  el.innerHTML = '<span style="color:'+COLORS[m]+'">●</span> ' + m;
+  if (c) {
+    el.title = st.label + ' · 内聚 ' + Math.round(c.cohesion * 100) + '% · 群内 ' + c.internal_edges + ' 边 · 跨群 ' + c.external_edges + ' 边 · 孤立 ' + c.isolated_files + ' 文件\n' + RULE_NOTE;
+  }
+  el.innerHTML = '<span style="color:'+COLORS[m]+'">●</span> ' + m + (c ? ' <span style="color:'+st.color+';font-size:10px">'+Math.round(c.cohesion*100)+'%</span>' : '');
   el.onclick = () => { activeMod = activeMod === m ? null : m; };
   legend.appendChild(el);
 });
@@ -281,6 +297,22 @@ const pulses = DATA.links.map((e, i) => ({ e, t: (i * 0.137) % 1, sp: 0.0025 + (
 function drawFlow() {
   const w = fc.clientWidth, h = fc.clientHeight;
   fctx.clearRect(0, 0, w, h);
+  const byModPos = {};
+  Object.values(pos).forEach(p => { if (!p.n.is_apex) (byModPos[p.n.module] = byModPos[p.n.module] || []).push(p); });
+  Object.keys(byModPos).forEach(m => {
+    const arr = byModPos[m]; if (arr.length < 2) return;
+    const c = CLUSTER_MAP[m], st = c ? (STATUS_META[c.status] || STATUS_META.bridge) : STATUS_META.bridge;
+    let sx = 0, sy = 0; arr.forEach(p => { sx += p.x; sy += p.y; });
+    const mx = sx / arr.length, my = sy / arr.length;
+    let mr = 24; arr.forEach(p => { mr = Math.max(mr, Math.hypot(p.x - mx, p.y - my) + p.r + 12); });
+    fctx.save();
+    fctx.beginPath(); fctx.arc(mx, my, mr, 0, Math.PI * 2);
+    fctx.setLineDash([4, 5]);
+    fctx.strokeStyle = st.color;
+    fctx.globalAlpha = (activeMod && activeMod !== m) ? 0.06 : 0.24;
+    fctx.lineWidth = 1.2; fctx.stroke();
+    fctx.restore();
+  });
   DATA.links.forEach(e => {
     const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
     const hl = selected && (e.from === selected.id || e.to === selected.id);
@@ -333,8 +365,11 @@ fc.onclick = ev => {
   const ins = document.getElementById('inspector');
   if (!hit) { ins.style.display = 'none'; return; }
   ins.style.display = 'block';
+  const cl = CLUSTER_MAP[hit.module];
+  const st = cl ? (STATUS_META[cl.status] || STATUS_META.bridge) : null;
+  const clLine = cl ? '<br/>群体形态：<span style="color:'+st.color+'">'+st.label+'</span>（内聚 '+Math.round(cl.cohesion*100)+'% · 群内 '+cl.internal_edges+' / 跨群 '+cl.external_edges+'）<br/><span style="opacity:.7;font-size:11px">'+RULE_NOTE+'</span>' : '';
   ins.innerHTML = '<h3>'+hit.id+'</h3><div class="badge" style="color:'+(COLORS[hit.module]||'#fff')+'">'+hit.module+'</div>'
-    + '<div class="kv">代码行数：'+hit.lines+' 行<br/>函数数量：'+hit.funcs+' 个<br/>依赖上游：'+hit.up_count+' 个器官<br/>支撑下游：'+hit.down_count+' 个器官</div>'
+    + '<div class="kv">代码行数：'+hit.lines+' 行<br/>函数数量：'+hit.funcs+' 个<br/>依赖上游：'+hit.up_count+' 个器官<br/>支撑下游：'+hit.down_count+' 个器官'+clLine+'</div>'
     + '<div class="syms">' + (hit.exports||[]).map(s => '<span class="sym">'+s+'</span>').join('') + '</div>';
 };
 
