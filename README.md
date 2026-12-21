@@ -162,11 +162,14 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 #   Linux:   ${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key
 #   Windows: %AppData%\xyz-memory\owner.key
 ./bin/xyz-memory key-split --key "$HOME/Library/Application Support/xyz-memory/owner.key"   # macOS example
+
+# Lost the key? Rebuild it from any 2 of the 3 shares. It writes the new key file only after the rebuilt key opens your vault:
+./bin/xyz-memory key-recover --s1 "<share 1>" --s2 "<share 2>" --key "$HOME/Library/Application Support/xyz-memory/owner.key"
 ```
 
 `start` needs no flags. The lower-level `studio` command (and `mcp`) needs both `--key FILE` and `--dir DIR`; the vault that `start` uses sits next to the key, in a `vault` folder. If you are unsure, just use `start`.
 
-Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable across languages, and ready for 1-click sanitized handoff excerpts or wisdom capsules.
+Open the printed `http://127.0.0.1:.../?token=...` link in your browser to drag-and-drop ChatGPT or Claude `conversations.json`, `.jsonl`, `.md`, or `.txt` files directly — auto-sharded into encrypted `.xyze` volumes, searchable by keyword (Chinese or English), and ready for 1-click sanitized handoff excerpts or wisdom capsules.
 
 `xyz-memory remember "text"` (or `add`) saves one note into the vault that `start` uses, through the same path as the Studio note box, and prints its ID. Put `-` in place of the text to read it from stdin: run `xyz-memory remember -`, type the text, then press Ctrl-D (on Windows, Ctrl-Z then Enter). Typed this way, the text never appears on the command line, so it stays out of your shell history and `ps`. Piping it in with `echo` or `printf` still leaves it in your history.
 

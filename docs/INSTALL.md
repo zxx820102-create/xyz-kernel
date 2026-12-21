@@ -37,10 +37,9 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 
 ### 现在能装到哪个版本
 
-- 已发布的最新 release 是 **v1.0.0-alpha.3**（预发布，2026-12-19）。它有现成程序的平台：macOS arm64、macOS amd64、Linux amd64、Windows amd64。
-- **Linux arm64、Windows arm64** 在 alpha.3 里没有现成程序。Linux arm64 上脚本会说明并停止，请用上面的 `go install`；Windows arm64 上脚本改装 amd64 版（Windows 11 on Arm 可以模拟运行 x64 程序）。main 上的发布流程已经加了这两个平台，从下一个 release 起才会有。
+- 已发布的最新 release 是 **v1.0.0-alpha.5**（预发布，2026-12-21）。它有现成程序的平台：macOS arm64、macOS amd64、Linux amd64、Linux arm64、Windows amd64、Windows arm64。
 - `go install …@latest` 从源码构建，今天取到的是标签 **v1.0.0-alpha.4**（这个标签没有现成程序）。要最新源码用 `@main`。程序装到 `$(go env GOPATH)/bin`（设了 GOBIN 就装到 GOBIN）。
-- alpha.3 和 alpha.4 都有 `start`；都还没有 `--version` 和 `forget`，要用请从源码构建（`@main`）。从源码构建的程序装在 `~/.local/bin` 时，之后再跑一行安装会停下、不会用旧的 release 盖掉它。
+- alpha.5 起现成程序有 `start`、`remember`、`forget`、`--version`；更早的 alpha.3 没有后三个（alpha.4 只有标签、没有现成程序）。从源码构建的程序装在 `~/.local/bin` 时，之后再跑一行安装会停下、不会用旧的 release 盖掉它。
 
 ## 想先看脚本再运行（两步法）
 

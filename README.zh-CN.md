@@ -148,11 +148,14 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 #   Linux：   ${XDG_CONFIG_HOME:-~/.config}/xyz-memory/owner.key
 #   Windows： %AppData%\xyz-memory\owner.key
 ./bin/xyz-memory key-split --key "$HOME/Library/Application Support/xyz-memory/owner.key"   # 这是 macOS 的写法
+
+# 钥匙丢了？用 3 份恢复码里的任意 2 份还原。它先确认还原出的钥匙能打开你的库，才写出新的钥匙文件：
+./bin/xyz-memory key-recover --s1 "<第 1 份>" --s2 "<第 2 份>" --key "$HOME/Library/Application Support/xyz-memory/owner.key"
 ```
 
 `start` 不需要任何参数。更底层的 `studio`（和 `mcp`）必须同时给 `--key 密钥文件` 与 `--dir 库目录`；`start` 用的库目录就在密钥旁边的 `vault` 文件夹里。拿不准就直接用 `start`。
 
-打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，支持中英模糊跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
+打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，可以用中文或英文关键词跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
 
 `xyz-memory remember "一句话"`（也可写 `add`）把这句话记进 `start` 用的同一个库，和 Studio 里打字保存走同一条路，并打印这条的 ID。把文字换成 `-` 就从标准输入读：运行 `xyz-memory remember -` 后再输入文字，按 Ctrl-D 结束（Windows 上按 Ctrl-Z 再回车）。这样文字不进命令行，也就不进 shell 历史和 `ps`；用 `echo` 或 `printf` 管道喂进去，文字仍会进历史。
 
