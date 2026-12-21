@@ -31,6 +31,7 @@ finish:
 	gofmt -w ./kernel ./cmd ./examples
 	$(MAKE) verify-all
 	$(MAKE) evidence
+	python3 -I -S scripts/test_living_cartridge.py
 	@echo "ALL GREEN — SAFE TO COMMIT & OPEN PR!"
 
 .PHONY: evidence
