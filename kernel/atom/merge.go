@@ -5,9 +5,10 @@ import (
 	"time"
 )
 
-// PendingCorrection notifies the local owner that a remote peer published a
-// consented, non-expired superseding atom targeting an atom already present in
-// local. MergeAtomsFor never auto-applies it; the local owner decides freely.
+// PendingCorrection lists a remote superseding atom that targets an atom already in local, is
+// consented for this viewer and has not expired. MergeAtomsFor never applies it and the local
+// atoms stay unchanged. Only ids are listed, not content. Author is what the remote record claims;
+// it is not verified here.
 type PendingCorrection struct {
 	RemoteID   string `json:"remote_id"`
 	Supersedes string `json:"supersedes"`

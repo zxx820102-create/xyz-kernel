@@ -128,7 +128,7 @@ func reportAtomMerge(stdout, stderr io.Writer, rep atom.MergeReport) {
 			u.Total(), u.SkippedCorrupt, u.SkippedOversize, atom.MaxLogLineBytes, u.SkippedTruncated)
 	}
 	if n := len(rep.PendingCorrections); n > 0 {
-		fmt.Fprintf(stderr, "atom merge: %d remote correction(s) target local records and were NOT auto-applied; inspect pending_corrections to accept or keep local\n", n)
+		fmt.Fprintf(stderr, "atom merge: %d remote correction(s) point at local records and were not merged; the local records are unchanged. See pending_corrections in the output\n", n)
 	}
 }
 

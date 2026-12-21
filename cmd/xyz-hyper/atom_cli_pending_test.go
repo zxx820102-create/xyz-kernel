@@ -23,4 +23,15 @@ func TestReportAtomMergePendingCorrectionNotice(t *testing.T) {
 	if !strings.Contains(stderr.String(), "1 remote correction(s)") {
 		t.Fatalf("stderr missing pending correction notice: %s", stderr.String())
 	}
+	// Only the original author can supersede a record, so the notice must state facts and must not
+	// promise an "accept" step the local owner cannot take.
+	low := strings.ToLower(stderr.String())
+	for _, bad := range []string{"accept", "keep local", "inspect"} {
+		if strings.Contains(low, bad) {
+			t.Fatalf("notice promises an action that is not available (%q): %s", bad, stderr.String())
+		}
+	}
+	if !strings.Contains(stderr.String(), "pending_corrections") {
+		t.Fatalf("notice should say where to look: %s", stderr.String())
+	}
 }
