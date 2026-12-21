@@ -13,6 +13,10 @@ const (
 	forgetWarningEN = "This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs."
 )
 
+// Candidate wording (候选措辞，待 Zack 定). Without a receipt nothing records the ID, so
+// a later read cannot tell that an old copy of the volume holds it.
+const noReceiptCaveat = "不留回执的提醒：没有回执，库就认不出这条。以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，而且不会有提示。 / No-receipt note: with no receipt the vault cannot recognise this memory. If an earlier copy of this volume (a backup or a folder copy) is put back later, it comes back, with no warning.\n"
+
 const forgetAbsentPreview = "本机库里没有这个 ID，什么都没删。 / No memory with this ID in the local vault; nothing was deleted."
 
 // errForgetPending ends a preview with a non-zero exit: nothing was deleted.
@@ -23,7 +27,7 @@ func forgetResultText(n int, receipt bool) string {
 	case n == 0:
 		return "本机库里没有这个 ID，删除了 0 条（可能之前已经删过）。 / Deleted 0: no memory with this ID in the local vault (it may have been deleted already).\n"
 	case !receipt:
-		return fmt.Sprintf("已删除 %d 条记忆，按 --no-receipt 没有留删除回执。 / Deleted %d memory; no receipt kept (--no-receipt).\n", n, n)
+		return fmt.Sprintf("已删除 %d 条记忆，按 --no-receipt 没有留删除回执。 / Deleted %d memory; no receipt kept (--no-receipt).\n", n, n) + noReceiptCaveat
 	}
 	return fmt.Sprintf("已删除 %d 条记忆。 / Deleted %d memory.\n", n, n) +
 		"删除回执（只有这条 ID 的校验值和时间，没有正文）存在库目录的 " + forgetReceiptFile + " 里，以后可用 --verify-receipt 核对。 / A deletion receipt (a keyed check value of the ID and the time, no text) is kept in " + forgetReceiptFile + " in the vault folder; check it later with --verify-receipt.\n"
@@ -36,7 +40,8 @@ func receiptResultText(match bool) string {
 	return "没有找到这条 ID 的删除回执。 / No deletion receipt for this ID.\n"
 }
 
-// Accept a full ID only. A display prefix is not a stable deletion target.
+// The ID is a full 64-character ID, or the first 8 or more characters search shows (id:...).
+// A prefix is resolved against the vault in runForget and counts only when exactly one record has it.
 func parseForget(args []string) (options, error) {
 	o := options{command: "forget"}
 	for len(args) > 0 {
@@ -59,18 +64,43 @@ func parseForget(args []string) (options, error) {
 				o.dir = args[0]
 			}
 			args = args[1:]
-		case o.id == "" && digest.MatchString(arg):
-			o.id = arg
+		case o.id == "" && isIDRef(arg):
+			o.id = normalizeIDRef(arg)
 		default:
-			return options{}, errUsage
+			return options{}, badForgetArg(arg, o.id != "")
 		}
 	}
 	return resolveForgetOptions(o)
 }
 
+// badForgetArg says in one sentence why this word is not usable as the ID (the usage follows from cmdUsage).
+func badForgetArg(arg string, haveID bool) error {
+	switch {
+	case haveID && isIDRef(arg):
+		return cmdUsage("forget", "一次只能删一条，只写一个 ID。", "Forget one memory at a time: give a single ID.")
+	case strings.HasPrefix(arg, "-"):
+		return errUsage // diagnoseUsage names the unknown option
+	case isHexLike(arg):
+		return cmdUsage("forget", "ID 太短：至少写 8 位（search 里 id: 后面那串就行），什么都没删。", "That ID is too short: give at least 8 characters (the id: shown by search is enough); nothing was deleted.")
+	}
+	return cmdUsage("forget", "「"+termSafe(arg, false)+"」不像一个 ID，什么都没删。ID 是 search 里 id: 后面那串字母数字。", "That does not look like an ID; nothing was deleted. Use the characters after id: in search.")
+}
+
+func isHexLike(s string) bool {
+	s = normalizeIDRef(s)
+	return s != "" && strings.Trim(s, "0123456789abcdef") == ""
+}
+
 func resolveForgetOptions(o options) (options, error) {
-	if o.id == "" || (o.key == "") != (o.dir == "") || ((o.yes || o.noReceipt) && o.verifyReceipt) {
-		return options{}, errUsage
+	switch {
+	case o.id == "":
+		return options{}, cmdUsage("forget", "没写要删的 ID，什么都没删。", "No ID given; nothing was deleted.")
+	case (o.yes || o.noReceipt) && o.verifyReceipt:
+		return options{}, cmdUsage("forget", "--verify-receipt 只是查回执，不能和 --yes、--no-receipt 一起用。", "--verify-receipt only checks a receipt; do not combine it with --yes or --no-receipt.")
+	case o.verifyReceipt && len(o.id) < 64:
+		return options{}, cmdUsage("forget", "查回执要写完整的 64 位 ID，不能用短 ID。", "Checking a receipt needs the full 64-character ID, not a short one.")
+	case (o.key == "") != (o.dir == ""):
+		return options{}, cmdUsage("forget", "--key 和 --dir 要一起写，或者都不写。", "Give --key and --dir together, or neither.")
 	}
 	if o.dir == "" {
 		base, err := defaultMemoryDir()
@@ -82,7 +112,28 @@ func resolveForgetOptions(o options) (options, error) {
 	return o, nil
 }
 
+func previewCaveat(o options) string {
+	if o.noReceipt {
+		return noReceiptCaveat
+	}
+	return ""
+}
+
 func runForget(o options, key [32]byte, out io.Writer) error {
+	if !o.verifyReceipt && len(o.id) < 64 {
+		snap, err := defaultVaultCache.snapshot(o.dir, key)
+		if err != nil {
+			return err
+		}
+		id, proceed, err := resolveForgetRef(snap, o, out)
+		if !proceed {
+			return err
+		}
+		o.id = id
+		if o.yes {
+			fmt.Fprintf(out, "对上的完整 ID：%s\n", id)
+		}
+	}
 	if o.verifyReceipt {
 		match, err := verifyForgetReceipt(o.dir, key, o.id)
 		if err != nil {
@@ -97,7 +148,13 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 			return err
 		}
 		if r := snap.byID[o.id]; r != nil {
-			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s\n", o.id, r["source"], r["role"], forgetWarning); err != nil {
+			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s%s\n%s", o.id, termSafe(r["source"], false), r["role"], forgetHead(r, o.outTTY), forgetWarning, previewCaveat(o)); err != nil {
+				return err
+			}
+			return errForgetPending
+		}
+		if vols := snap.hidden[o.id]; len(vols) > 0 {
+			if _, err = fmt.Fprint(out, forgottenCopyPreview(o.id, vols, vaultRef{key: o.key, dir: o.dir})); err != nil {
 				return err
 			}
 			return errForgetPending

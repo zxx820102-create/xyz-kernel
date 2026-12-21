@@ -72,7 +72,7 @@ func TestZipAfterJSONAddsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("zip: %v", err)
 	}
-	st, err := ingestRecordsEx(dir, key, z, maxRecords)
+	st, err := ingestRecords(dir, key, z, maxRecords, false)
 	if err != nil || st.Added != 0 || st.Skipped != 3 || st.Enriched != 0 {
 		t.Fatalf("json then zip: %+v %v", st, err)
 	}

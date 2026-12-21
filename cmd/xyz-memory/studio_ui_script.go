@@ -22,14 +22,13 @@ const I18N = {
     copyAICfg: '复制 MCP 配置 JSON',
     tip: '备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。',
     keyWiz: '2-of-3 备份向导',
-    keyWizTitle: '2-of-3 恢复份额与演练（份额只显示在这一页，请抄在纸上分开放）',
+    keyWizTitle: '2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）',
     genShares: '生成 3 份恢复份额',
     verifyShares: '验证能否恢复钥匙',
     dismiss: '知道了',
-    drop: '把文字文件拖到这里，或点这里选一个（聊天记录导出、.txt、.md 都行；一样的内容会跳过）',
+    drop: '把文件拖到这里，或点这里选一个（ChatGPT、Claude 的导出，.txt、.md 都行；不用选来源，会自己认；一样的内容会跳过）',
     notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
     noteLabel: '要记下的内容',
-    srcLabel: '这段内容来自哪里',
     searchLabel: '搜索记忆',
     aiCfgLabel: 'MCP 配置 JSON（只读，可复制）',
     shareALabel: '恢复份额 A',
@@ -82,6 +81,12 @@ const I18N = {
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => '库里共 ' + t + ' 条',
     hits: n => '命中 ' + n + ' 条。',
+    // 候选措辞，待 Zack 定：hiddenCopy、receiptsUnreadable 两句（中英各一）。
+    hiddenCopy: names => '旧卷 ' + names + ' 里还留着已忘记的内容，不显示。要清掉，请在终端运行 forget：这会永久删除、没法撤销；想找回这句，请在笔记框里亲手再写一遍。',
+    receiptsUnreadable: '删除回执（forget-receipts.xyze）读不出来，没能核对有没有已忘记的内容。',
+    noReceiptNote: '\n\n不留回执的提醒：没有回执，库就认不出这条。以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，而且不会有提示。',
+    resaved: '这句之前忘掉过，现在按你的意思重新记下。',
+    blockedForgotten: n => n + ' 条之前忘掉过，这次拖进来的没有带回；想记回哪一句，请在笔记框里亲手写一遍。',
     sel: n => '已勾选 ' + n + ' 条',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     tooBig: n => '这个文件太大：Studio 一次最多收 ' + n + ' MB（zip 约 ' + Math.floor(n * 0.74) + ' MB），先没有存，原文件没动。怎么办：把它放进一个文件夹，在终端用 xyz-memory import-folder 导入（zip 可以直接放进去，不受这个限制；README 里有写法，钥匙和库的路径要换成你自己的）。',
@@ -102,14 +107,13 @@ const I18N = {
     copyAICfg: 'Copy MCP Config JSON',
     tip: 'Back up your key: if the key is lost, nothing here can be opened. The wizard on the right writes out 3 recovery shares (old format; copy them again after an upgrade).',
     keyWiz: '2-of-3 Backup Wizard',
-    keyWizTitle: '2-of-3 Recovery Shares & Drill (shown only on this page; write them on paper and keep them apart)',
+    keyWizTitle: '2-of-3 Recovery Shares & Drill (shares are blurred against onlookers; click, tap or hover one to show it, write them on paper and keep them apart; shown only on this page)',
     genShares: 'Generate 3 Shares',
     verifyShares: 'Verify Recovery',
     dismiss: 'Got it',
-    drop: 'Drop a text file here, or click to pick one (chat exports, .txt or .md; duplicates are skipped)',
+    drop: 'Drop a file here, or click to pick one (ChatGPT or Claude exports, .txt or .md; no need to say where it is from; duplicates are skipped)',
     notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
     noteLabel: 'Text to remember',
-    srcLabel: 'Where this text comes from',
     searchLabel: 'Search memories',
     aiCfgLabel: 'MCP config JSON (read-only, copyable)',
     shareALabel: 'Recovery share A',
@@ -162,6 +166,12 @@ const I18N = {
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => t + ' items in the library',
     hits: n => n + ' matches.',
+    // Candidate wording (待 Zack 定): hiddenCopy, receiptsUnreadable.
+    hiddenCopy: names => 'Old volume ' + names + ' still holds forgotten content; it is not shown. To clear it, run forget in a terminal: this deletes permanently and cannot be undone. To get the sentence back, write it again by hand in the note box.',
+    receiptsUnreadable: 'The deletion receipt (forget-receipts.xyze) could not be read, so forgotten content was not checked.',
+    noReceiptNote: '\n\nNo-receipt note: with no receipt the vault cannot recognise this memory. If an earlier copy of this volume (a backup or a folder copy) is put back later, it comes back, with no warning.',
+    resaved: 'You had forgotten this one before; it is saved again now, as you asked.',
+    blockedForgotten: n => n + ' forgotten note(s) were not brought back by the dropped file; to save one again, write it yourself in the note box.',
     sel: n => n + ' selected',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     tooBig: n => 'This file is over the ' + n + ' MB Studio takes at once (about ' + Math.floor(n * 0.74) + ' MB for a zip). Nothing was saved and your original is untouched. Put it in a folder and import it in a terminal with xyz-memory import-folder (a zip can go in as is; see the README).',
@@ -201,7 +211,6 @@ function applyLang() {
   $('drop').textContent = t.drop;
   $('note').placeholder = t.notePh;
   $('note').setAttribute('aria-label', t.noteLabel);
-  $('src').setAttribute('aria-label', t.srcLabel);
   $('q').setAttribute('aria-label', t.searchLabel);
   $('dateFrom').setAttribute('aria-label', t.dateFromLabel);
   $('dateTo').setAttribute('aria-label', t.dateToLabel);

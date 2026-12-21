@@ -57,7 +57,7 @@ func TestNewerExportOfSameChatsOnlyAddsTheNew(t *testing.T) {
 	if err != nil || len(rows) != 4 {
 		t.Fatalf("newer export parse: %d %v", len(rows), err)
 	}
-	st, err := ingestRecordsEx(dir, key, rows, maxRecords)
+	st, err := ingestRecords(dir, key, rows, maxRecords, false)
 	if err != nil || st.Added != 1 || st.Skipped != 3 {
 		t.Fatalf("newer export: %+v %v (want added=1 skipped=3, no conflict)", st, err)
 	}

@@ -56,6 +56,8 @@ const studioMarkup = `<!doctype html>
   .item.self { border-color:var(--accent); border-width:2px; }
   .meta .around, .text-more { padding:4px 10px; font-size:12px; }
   .text-more { margin-top:6px; }
+  #sharesOut .item { filter:blur(5px); transition:filter .15s ease; user-select:none; }
+  #sharesOut .item:hover, #sharesOut .item:focus-within { filter:none; user-select:text; }
   @media (max-width:600px) { .wrap { padding:16px 12px 96px; } .card { padding:14px; } input[type=text] { min-width:0; width:100%; } button { width:auto; } }
 </style>
 </head>
@@ -98,7 +100,7 @@ const studioMarkup = `<!doctype html>
   </div>
   <section class="card" id="keyWizCard" style="display:none">
     <div class="row" style="margin-top:0;justify-content:space-between">
-      <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额只显示在这一页，请抄在纸上分开放）</strong>
+      <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）</strong>
       <button class="primary" id="genSharesBtn">生成 3 份恢复份额</button>
     </div>
     <div class="list" id="sharesOut"></div>
@@ -115,21 +117,6 @@ const studioMarkup = `<!doctype html>
     <input type="file" id="file" hidden />
     <textarea id="note" aria-label="要记下的内容" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
     <div class="row">
-      <select id="src" aria-label="这段内容来自哪里">
-        <option value="text">Notes / 笔记摘录</option>
-        <option value="chatgpt">ChatGPT</option>
-        <option value="claude">Claude</option>
-        <option value="deepseek">DeepSeek</option>
-        <option value="kimi">Kimi</option>
-        <option value="qwen">Qwen / 通义千问</option>
-        <option value="doubao">Doubao / 豆包</option>
-        <option value="glm">GLM / 智谱</option>
-        <option value="gemini">Gemini</option>
-        <option value="grok">Grok</option>
-        <option value="muse">Muse</option>
-        <option value="codex">Codex</option>
-        <option value="claude-code">Claude Code</option>
-      </select>
       <button class="primary" id="saveBtn">存到这台电脑里</button>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>

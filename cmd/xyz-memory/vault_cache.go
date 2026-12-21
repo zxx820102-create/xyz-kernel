@@ -28,13 +28,20 @@ func (v cachedVol) matches(info os.FileInfo) bool {
 }
 
 type vaultSnapshot struct {
-	volCount  int
-	byID      map[string]record
-	volOf     map[string]string
-	bySource  map[string]int
-	docFreq   map[string]int
-	docToks   map[string]map[string]bool
-	avgDocLen float64
+	volCount int
+	// hidden maps each forgotten ID still found in a volume (say, a restored
+	// old copy) to those volume names. receiptErr: the receipt could not be read,
+	// so nothing was checked.
+	hidden     map[string][]string
+	hiddenRows map[string][]record
+	forgotten  *forgottenSet
+	receiptErr bool
+	byID       map[string]record
+	volOf      map[string]string
+	bySource   map[string]int
+	docFreq    map[string]int
+	docToks    map[string]map[string]bool
+	avgDocLen  float64
 	// order lists every record ID once, volumes in name order then row order;
 	// seq is the inverse. Old and new volumes alike have this order.
 	order []string
@@ -47,8 +54,27 @@ type vaultCache struct {
 }
 
 type cachedVaultEntry struct {
-	vols map[string]cachedVol
-	snap *vaultSnapshot
+	vols     map[string]cachedVol
+	receipts [2]os.FileInfo
+	snap     *vaultSnapshot
+}
+
+// A changed receipt must rebuild the snapshot even when no volume changed.
+func receiptStamp(dir string) [2]os.FileInfo {
+	var out [2]os.FileInfo
+	for i, name := range []string{forgetReceiptFile, legacyReceiptFile} {
+		out[i], _ = os.Lstat(filepath.Join(dir, name))
+	}
+	return out
+}
+
+func sameStamp(a, b [2]os.FileInfo) bool {
+	for i := range a {
+		if (a[i] == nil) != (b[i] == nil) || (a[i] != nil && !(cachedVol{info: a[i]}).matches(b[i])) {
+			return false
+		}
+	}
+	return true
 }
 
 var defaultVaultCache = &vaultCache{entries: map[volCacheKey]*cachedVaultEntry{}}
@@ -67,8 +93,9 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 	ck := volCacheKey{dir: filepath.Clean(dir), keyHash: sha256.Sum256(key[:])}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	stamp := receiptStamp(dir)
 	ent := c.entries[ck]
-	if ent != nil && ent.matchesDisk(vols) {
+	if ent != nil && ent.matchesDisk(vols) && sameStamp(ent.receipts, stamp) {
 		return ent.snap, nil
 	}
 	nextVols := make(map[string]cachedVol, len(vols))
@@ -93,11 +120,15 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 		}
 		nextVols[vp] = cachedVol{info: fi, rows: rows}
 	}
-	snap, err := buildVaultSnapshot(vols, nextVols)
+	// A receipt that cannot be read does not lock the vault: it reads as before
+	// and the notice says the check was skipped.
+	forgotten, ferr := loadForgotten(dir, key)
+	snap, err := buildVaultSnapshot(vols, nextVols, forgotten)
 	if err != nil {
 		return nil, err
 	}
-	c.entries[ck] = &cachedVaultEntry{vols: nextVols, snap: snap}
+	snap.receiptErr = ferr != nil
+	c.entries[ck] = &cachedVaultEntry{vols: nextVols, receipts: stamp, snap: snap}
 	return snap, nil
 }
 
@@ -118,21 +149,32 @@ func (e *cachedVaultEntry) matchesDisk(vols []string) bool {
 	return true
 }
 
-func buildVaultSnapshot(vols []string, loaded map[string]cachedVol) (*vaultSnapshot, error) {
+func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *forgottenSet) (*vaultSnapshot, error) {
 	snap := &vaultSnapshot{
-		volCount: len(vols),
-		byID:     make(map[string]record),
-		volOf:    make(map[string]string),
-		bySource: make(map[string]int),
-		docFreq:  make(map[string]int),
-		docToks:  make(map[string]map[string]bool),
-		seq:      make(map[string]int),
+		hidden:     make(map[string][]string),
+		hiddenRows: make(map[string][]record),
+		forgotten:  forgotten,
+		volCount:   len(vols),
+		byID:       make(map[string]record),
+		volOf:      make(map[string]string),
+		bySource:   make(map[string]int),
+		docFreq:    make(map[string]int),
+		docToks:    make(map[string]map[string]bool),
+		seq:        make(map[string]int),
 	}
 	totalToks := 0
 	for _, vp := range vols {
 		base := filepath.Base(vp)
 		for _, r := range loaded[vp].rows {
 			id := r["id"]
+			// Check before the conflict test, so a stale copy cannot block reads.
+			if forgotten.has(id) {
+				if !slices.Contains(snap.hidden[id], base) {
+					snap.hidden[id] = append(snap.hidden[id], base)
+				}
+				snap.hiddenRows[id] = append(snap.hiddenRows[id], r)
+				continue
+			}
 			if prev, exists := snap.byID[id]; exists {
 				merged, ok := mergeRecords(prev, r)
 				if !ok {
