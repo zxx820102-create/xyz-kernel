@@ -136,41 +136,49 @@ func stageCompactedChunks(dir string, key [32]byte, merged []record, perVol int)
 	return staged, nil
 }
 
+var compactRenameFn = os.Rename
+
 func swapArchivedAndStaged(vols []string, archiveDir string, staged []stagedCompactChunk) ([]string, []string, error) {
 	if err := core.MkdirPrivate(archiveDir); err != nil {
 		return nil, nil, err
 	}
-	type movedPair struct{ src, dst string }
-	var archived []movedPair
-	var archivedNames, newNames []string
-	rollback := func() {
-		for i := len(archived) - 1; i >= 0; i-- {
-			_ = os.Rename(archived[i].dst, archived[i].src)
-		}
+	cleanupStaged := func() {
 		for _, s := range staged {
 			_ = os.Remove(s.tmpPath)
 		}
 	}
-	for _, v := range vols {
-		dst := filepath.Join(archiveDir, filepath.Base(v))
-		if err := os.Rename(v, dst); err != nil {
-			rollback()
-			return nil, nil, fmt.Errorf("archive move failed (rolled back): %w", err)
+	// Publish ALL new compacted volumes FIRST so a SIGKILL mid-flight can never
+	// leave the vault missing records (mergeRecords deduplicates overlap).
+	var published, newNames []string
+	rollbackPublished := func() {
+		for _, p := range published {
+			_ = os.Remove(p)
 		}
-		archived = append(archived, movedPair{src: v, dst: dst})
-		archivedNames = append(archivedNames, filepath.Base(v))
+		cleanupStaged()
 	}
-	var published []string
 	for _, s := range staged {
-		if err := os.Rename(s.tmpPath, s.finalPath); err != nil {
-			for _, p := range published {
-				_ = os.Remove(p)
-			}
-			rollback()
+		if err := compactRenameFn(s.tmpPath, s.finalPath); err != nil {
+			rollbackPublished()
 			return nil, nil, fmt.Errorf("publish compacted volume failed (rolled back): %w", err)
 		}
 		published = append(published, s.finalPath)
 		newNames = append(newNames, filepath.Base(s.finalPath))
+	}
+
+	type movedPair struct{ src, dst string }
+	var archived []movedPair
+	var archivedNames []string
+	for _, v := range vols {
+		dst := filepath.Join(archiveDir, filepath.Base(v))
+		if err := compactRenameFn(v, dst); err != nil {
+			for i := len(archived) - 1; i >= 0; i-- {
+				_ = os.Rename(archived[i].dst, archived[i].src)
+			}
+			rollbackPublished()
+			return nil, nil, fmt.Errorf("archive move failed (rolled back): %w", err)
+		}
+		archived = append(archived, movedPair{src: v, dst: dst})
+		archivedNames = append(archivedNames, filepath.Base(v))
 	}
 	return archivedNames, newNames, nil
 }
