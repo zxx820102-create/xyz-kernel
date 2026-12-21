@@ -35,6 +35,8 @@ type vaultSearchItem struct {
 	Snippet []searchSpan `json:"snippet,omitempty"`
 	Cut     bool         `json:"cut,omitempty"`
 	Time    string       `json:"time,omitempty"`  // when the record was written if the export said so, else when its volume was sealed (UTC); empty = unknown
+	Title   string       `json:"title,omitempty"` // conversation title from the export
+	Conv    string       `json:"conv,omitempty"`  // conversation id from the export
 	Self    bool         `json:"self,omitempty"`
 }
 
