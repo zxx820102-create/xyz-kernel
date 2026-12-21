@@ -208,11 +208,8 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 			score: sc,
 		})
 	}
-	sort.Slice(scored, func(i, j int) bool {
-		if scored[i].score != scored[j].score {
-			return scored[i].score > scored[j].score
-		}
-		return scored[i].item.ID < scored[j].item.ID
+	sort.SliceStable(scored, func(i, j int) bool {
+		return snap.hitBefore(scored[i].score, scored[i].item.ID, scored[j].score, scored[j].item.ID)
 	})
 	if len(scored) > limit {
 		scored = scored[:limit]
