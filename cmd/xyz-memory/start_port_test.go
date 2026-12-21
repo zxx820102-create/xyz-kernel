@@ -123,3 +123,32 @@ func TestExplicitPortServesAndIsRemembered(t *testing.T) {
 		t.Fatalf("session file must remember the chosen port: %q %v (home %s)", raw, err, home)
 	}
 }
+
+// 同一个端口再跑一次 start：回到正在跑的那个实例，而不是被「端口被占用」拦下。
+func TestExplicitPortRerunReusesRunningStudio(t *testing.T) {
+	setTestHome(t)
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := strconv.Itoa(probe.Addr().(*net.TCPAddr).Port)
+	probe.Close()
+	out := &lockedBuf{}
+	go func() { _ = run([]string{"start", "--no-open", "--port", port}, strings.NewReader(""), out, false, false) }()
+	up := false
+	for i := 0; i < 60 && !up; i++ {
+		if resp, err := http.Get("http://127.0.0.1:" + port + "/"); err == nil {
+			resp.Body.Close()
+			up = true
+		} else {
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	if !up {
+		t.Fatalf("first start never came up:\n%s", out.String())
+	}
+	var again bytes.Buffer
+	if err := run([]string{"start", "--no-open", "--port", port}, strings.NewReader(""), &again, false, false); err != nil || !strings.Contains(again.String(), "已在运行") {
+		t.Fatalf("a second start on the same port must return to the running one: %v\n%s", err, again.String())
+	}
+}
