@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Trial #81 ("Old Turtle" Final 4-Promise Gate) for any built xyz-memory binary.
+"""Check a built xyz-memory binary on a throwaway vault (a hand-run check script).
 
-Python 3.9+, stdlib only, zero external dependencies. Runs offline on a fresh
-temporary synthetic vault and verifies the four plain-human promises before a
-release ships:
-  1. Opens cleanly & seals an encrypted key + vault (--version, init-key)
-  2. Imports multi-platform synthetic exports & searches accurately (import-dir, search)
-  3. Protects vault against wrong keys & verifies integrity (verify)
-  4. Forgets a record cleanly so it disappears from search (forget --yes)
+Python 3.9+, stdlib only. Runs offline in a temporary directory with made-up
+data and checks four things:
+  1. It opens and can make keys (--version, init-key)
+  2. It imports a made-up DeepSeek export and search finds the text (import-dir, search)
+  3. A wrong key cannot open the volume (verify)
+  4. After forget, the record no longer shows up in search (forget --yes)
+
+Search only runs on a terminal, so steps 2 and 4 need a pseudo-terminal
+(macOS, Linux). Where there is none (Windows) those two steps are reported as
+"skipped", all_passed is false and the exit code is 1: the check never says
+"all passed" for something it did not look at.
 """
 from __future__ import annotations
 
@@ -41,7 +45,7 @@ def run(cmd: list[str], stdin_bytes: bytes | None = None, expect_ok: bool = True
 def run_tty(cmd: list[str]) -> bytes:
     """Run cmd attached to a pseudo-terminal on Unix so TTY-guarded search executes."""
     if pty is None:
-        return b""
+        raise RuntimeError("no pty on this platform: search cannot be checked")
     master, slave = pty.openpty()
     try:
         proc = sp.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
@@ -65,6 +69,8 @@ def run_tty(cmd: list[str]) -> bytes:
         if slave >= 0:
             os.close(slave)
         os.close(master)
+
+
 def check_four_promises(exe: Path) -> dict[str, object]:
     if not exe.is_file():
         raise RuntimeError(f"binary not found: {exe}")
@@ -94,7 +100,7 @@ def check_four_promises(exe: Path) -> dict[str, object]:
         run([str(exe), "init-key", "--key", str(wrong_key)])
         report["promise_1_open_and_key"] = True
 
-        # Promise 2: import multi-platform synthetic exports (DeepSeek + ChatGPT) & search accurately.
+        # Promise 2: import a made-up DeepSeek export & search accurately.
         ds_file = root / "deepseek.json"
         ds_file.write_text(
             json.dumps([
@@ -132,7 +138,7 @@ def check_four_promises(exe: Path) -> dict[str, object]:
             search_keep = run_tty([str(exe), "search", "山谷晨光", "--key", str(key), "--dir", str(vault)])
             if b"TURTLE-KEEP-" not in search_keep:
                 raise RuntimeError("search did not find imported keep sentinel")
-        report["promise_2_import_and_search"] = True
+        report["promise_2_import_and_search"] = True if pty is not None else "skipped"
 
         # Promise 3: valid key verifies count; wrong key is strictly refused.
         v_ok = run([str(exe), "verify", "--key", str(key), "--in", str(vols[0])])
@@ -156,9 +162,12 @@ def check_four_promises(exe: Path) -> dict[str, object]:
             after_keep = run_tty([str(exe), "search", "山谷晨光", "--key", str(key), "--dir", str(vault)])
             if b"TURTLE-KEEP-" not in after_keep:
                 raise RuntimeError("unforgotten sentinel disappeared after forget")
-        report["promise_4_forget_clean"] = True
+        report["promise_4_forget_clean"] = True if pty is not None else "skipped"
 
-    report["all_passed"] = True
+    steps = [v for k, v in report.items() if k.startswith("promise_")]
+    report["all_passed"] = all(v is True for v in steps)
+    if not report["all_passed"]:
+        report["skipped_reason"] = "no pseudo-terminal on this platform (Windows): search was not checked"
     return report
 
 
@@ -172,7 +181,7 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"all_passed": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1
     print(json.dumps(rep, ensure_ascii=False, sort_keys=True))
-    return 0
+    return 0 if rep["all_passed"] else 1
 
 
 if __name__ == "__main__":
