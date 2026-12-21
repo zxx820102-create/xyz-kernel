@@ -56,7 +56,9 @@ async function doSearch() {
     back.onclick = () => { aroundId = ''; doSearch(); };
     note.append(' ', back);
   }
-  $('stats').textContent = T().stats(d.volumes, d.total);
+  $('stats').textContent = T().stats(d.volumes, d.total) +
+    (d.receipts_unreadable ? ' · ' + T().receiptsUnreadable : '') +
+    (d.hidden_volumes ? ' · ' + T().hiddenCopy(d.hidden_volumes.map(h => h.volume).join(', ')) : '');
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
   for (const [k, v] of Object.entries(d.by_source || {})) sources.push([k, k + ' (' + v + ')']);

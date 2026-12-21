@@ -79,6 +79,9 @@ const I18N = {
     forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => t + ' 条',
+    // 候选措辞，待 Zack 定：hiddenCopy、receiptsUnreadable 两句（中英各一）。
+    hiddenCopy: names => '旧卷 ' + names + ' 里还留着已忘记的内容，不显示。要清掉，请在终端运行 forget：这会永久删除、没法撤销；想找回这句，请在笔记框里亲手再写一遍。',
+    receiptsUnreadable: '删除回执（forget-receipts.xyze）读不出来，没能核对有没有已忘记的内容。',
     sel: n => '已勾选 ' + n + ' 条',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     forgotten: (n, hits) => '这句已删除。库里还剩 ' + n + ' 条；再搜这句：' + hits + ' 条' + (hits ? '（别的来源里还存着一模一样的一句）' : '') + '。',
@@ -157,6 +160,9 @@ const I18N = {
     forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
     stats: (v, t) => t + ' items',
+    // Candidate wording (待 Zack 定): hiddenCopy, receiptsUnreadable.
+    hiddenCopy: names => 'Old volume ' + names + ' still holds forgotten content; it is not shown. To clear it, run forget in a terminal: this deletes permanently and cannot be undone. To get the sentence back, write it again by hand in the note box.',
+    receiptsUnreadable: 'The deletion receipt (forget-receipts.xyze) could not be read, so forgotten content was not checked.',
     sel: n => n + ' selected',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     forgotten: (n, hits) => 'Deleted. ' + n + ' left in the vault; searching this sentence again finds ' + hits + (hits ? ' (an identical sentence is still stored from another source)' : '') + '.',
