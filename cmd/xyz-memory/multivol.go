@@ -200,9 +200,7 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 				continue
 			}
 		}
-		if _, exists := existing[r["id"]]; !exists {
-			r = xs.rebase(r)
-		}
+		r = xs.rebase(r, existing)
 		if prev, exists := existing[r["id"]]; exists {
 			merged, ok := mergeRecords(prev, r)
 			if !ok {

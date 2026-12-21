@@ -73,7 +73,10 @@ func contentKey(r record) string {
 // rebase gives r the id and source of the stored copy it repeats, so the usual
 // same-id merge adds only a missing time or title. With no such copy, or when
 // the two disagree on a time, r comes back unchanged and is a new record.
-func (c *crossSource) rebase(r record) record {
+func (c *crossSource) rebase(r record, existing map[string]record) record {
+	if _, ok := existing[r["id"]]; ok {
+		return r
+	}
 	if c.byKey == nil {
 		c.byKey = map[string][]string{}
 		for _, id := range c.snap.order {
