@@ -134,7 +134,7 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 		if snap.forgotten.has(r["id"]) {
 			if byHand {
 				res.Resaved = append(res.Resaved, r["id"])
-			} else if !snap.forgotten.covers(r["id"]) {
+			} else {
 				res.Skipped++
 				res.Blocked++
 				continue
@@ -170,6 +170,9 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 		res.Added += end - start
 		res.Written++
 		start = end
+	}
+	if res.Blocked > 0 {
+		fmt.Fprintf(warnOut, blockedNotice, res.Blocked, res.Blocked)
 	}
 	// Retract after the write: if it fails, the note is saved and can be said again.
 	if len(res.Resaved) > 0 {

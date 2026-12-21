@@ -46,6 +46,9 @@ const resavedCaveat = "如果这是你 forget 之后自己重新记回的，再�
 const resavedNotice = "这句之前忘掉过，现在按你的意思重新记下。 / You had forgotten this one before; it is saved again now, as you asked.\n"
 
 // 候选措辞，待 Zack 定。
+const blockedNotice = "有 %d 条之前忘掉过，这次批量导入没有带回。想记回哪一句，请你亲手运行：xyz-memory remember \"那句话\"。 / %d forgotten note(s) were not brought back by this bulk import. To save one again, run it yourself: xyz-memory remember \"the sentence\".\n"
+
+// 候选措辞，待 Zack 定。
 const receiptUnreadableNotice = "删除回执读不出来，没法核对库里有没有已忘记的内容。 / The deletion receipts could not be read, so forgotten content was not checked.\n"
 
 // staleNotice names IDs only for the owner's own terminal or Studio. MCP
