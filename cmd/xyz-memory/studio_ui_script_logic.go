@@ -340,6 +340,14 @@ $('copyAICfgBtn').onclick = async () => {
 };
 $('cosmosBtn').onclick = traceCosmos;
 $('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
+$('stopStudioBtn').onclick = async () => {
+  const b = $('stopStudioBtn');
+  b.disabled = true;
+  try {
+    await fetch('/api/shutdown', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+  } catch (_) {}
+  $('msg').textContent = lang === 'en' ? 'Studio stopped safely. You can close this tab.' : '本机记忆室已安全关闭，现在可以放心关掉这个页面。';
+};
 applyLang();
 doSearch();
 initCosmos();
