@@ -41,6 +41,7 @@ var conceptCorpus = []string{
 	"car crash on the highway, still shaking",
 	"把猫带走了",
 	"下个月搬家到杭州",
+	"Mac 进入睡眠模式后唤醒失败",
 }
 
 func conceptVault(t *testing.T, texts []string) (string, [32]byte) {
@@ -125,6 +126,9 @@ func TestHumanConceptRecallTrueHitsAndNoStrays(t *testing.T) {
 		{"poly_crash_en", "error", nil, []string{"car crash on the highway, still shaking"}},
 		{"poly_move", "同步", nil, []string{"把猫带走了", "下个月搬家到杭州"}},
 		{"poly_move_rev", "搬家", nil, []string{"把猫带走了"}},
+		// 「睡眠」是电脑睡眠模式与日常睡眠两义词：不进失眠组（r3）
+		{"poly_sleepmode", "睡眠模式", nil, []string{"昨晚失眠到凌晨三点，记录一下呼吸节律", "最近总是睡不着，试着写下担忧"}},
+		{"poly_sleepmode_rev", "失眠", nil, []string{"Mac 进入睡眠模式后唤醒失败"}},
 		// 反例三：工作里的「压力测试」不能带出私人情绪日记，反过来也不行
 		{"stress_cn", "压力测试", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
 		{"stress_en", "stress test", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
