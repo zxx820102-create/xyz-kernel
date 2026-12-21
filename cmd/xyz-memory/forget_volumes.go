@@ -39,12 +39,14 @@ func readForgetVolumes(dir string, key [32]byte) (forgetVolumes, error) {
 // interrupted stage never meets an unknown name. If this forget then fails,
 // the list only names volumes that still hold the ID; without a receipt for
 // it nothing is hidden, and with one they are stale copies anyway.
-func recordForgetVolumes(dir string, key [32]byte, id string, paths []string) error {
+func recordForgetVolumes(dir string, key [32]byte, id string, paths []string, tagID bool) error {
 	fv, err := readForgetVolumes(dir, key)
 	if err != nil {
 		return err
 	}
-	fv.IDs = append(fv.IDs, receiptTag(key, "id", id))
+	if tagID {
+		fv.IDs = append(fv.IDs, receiptTag(key, "id", id))
+	}
 	for _, p := range paths {
 		if !forgetVolumeName(filepath.Base(p)) {
 			continue

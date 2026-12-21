@@ -122,13 +122,18 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 		if err != nil {
 			return 0, err
 		}
+		// An ID an older build forgot stays hidden in every copy: the volumes
+		// that build rewrote are not listed, so tagging the ID now would only
+		// hide the copies listed from here on.
+		tagID := known.covers(id)
 		if !known.has(id) {
 			if err := stageForgetReceipt(dir, stage, key, id); err != nil {
 				return 0, err
 			}
 			changed = append(changed, filepath.Join(dir, forgetReceiptFile))
+			tagID = true
 		}
-		if err := recordForgetVolumes(dir, key, id, changed); err != nil {
+		if err := recordForgetVolumes(dir, key, id, changed, tagID); err != nil {
 			return 0, err
 		}
 	}
