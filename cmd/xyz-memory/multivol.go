@@ -20,7 +20,8 @@ import (
 )
 
 var (
-	errDirConflict = errors.New("conflicting record with same id across volumes")
+	// 候选措辞：真冲突时说清发生了什么和怎么办。
+	errDirConflict = errors.New("同一条记录在库里有两份，正文或时间对不上，这一步先停下了，库里的东西没有被改动。怎么办：先别删库；如果是刚导入的文件引起的，把它单独放进一个新文件夹再试，或到 GitHub 提个问题并附上这一行。 / Two copies of the same record disagree (text or time), so this step stopped and nothing in your vault was changed. What to do: do not delete the vault; if a file you just imported caused it, try that file alone in a new folder, or open a GitHub issue with this line.")
 	errLoopback    = errors.New("studio only listens on loopback (127.0.0.1, localhost, or [::1])")
 )
 
@@ -347,17 +348,22 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 
 // mergeRecords is the one conflict rule for two copies of the same id: the
 // fixed fields must be equal, and an optional key present in both must agree.
-// source_sha256 is where the copy came from, not what it says: the id already
-// covers source, position, role and text, so a newer export of the same chats
-// (a different file) keeps the first copy's hash and is not a conflict.
+// Two keys are not part of what the record says and never conflict; the first
+// copy's value is kept: source_sha256 is where the copy came from (the id
+// already covers source, position, role and text, so a newer export of the same
+// chats keeps the first hash), and title is a name the user may have changed on
+// the platform between two exports. The time must still agree.
 // The result carries every key either copy has, so a later import of the same
 // file can add a time to a record an older version stored without one.
 func mergeRecords(a, b record) (record, bool) {
 	out := make(record, len(a)+len(b))
 	maps.Copy(out, a)
 	for k, v := range b {
-		if prev, ok := out[k]; ok && prev != v && k != "source_sha256" {
-			return nil, false
+		if prev, ok := out[k]; ok {
+			if prev != v && k != "source_sha256" && k != "title" {
+				return nil, false
+			}
+			continue
 		}
 		out[k] = v
 	}
