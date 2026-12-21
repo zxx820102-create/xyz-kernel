@@ -212,6 +212,7 @@ $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制。发给别人之前，请自己再看一遍。', 'Copied. Read it over yourself before sending it to anyone.');
 $('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制。会尽量遮掉邮箱、路径、电话、密钥，发出去之前请自己再看一遍。', 'Copied. Emails, paths, phone numbers and keys are masked where found; read it over before sending.');
 $('failedBtn').onclick = () => copyEndpoint('/api/failed-lesson', '已复制避坑摘要（带证伪模板）。发出去之前请自己再看一遍。', 'Copied pitfall summary (with a falsification template). Read it over before sending.');
+$('experienceBtn').onclick = () => copyEndpoint('/api/experience-card', '已复制经验卡。只遮掉了邮箱、路径、电话、证件和卡号、密码和密钥这几类；人名、地址等认不出来，原句那一列留空。发出去之前请自己逐字看一遍。', 'Copied the experience card. Only emails, paths, phone numbers, ID and card numbers, passwords and keys are masked; names and addresses are not recognised, and the quote column is left empty. Read every word before sending it.');
 $('betaAckBtn').onclick = () => { betaAck = true; $('betaAckBtn').hidden = true; $('msg').textContent = T().betaOk; $('note').focus(); };
 $('moreBtn').onclick = () => {
   const open = $('moreBtn').getAttribute('aria-expanded') !== 'true';
@@ -350,6 +351,23 @@ $('copyAICfgBtn').onclick = async () => {
 };
 $('cosmosBtn').onclick = traceCosmos;
 $('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
+$('stopStudioBtn').onclick = async () => {
+  if (!confirm(T().stopConfirm)) return;
+  const b = $('stopStudioBtn');
+  b.disabled = true;
+  const say = s => { $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };
+  let r;
+  try {
+    r = await fetch('/api/shutdown', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+  } catch (_) { b.disabled = false; say(T().stopNoReply); return; }
+  if (!r.ok) { b.disabled = false; say(T().stopFail + r.status + ' ' + (await r.text()).slice(0, 200)); return; }
+  let j = {};
+  try { j = await r.json(); } catch (_) {}
+  studioStopped = true;
+  applyLang();
+  document.querySelectorAll('button, input, textarea, select').forEach(e => { e.disabled = true; });
+  say((lang === 'en' ? j.message_en : j.message_zh) || '');
+};
 applyLang();
 doSearch();
 initCosmos();
