@@ -125,9 +125,13 @@ func TestStudioStopWaitsForRunningImport(t *testing.T) {
 func TestStudioStoppedTextFollowsLaunchMode(t *testing.T) {
 	old := executablePathFn
 	defer func() { executablePathFn = old }()
-	executablePathFn = func() (string, error) { return "/opt/x/xyz-memory", nil }
+	// A path that is absolute on this platform (on Windows "/opt/x/..." is not), and the
+	// expected text built with the same quoting the program uses.
+	exe := filepath.Join(t.TempDir(), "xyz-memory")
+	executablePathFn = func() (string, error) { return exe, nil }
 	t.Setenv(launcherEnv, "")
-	if zh, en := studioStoppedText(); !strings.Contains(zh, "'/opt/x/xyz-memory' start") || !strings.Contains(en, "'/opt/x/xyz-memory' start") {
+	want := cmdQuote(exe) + " start"
+	if zh, en := studioStoppedText(); !strings.Contains(zh, want) || !strings.Contains(en, want) {
 		t.Fatalf("command mode should name the full command: %q / %q", zh, en)
 	}
 	t.Setenv(launcherEnv, "1")
