@@ -1,0 +1,72 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Saving a forgotten sentence by hand is the owner's new, explicit choice (HOW-WE-DECIDE
+// 「忘掉复活」, 12-21 15:3x): it is saved, its deletion receipt row goes away, and the
+// owner is told. This holds whether this build or an older one forgot it.
+func TestRememberForgottenNoteBringsItBack(t *testing.T) {
+	for _, older := range []bool{false, true} {
+		f := newForgetFixture(t)
+		args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "a", "note", "to", "forget"}
+		out, err := runOut(t, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := strings.TrimSpace(out[strings.LastIndex(out, "id=")+3:])
+		if older {
+			forgetLikeOlderBuild(t, f, id)
+		} else if _, err := forgetRecord(f.dir, f.key, id); err != nil {
+			t.Fatal(err)
+		}
+		other := f.rows[0]["id"]
+		if _, err := forgetRecord(f.dir, f.key, other); err != nil {
+			t.Fatal(err)
+		}
+		warn := captureWarn(t)
+		out, err = runOut(t, args...)
+		if err != nil || !strings.Contains(out, "已记下 1 条") || !strings.Contains(out, "id="+id) {
+			t.Fatalf("older=%v remember after forget: %v %q", older, err, out)
+		}
+		// 候选措辞，待 Zack 定。
+		if !strings.Contains(warn.String(), "这句之前忘掉过，现在按你的意思重新记下") {
+			t.Fatalf("older=%v no notice: %q", older, warn.String())
+		}
+		res, err := searchVaultDir(f.dir, f.key, "note to forget", "", 50)
+		if err != nil || len(res.Matches) != 1 || len(res.StaleVolumes) != 0 || res.ReceiptsUnreadable {
+			t.Fatalf("older=%v saved note: %+v %v", older, res, err)
+		}
+		if got, err := verifyForgetReceipt(f.dir, f.key, id); err != nil || got {
+			t.Fatalf("older=%v receipt row stayed: %v %v", older, got, err)
+		}
+		if got, err := verifyForgetReceipt(f.dir, f.key, other); err != nil || !got {
+			t.Fatalf("older=%v another receipt row was lost: %v %v", older, got, err)
+		}
+		warn.Reset()
+		if _, err := runOut(t, args...); err != nil || warn.Len() != 0 {
+			t.Fatalf("older=%v second remember is a plain duplicate: %v %q", older, err, warn.String())
+		}
+	}
+}
+
+// The last forgotten note leaves no receipt at all, not an empty unreadable one.
+func TestRememberLastForgottenNoteLeavesNoReceipt(t *testing.T) {
+	f := newForgetFixture(t)
+	f.cli(t, "--yes")
+	args := []string{"remember", "--key", f.keyPath, "--dir", f.dir, "cobaltmemoryforgetmarker"}
+	if _, err := runOut(t, args...); err != nil {
+		t.Fatal(err)
+	}
+	warn := captureWarn(t)
+	if _, err := os.Lstat(filepath.Join(f.dir, forgetReceiptFile)); !os.IsNotExist(err) {
+		t.Fatalf("the receipt file should be gone: %v", err)
+	}
+	if res, err := searchVaultDir(f.dir, f.key, "", "", 50); err != nil || res.ReceiptsUnreadable || res.Total != 3 || warn.Len() != 0 {
+		t.Fatalf("after the last receipt row went: %+v %v %q", res, err, warn.String())
+	}
+}

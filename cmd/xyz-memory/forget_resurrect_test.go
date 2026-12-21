@@ -198,16 +198,10 @@ func TestForgetThenRememberIsReadable(t *testing.T) {
 	if err != nil || res.Total != 4 || len(res.Matches) != 1 {
 		t.Fatalf("re-saved note: total=%d matches=%d %v", res.Total, len(res.Matches), err)
 	}
-	if len(res.StaleVolumes) != 1 || res.StaleVolumes[0].Volume != filepath.Base(stale) {
-		t.Fatalf("only the byte copy is stale: %+v", res.StaleVolumes)
-	}
-	// forget on the stale copy would also delete the note saved again, so the
-	// hint must say so, as for IDs forgotten by an older build.
-	warn := captureWarn(t)
-	statsCLI(t, f)
-	stats := dispatchMCPToolCall(newMCPSession(), f.dir, f.key, "", 1, "xyz_memory_stats", "", "", 0, "", "", "")
-	if !res.StaleVolumes[0].Unverified || !strings.Contains(warn.String(), "永久删掉") || !strings.Contains(fmt.Sprint(stats.Result), "永久删掉") {
-		t.Fatalf("hint lacks the caveat: %+v %q", res.StaleVolumes, warn.String())
+	// Saving it by hand dropped its receipt row, so the old byte copy of the
+	// volume is no longer a stale copy of anything forgotten.
+	if len(res.StaleVolumes) != 0 {
+		t.Fatalf("the saved-again note left a stale hint: %+v", res.StaleVolumes)
 	}
 }
 
