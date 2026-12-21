@@ -124,16 +124,8 @@ func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note 
 	return rows, "", err
 }
 
-// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
-// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
-func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io.Writer) error {
-	entries, err := os.ReadDir(srcDir)
-	if err != nil {
-		return err
-	}
-	var all []record
-	filesRead, unsupported := 0, 0
-	var notes []string
+// readFolderEntries reads every supported file in one folder listing; notes say which were left out and why.
+func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []record, notes []string, filesRead, unsupported int) {
 	for _, e := range entries {
 		// Hidden files such as .DS_Store belong to the system, not to the person.
 		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
@@ -156,6 +148,17 @@ func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io
 		filesRead++
 		all = append(all, rows...)
 	}
+	return all, notes, filesRead, unsupported
+}
+
+// importFolderToDir batch-ingests all supported .md/.txt/.jsonl/.json files inside srcDir
+// (non-recursive by default for safety) into an auto-sharded encrypted multi-volume vault.
+func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io.Writer) error {
+	entries, err := os.ReadDir(srcDir)
+	if err != nil {
+		return err
+	}
+	all, notes, filesRead, unsupported := readFolderEntries(source, srcDir, entries)
 	for _, n := range notes {
 		if _, err := io.WriteString(out, n); err != nil {
 			return err
