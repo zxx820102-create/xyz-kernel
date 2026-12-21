@@ -7,7 +7,8 @@ import (
 	"slices"
 )
 
-func parse(args []string) (options, error) {
+// parseArgs 是通用的 --选项 值 语法；对外的 parse 在 cmd_usage.go，把用法错误收窄到这个命令。
+func parseArgs(args []string) (options, error) {
 	if o, handled, err := parseSubcommand(args); handled {
 		return o, err
 	}
