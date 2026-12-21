@@ -39,7 +39,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   search --around ID [-k N] [--key FILE --dir DIR]   list the records next to ID (full, or the first 8+ characters) in vault order; terminal only
   remember TEXT [--key FILE --dir DIR]   save one note like the Studio note box (alias: add; TEXT - reads stdin)
   import-dir --dir DIR           auto-shard xyz.memory.v1 from piped stdin into vol-*.xyze
-  import-folder --dir DIR --from SRC --source TAG   batch-import local folder into vol-*.xyze
+  import-folder --dir DIR --from SRC [--source TAG]   batch-import local folder into vol-*.xyze (source is recognised from the content; TAG is optional)
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
