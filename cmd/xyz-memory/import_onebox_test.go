@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// Zack 12-21：导入不用填来源。页面上不再有「这段内容来自哪里」的下拉框，也不再把来源发给服务端。
+// One-box import: source is auto-detected; the page no longer asks users to pick a source dropdown or sends one to the server.
 func TestOneBoxPageHasNoSourcePicker(t *testing.T) {
 	for _, bad := range []string{`id="src"`, "这段内容来自哪里", "$('src')", "srcLabel", "Where this text comes from", `value="deepseek"`} {
 		if strings.Contains(studioHTML, bad) {

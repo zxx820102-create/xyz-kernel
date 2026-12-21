@@ -18,3 +18,4 @@ dist/
 
 # 旧库夹具：测试专用钥匙加虚构内容，故意入库（见该目录 README）。
 !cmd/xyz-memory/testdata/vault-compat/*/vault/*.xyze
+.ruff_cache/

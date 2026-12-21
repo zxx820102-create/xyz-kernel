@@ -43,14 +43,14 @@ func (r *vaultSearchResult) noteHidden(s *vaultSnapshot) {
 	r.Hidden, r.ReceiptsUnreadable = s.hiddenVolumes(), s.receiptErr
 }
 
-// 候选措辞，待 Zack 定。The warning comes first, then the command.
+// Candidate user-facing wording.The warning comes first, then the command.
 func forgetThisCopyHint(id string, v vaultRef) string {
 	return "  要把它从旧卷清掉：这会永久删除、没法撤销（如果这句是你之后自己重新记下的，也会一起删掉）。 / To clear it from that volume: this deletes it permanently and cannot be undone (if you saved the sentence again yourself later, that copy goes too):\n" +
 		"    " + cmdRef() + " forget " + id + v.flags() + "\n" +
 		"  想把这句找回来：请你亲手运行 " + cmdRef() + " remember \"那句话\"" + v.flags() + "，记一次就能找回。 / To get it back, run it yourself: " + cmdRef() + " remember \"the sentence\"" + v.flags() + " saves it again.\n"
 }
 
-// 候选措辞，待 Zack 定。
+// Candidate user-facing wording.
 func (r ingestResult) blockedNotice(v vaultRef) string {
 	if r.Blocked == 0 {
 		return ""
@@ -59,7 +59,7 @@ func (r ingestResult) blockedNotice(v vaultRef) string {
 		r.Blocked, cmdRef(), v.flags(), r.Blocked, cmdRef(), v.flags())
 }
 
-// 候选措辞，待 Zack 定。The preview of forgetting a copy that is hidden in an old volume.
+// Candidate user-facing wording.The preview of forgetting a copy that is hidden in an old volume.
 func forgottenCopyPreview(id string, vols []string, v vaultRef) string {
 	names := strings.Join(vols, "、")
 	return fmt.Sprintf("id=%s\n这条已经忘记过，但旧卷 %s 里还留着一份（读的时候不显示）。继续删会把它从旧卷里永久删除，没法撤销；如果这句是你之后自己重新记下的，也会一起删掉。想找回它，请先不要删，亲手运行 %s remember \"那句话\"%s 记一次。 / This memory was already forgotten, but an old volume (%s) still holds a copy (it is not shown). Going on deletes it from that volume permanently and cannot be undone; if you saved the sentence again yourself later, that copy goes too. To get it back, do not delete: run %s remember \"the sentence\"%s once yourself.\n%s\n",
