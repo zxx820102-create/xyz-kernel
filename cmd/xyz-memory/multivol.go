@@ -106,6 +106,10 @@ type ingestResult struct {
 	Resaved                          []string
 }
 
+// errRetract: the sentence was forgotten, saving it again needs its receipt row
+// taken back, and that failed. Nothing was written.
+var errRetract = errors.New("这句之前忘掉过，想记回需要先撤掉它的删除回执，但这一步没成，所以什么都没记下，库里也没有改动。请再运行一次；还不行，请查看库目录里的 forget-receipts.xyze 和 .xyz-forget。 / This sentence was forgotten before. Saving it again needs its deletion receipt row taken back, which failed, so nothing was saved and nothing changed. Run it again; if it still fails, check forget-receipts.xyze and .xyz-forget in the vault folder.")
+
 // ingestRecordsToDir is the batch path (import-dir, Studio file drop, wisdom):
 // a forgotten ID is never brought back by it.
 func ingestRecordsToDir(dir string, key [32]byte, incoming []record, perVol int) (added, skipped, written int, err error) {
@@ -130,6 +134,10 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 	fresh, err := planIngest(snap, incoming, byHand, &res)
 	if err != nil {
 		return res, err
+	}
+	// Retract before writing: if it fails nothing was saved and nothing changed.
+	if len(res.Resaved) > 0 && retractForget(dir, key, res.Resaved) != nil {
+		return ingestResult{}, errRetract
 	}
 	for start := 0; start < len(fresh); {
 		end := min(start+perVol, len(fresh))
