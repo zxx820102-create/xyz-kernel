@@ -71,7 +71,7 @@ func parseDateWindow(from, to, month string, loc *time.Location, now time.Time) 
 
 func (o searchOpts) item(snap *vaultSnapshot, id string, query string) vaultSearchItem {
 	r := snap.byID[id]
-	it := vaultSearchItem{ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: snap.volOf[id]}
+	it := vaultSearchItem{ID: id, Source: r["source"], Role: r["role"], Text: r["text"], Volume: snap.volOf[id], Title: r["title"], Conv: r["conv"]}
 	it.Snippet, it.Cut = buildSnippet(r["text"], query, o.Context)
 	if t, ok := snap.timeOf(id); ok {
 		it.Time = t.UTC().Format(time.RFC3339)
@@ -114,6 +114,7 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 	for k, v := range snap.bySource {
 		res.BySource[k] = v
 	}
+	res.noteHidden(snap)
 	if o.Around != "" {
 		return o.aroundResult(snap, res)
 	}
