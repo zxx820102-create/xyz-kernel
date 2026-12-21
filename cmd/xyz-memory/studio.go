@@ -369,7 +369,9 @@ func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out
 		ReadHeaderTimeout:            10 * time.Second,
 		DisableGeneralOptionsHandler: true, // route OPTIONS * through the Host check
 	}
-	srv.Handler = newStudioHandler(dir, key, tok, func() { stopStudioServerGracefully(srv) })
+	drained := make(chan struct{})
+	studioDrains.Store(srv, drained)
+	srv.Handler = newStudioHandler(dir, key, tok, func() { stopStudioServerGracefully(srv, drained) })
 	return srv, ln, nil
 }
 
@@ -395,7 +397,7 @@ func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpe
 	if err != nil {
 		return err
 	}
-	return ignoreServerClosed(srv.Serve(ln))
+	return serveUntilDrained(srv, ln, out)
 }
 
 // serveStudioAt is serveStudio for a port the person chose with --port.
@@ -407,5 +409,5 @@ func serveStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out 
 	if err != nil {
 		return err
 	}
-	return ignoreServerClosed(srv.Serve(ln))
+	return serveUntilDrained(srv, ln, out)
 }

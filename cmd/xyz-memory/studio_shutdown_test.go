@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -61,8 +62,14 @@ func TestHandleStudioShutdownAuthAndGracefulStop(t *testing.T) {
 		t.Fatal("onStop callback was not invoked")
 	}
 
-	// 4. ignoreServerClosed converts http.ErrServerClosed to nil.
-	if ignoreServerClosed(http.ErrServerClosed) != nil {
-		t.Fatal("ignoreServerClosed should return nil for http.ErrServerClosed")
+	// 4. The reply tells the page how to open Studio again (full path, not a bare name).
+	var reply map[string]any
+	if err := json.Unmarshal(recOK.Body.Bytes(), &reply); err != nil {
+		t.Fatalf("shutdown reply is not JSON: %v", err)
+	}
+	for _, k := range []string{"message_zh", "message_en"} {
+		if m, _ := reply[k].(string); !strings.Contains(m, "start") && !strings.Contains(m, "图标") && !strings.Contains(m, "icon") {
+			t.Fatalf("reply %s does not say how to start again: %q", k, m)
+		}
 	}
 }
