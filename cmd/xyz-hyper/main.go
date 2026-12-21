@@ -107,7 +107,7 @@ func printFriendlyHelp() {
 	fmt.Println("  xyz-hyper trial       Blind A/B test of software/UI/text: register, assign, analyze, unblind (no medical trials)")
 	fmt.Println("  xyz-hyper heal [addr] Start the local Healing Portal (default 127.0.0.1:8799)")
 	fmt.Println("  xyz-hyper wall-pulse --ledger <tsv>  Read-only: count wishes with no real-person heart for 24h")
-	fmt.Println("  xyz-hyper twin [--json]  Verify Yin (xyz-memory) <-> Yang (xyz-hyper) Hourglass infinity loop & weakest plank")
+	fmt.Println("  xyz-hyper twin [--json]  Self-check (read-only, run inside the repo): import rings, both commands present, sample key split/recover, sample retention plan")
 	fmt.Println("  xyz-hyper branch <file.xyz> <parent> <new> <author> [--forget <path>]...  Fork a branch; --forget whites out a path in the new branch only")
 	fmt.Println("  xyz-hyper pack-private <in.xyz> <out.xyze> [--key-dir <dir>]  Seal a capsule with the existing healing.key (never creates a key)")
 	fmt.Println("  xyz-hyper verify-private <file.xyze> [--key-dir <dir>]  Open a sealed capsule; wrong key is refused")

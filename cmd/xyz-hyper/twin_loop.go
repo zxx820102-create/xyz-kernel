@@ -4,70 +4,110 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/zxx820102-create/xyz-kernel/kernel/contract"
 	"github.com/zxx820102-create/xyz-kernel/kernel/gf256"
 )
 
-// TwinLoopReport summarizes the live state of the Yin (human-facing xyz-memory)
-// and Yang (kernel verifier xyz-hyper) twin programs plus their Hourglass bridge.
+// Exit codes of "xyz-hyper twin": 1 = a check failed, 2 = the repo was not found
+// (so no check could run; this says nothing about whether the kernel is healthy).
+const (
+	twinExitCheckFailed = 1
+	twinExitNoRepo      = 2
+)
+
+// TwinLoopReport is the result of a small, read-only self-check. It looks at
+// three things only: (1) the import-ring rule over kernel/ and cmd/, (2) that
+// cmd/xyz-hyper/main.go and cmd/xyz-memory/main.go exist, (3) two built-in
+// samples: a split-and-recover of a sample key and a sample retention plan.
+// It does not start xyz-memory.
 type TwinLoopReport struct {
-	YinHumanOK      bool     `json:"yin_human_ok"`
-	YangKernelOK    bool     `json:"yang_kernel_ok"`
-	InfinityLoopOK  bool     `json:"infinity_loop_ok"`
-	HourglassIssues int      `json:"hourglass_issues"`
-	GF256Roundtrip  bool     `json:"gf256_roundtrip_ok"`
-	RetentionPlanOK bool     `json:"retention_plan_ok"`
-	WeakestPlank    string   `json:"weakest_plank"`
-	Blockers        []string `json:"blockers,omitempty"`
+	MemoryOK        bool     `json:"memory_cmd_ok"`
+	HyperOK         bool     `json:"hyper_cmd_ok"`
+	AllOK           bool     `json:"all_ok"`
+	RingIssues      int      `json:"ring_issues"`
+	KeyRecoverOK    bool     `json:"sample_key_recover_ok"`
+	RetentionPlanOK bool     `json:"sample_retention_plan_ok"`
+	FirstProblem    string   `json:"first_problem,omitempty"`
+	Problems        []string `json:"problems,omitempty"`
 }
 
 func cmdTwin(args []string) {
+	cwd, _ := os.Getwd()
+	exe, _ := os.Executable()
+	os.Exit(twinMain(args, cwd, exe, os.Stdout, os.Stderr))
+}
+
+// twinRepoRoot finds the checkout (folder with go.mod and TASKS.json), first
+// from the current directory, then from where the binary lives.
+func twinRepoRoot(cwd, exe string) string {
+	if root := findRepoRoot(cwd); root != "" {
+		return root
+	}
+	if exe == "" {
+		return ""
+	}
+	return findRepoRoot(filepath.Dir(exe))
+}
+
+func twinMain(args []string, cwd, exe string, stdout, stderr io.Writer) int {
 	jsonOut := len(args) >= 3 && args[2] == "--json"
-	rep := runTwinLoop(".")
+	root := twinRepoRoot(cwd, exe)
+	if root == "" {
+		fmt.Fprintln(stderr, "twin: could not find an xyz-kernel checkout (a folder holding go.mod and TASKS.json) from here or from the binary's folder.")
+		fmt.Fprintln(stderr, "twin: no check was run, so this says nothing about the kernel. cd into your xyz-kernel checkout and run it again.")
+		return twinExitNoRepo
+	}
+	rep := runTwinLoop(root)
 	if jsonOut {
 		b, _ := json.MarshalIndent(rep, "", "  ")
-		fmt.Println(string(b))
+		fmt.Fprintln(stdout, string(b))
 	} else {
-		fmt.Printf("XYZ TWIN LOOP (∞): yin_human=%v | yang_kernel=%v | hourglass_issues=%d | gf256=%v | retention=%v\n",
-			rep.YinHumanOK, rep.YangKernelOK, rep.HourglassIssues, rep.GF256Roundtrip, rep.RetentionPlanOK)
-		fmt.Printf("WEAKEST PLANK: %s\n", rep.WeakestPlank)
+		fmt.Fprintf(stdout, "SELF-CHECK in %s: memory_cmd=%v | hyper_cmd=%v | ring_issues=%d | sample_key_recover=%v | sample_retention_plan=%v\n",
+			root, rep.MemoryOK, rep.HyperOK, rep.RingIssues, rep.KeyRecoverOK, rep.RetentionPlanOK)
+		if rep.FirstProblem != "" {
+			fmt.Fprintf(stdout, "FIRST PROBLEM: %s\n", rep.FirstProblem)
+		}
 	}
-	if !rep.InfinityLoopOK {
-		os.Exit(1)
+	if !rep.AllOK {
+		return twinExitCheckFailed
 	}
+	return 0
 }
 
 func runTwinLoop(repoRoot string) TwinLoopReport {
 	var rep TwinLoopReport
-	ringFindings := runHourglassRingGuard(repoRoot)
-	rep.HourglassIssues = len(ringFindings)
-	rep.YangKernelOK = rep.HourglassIssues == 0 && fileExists(filepath.Join(repoRoot, "cmd", "xyz-hyper", "main.go"))
-
-	rep.GF256Roundtrip = verifyGF256RecoverySample()
+	rep.RingIssues = len(runHourglassRingGuard(repoRoot))
+	hasHyper := fileExists(filepath.Join(repoRoot, "cmd", "xyz-hyper", "main.go"))
+	hasMemory := fileExists(filepath.Join(repoRoot, "cmd", "xyz-memory", "main.go"))
+	rep.KeyRecoverOK = verifyGF256RecoverySample()
 	rep.RetentionPlanOK = verifyRetentionContractSample()
-	hasHumanTwin := fileExists(filepath.Join(repoRoot, "cmd", "xyz-memory", "main.go"))
-	rep.YinHumanOK = hasHumanTwin && rep.GF256Roundtrip && rep.RetentionPlanOK
-	rep.InfinityLoopOK = rep.YinHumanOK && rep.YangKernelOK
 
-	if !rep.YangKernelOK {
-		rep.Blockers = append(rep.Blockers, "yang_hourglass_or_hyper_missing")
+	rep.HyperOK = hasHyper && rep.RingIssues == 0
+	rep.MemoryOK = hasMemory && rep.KeyRecoverOK && rep.RetentionPlanOK
+	rep.AllOK = rep.HyperOK && rep.MemoryOK
+
+	if !hasHyper {
+		rep.Problems = append(rep.Problems, "hyper_cmd_missing")
 	}
-	if !hasHumanTwin {
-		rep.Blockers = append(rep.Blockers, "yin_xyz_memory_missing")
+	if rep.RingIssues > 0 {
+		rep.Problems = append(rep.Problems, "ring_import_violation")
 	}
-	if !rep.GF256Roundtrip {
-		rep.Blockers = append(rep.Blockers, "yin_gf256_recovery_failed")
+	if !hasMemory {
+		rep.Problems = append(rep.Problems, "memory_cmd_missing")
+	}
+	if !rep.KeyRecoverOK {
+		rep.Problems = append(rep.Problems, "sample_key_recover_failed")
 	}
 	if !rep.RetentionPlanOK {
-		rep.Blockers = append(rep.Blockers, "yin_retention_contract_failed")
+		rep.Problems = append(rep.Problems, "sample_retention_plan_failed")
 	}
-	if len(rep.Blockers) > 0 {
-		rep.WeakestPlank = rep.Blockers[0]
-	} else {
-		rep.WeakestPlank = "external_non_author_real_export_beta_test"
+	if len(rep.Problems) > 0 {
+		rep.FirstProblem = rep.Problems[0]
 	}
 	return rep
 }
@@ -87,6 +127,14 @@ func verifyRetentionContractSample() bool {
 		{ID: "keep-1", Tier: "L0_no_expiry", CreatedAtUnix: 100, Bytes: 32, Reason: "core"},
 		{ID: "forget-1", Tier: "L3_forget", CreatedAtUnix: 100, Bytes: 16, Reason: "owner_forget"},
 	}
-	plan, err := contract.EvaluateRetention(recs, 200)
-	return err == nil && plan.AdvisoryOnly && len(plan.KeepNoExpiry) == 1 && len(plan.CandidateForget) == 1
+	return retentionPlanMatches(recs, 200, []string{"keep-1"}, []string{"forget-1"})
+}
+
+// retentionPlanMatches reports whether the plan for recs has exactly the wanted
+// keep and forget-candidate ids and is advisory-only.
+func retentionPlanMatches(recs []contract.RetentionRecord, now int64, wantKeep, wantForget []string) bool {
+	plan, err := contract.EvaluateRetention(recs, now)
+	return err == nil && plan.AdvisoryOnly &&
+		slices.Equal(plan.KeepNoExpiry, wantKeep) &&
+		slices.Equal(plan.CandidateForget, wantForget)
 }
