@@ -28,7 +28,7 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 2. 不指定版本时，从 GitHub 取最新的 release。目前所有 release 都标为预发布，脚本也会取到。
 3. 下载对应的程序和同一个 release 里的 `SHA256SUMS.txt`，核对 SHA-256。对不上就立即中止，什么都不装。
 4. 装到当前用户目录，不需要 sudo 或管理员：macOS / Linux 是 `~/.local/bin/xyz-memory`，Windows 是 `%LOCALAPPDATA%\Programs\xyz-memory\xyz-memory.exe`。
-5. 只在 macOS / Linux：再建一个短名 `xyz`，它是指向 `xyz-memory` 的链接，同一个程序。安全上只守两条：绝不覆盖已有文件（`ln -s` 不加 `-f`，安装目录里已有同名文件、链接或文件夹就不建）；PATH 里已有叫 xyz 的程序（含指向不存在之处的链接）就不建。另外在常见 shell 配置（`.zshrc` 等、`.bash_login`、fish 的 `config.fish`、`conf.d`、`functions/xyz.fish`、`fish_variables`）里看到 xyz 的 alias、函数或缩写也不建——这一步只是提示用，认不全也不影响安全：交互 shell 里 alias 和函数本来就压过 PATH 里的程序，建了链接也劫持不了它们。不建时说明是谁占的，原样不动；设 `XYZ_NO_SHORT_NAME=1` 也不建。Windows 安装器不建短名（离线包里有同字节的 `xyz.exe`，自己复制要记得以后两个一起换）。
+5. 只在 macOS / Linux：再建一个短名 `xyz`，它是指向 `xyz-memory` 的链接，同一个程序。安全上只守两条：不覆盖已有文件（`ln -s` 不加 `-f`，安装目录里已有同名文件、链接或文件夹就不建）；PATH 里已有叫 xyz 的程序（含指向不存在之处的链接）就不建。另外在常见 shell 配置（`.zshrc` 等、`.bash_login`、fish 的 `config.fish`、`conf.d`、`functions/xyz.fish`、`fish_variables`）里看到 xyz 的 alias、函数或缩写也不建——这一步只是提示用，认不全也不影响安全：交互 shell 里 alias 和函数本来就压过 PATH 里的程序，建了链接也劫持不了它们。不建时说明是谁占的，原样不动；设 `XYZ_NO_SHORT_NAME=1` 也不建。Windows 安装器不建短名（离线包里有同字节的 `xyz.exe`，自己复制要记得以后两个一起换）。
 6. 这个目录还不在 PATH 里时（候选措辞），按你用的 shell 往对应配置文件末尾追加两行（zsh：`$ZDOTDIR/.zshrc`，没设 ZDOTDIR 就是 `~/.zshrc`；bash：macOS 上取 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 里第一个已有的，都没有就新建 `~/.bash_profile`，Linux 上是 `~/.bashrc`；fish：自己的 `conf.d/xyz-memory-path.fish`，不碰你的文件；csh / tcsh：不改文件，只打印 `set path = (…)` 的写法，指向的文件是 tcsh 实际读的那个（已有 `~/.tcshrc` 就是它，否则 `~/.cshrc`）；认不出的 shell 用 `~/.profile`）：一行以 `# added by xyz-memory install.sh` 开头的说明，一行 `export PATH=…`。追加前先把原文件复制成 `<文件>.xyz-bak-<UTC 时间>`；里面已经有这一行就不再加；写不了（读不了、只读、目录名含引号等）就只打印命令、不动文件。装完会写明加在哪、怎么撤回（删掉那两行）；设 `XYZ_NO_MODIFY_PATH=1` 就不改任何文件，只打印命令。无论哪种，都会给出「这个窗口里现在就用」的完整路径命令。最后提示下一步 `xyz-memory start`（建了短名就提示 `xyz start`，两条一样）。
 
 那里已经有一个 `xyz-memory` 时：和要装的逐字节相同，就不动程序文件、正常结束（macOS / Linux 上 `xyz` 没被占用时会补建短名链接）；不同（版本不同、认不出是什么程序都算），就停下、不下载程序、不动它，并打印已有和将装的版本。确定要换时加 `--force`（Windows 设 `XYZ_FORCE=1`），原文件会先改名成 `xyz-memory.bak-<UTC 时间>`（Windows 是 `xyz-memory.exe.bak-<UTC 时间>`）留在同一目录。
@@ -37,10 +37,9 @@ go install github.com/zxx820102-create/xyz-kernel/cmd/xyz-memory@latest
 
 ### 现在能装到哪个版本
 
-- 已发布的最新 release 是 **v1.0.0-alpha.3**（预发布，2026-12-19）。它有现成程序的平台：macOS arm64、macOS amd64、Linux amd64、Windows amd64。
-- **Linux arm64、Windows arm64** 在 alpha.3 里没有现成程序。Linux arm64 上脚本会说明并停止，请用上面的 `go install`；Windows arm64 上脚本改装 amd64 版（Windows 11 on Arm 可以模拟运行 x64 程序）。main 上的发布流程已经加了这两个平台，从下一个 release 起才会有。
+- 已发布的最新 release 是 **v1.0.0-alpha.5**（预发布，2026-12-21）。它有现成程序的平台：macOS arm64、macOS amd64、Linux amd64、Linux arm64、Windows amd64、Windows arm64。
 - `go install …@latest` 从源码构建，今天取到的是标签 **v1.0.0-alpha.4**（这个标签没有现成程序）。要最新源码用 `@main`。程序装到 `$(go env GOPATH)/bin`（设了 GOBIN 就装到 GOBIN）。
-- alpha.3 和 alpha.4 都有 `start`；都还没有 `--version` 和 `forget`，要用请从源码构建（`@main`）。从源码构建的程序装在 `~/.local/bin` 时，之后再跑一行安装会停下、不会用旧的 release 盖掉它。
+- alpha.5 起现成程序有 `start`、`remember`、`forget`、`--version`；更早的 alpha.3 没有后三个（alpha.4 只有标签、没有现成程序）。从源码构建的程序装在 `~/.local/bin` 时，之后再跑一行安装会停下、不会用旧的 release 盖掉它。
 
 ## 想先看脚本再运行（两步法）
 
