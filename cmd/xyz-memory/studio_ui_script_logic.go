@@ -72,7 +72,14 @@ async function doSearch() {
   });
   const l = $('list'); l.replaceChildren();
   if (!d.matches || d.matches.length === 0) {
-    const empty = document.createElement('div'); empty.className = 'sub'; empty.textContent = d.total === 0 ? T().emptyFirst : T().empty; l.appendChild(empty); return;
+    const empty = document.createElement('div'); empty.className = 'sub'; empty.textContent = d.total === 0 ? T().emptyFirst : T().empty; l.appendChild(empty);
+    if (d.total === 0) {
+      // Empty vault: offer one example sentence for the one write box (#note); saving still goes through the normal Save button.
+      const ex = document.createElement('button'); ex.type = 'button'; ex.className = 'soft'; ex.textContent = T().sampleBtn;
+      ex.onclick = () => { $('note').value = T().sampleText; $('note').focus(); };
+      l.appendChild(ex);
+    }
+    return;
   }
   d.matches.forEach(m => {
     const el = document.createElement('div'); el.className = 'item';
@@ -344,6 +351,23 @@ $('copyAICfgBtn').onclick = async () => {
 };
 $('cosmosBtn').onclick = traceCosmos;
 $('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
+$('stopStudioBtn').onclick = async () => {
+  if (!confirm(T().stopConfirm)) return;
+  const b = $('stopStudioBtn');
+  b.disabled = true;
+  const say = s => { $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };
+  let r;
+  try {
+    r = await fetch('/api/shutdown', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+  } catch (_) { b.disabled = false; say(T().stopNoReply); return; }
+  if (!r.ok) { b.disabled = false; say(T().stopFail + r.status + ' ' + (await r.text()).slice(0, 200)); return; }
+  let j = {};
+  try { j = await r.json(); } catch (_) {}
+  studioStopped = true;
+  applyLang();
+  document.querySelectorAll('button, input, textarea, select').forEach(e => { e.disabled = true; });
+  say((lang === 'en' ? j.message_en : j.message_zh) || '');
+};
 applyLang();
 doSearch();
 initCosmos();

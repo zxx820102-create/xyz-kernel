@@ -17,7 +17,7 @@ func buildHandoffExcerpt(dir string, key [32]byte, ids []string) (string, error)
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString("# XYZ 安全交接摘录（仅含本人勾选条目，原件仍加密留存本机）\n\n")
+	b.WriteString(handoffExcerptHeader)
 	count := 0
 	for _, id := range ids {
 		r, ok := snap.byID[id]
@@ -25,13 +25,22 @@ func buildHandoffExcerpt(dir string, key [32]byte, ids []string) (string, error)
 			continue
 		}
 		count++
-		fmt.Fprintf(&b, "- [%s | %s | id:%s] %s\n", r["source"], r["role"], id[:12], strings.ReplaceAll(r["text"], "\n", " "))
+		// Every field goes through the same masking as the lesson capsules: the
+		// source can be a file path, the text can hold a phone number or a password.
+		fmt.Fprintf(&b, "- [%s | %s | id:%s] %s\n", sanitizeForWisdom(r["source"]), sanitizeForWisdom(r["role"]), id[:12],
+			sanitizeForWisdom(strings.ReplaceAll(r["text"], "\n", " ")))
 	}
 	if count == 0 {
 		return "", errUnknown
 	}
 	return b.String(), nil
 }
+
+// handoffExcerptHeader says what the masking does and does not do. It must not claim
+// the text is safe: the patterns only catch what looks like an email, phone number,
+// local path, password or recovery share.
+const handoffExcerptHeader = "# XYZ 交接摘录（仅含本人勾选条目）：会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额；复制给别人或 AI 前请自己再看一遍\n" +
+	"# Handoff excerpt (ticked entries only): masks emails, phone numbers, local paths, password-like text and recovery shares it can recognise; read it again yourself before copying it to anyone or to an AI\n\n"
 
 func makeRecord(source, srcSHA, pos, role, text string) record {
 	idPayload, _ := json.Marshal([]string{schema, source, pos, role, text})
