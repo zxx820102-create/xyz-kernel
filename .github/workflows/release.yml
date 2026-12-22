@@ -55,6 +55,7 @@ jobs:
           ./dist/xyz-hyper-linux-amd64 pack "$CLEAN" dist/xyz-kernel-source-v2.xyz
           ./dist/xyz-hyper-linux-amd64 verify dist/xyz-kernel-source-v2.xyz
           python3 -B verifiers/python/verify_xyz_v2.py dist/xyz-kernel-source-v2.xyz
+          python3 -I -S scripts/package_desktop.py dist
           (cd dist && sha256sum * > SHA256SUMS.txt)
 
       - name: Gate - README commands run on the built binaries

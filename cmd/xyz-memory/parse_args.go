@@ -61,6 +61,12 @@ func parseSubcommand(args []string) (options, bool, error) {
 	case "install-launcher":
 		o, err := parseInstallLauncher(args)
 		return o, true, err
+	case "compact":
+		o, err := parseCompact(args[1:])
+		return o, true, err
+	case "suitcase":
+		o, err := parseSuitcase(args[1:])
+		return o, true, err
 	}
 	return options{}, false, nil
 }
