@@ -71,7 +71,7 @@ func handleStudioRoot(token string) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(studioHTML))
+		_, _ = w.Write([]byte(strings.Replace(studioHTML, "</body>", studioTrustWelcomeHTML+"</body>", 1)))
 	}
 }
 
@@ -292,7 +292,11 @@ func validStudioHost(host string) bool {
 	return host == "127.0.0.1" || host == "localhost" || host == "[::1]"
 }
 
-func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
+func newStudioHandler(dir string, key [32]byte, token string, onStop ...func()) http.Handler {
+	var stopFn func()
+	if len(onStop) > 0 {
+		stopFn = onStop[0]
+	}
 	var mu sync.Mutex
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleStudioRoot(token))
@@ -304,6 +308,7 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))
 	mux.HandleFunc("/api/failed-lesson", handleStudioSelection(&mu, dir, key, token, buildFailedLessonCapsule))
+	mux.HandleFunc("/api/experience-card", handleStudioSelection(&mu, dir, key, token, buildExperienceCartridgeTSV))
 	mux.HandleFunc("/api/cosmos/status", handleStudioCosmosStatus(dir, token))
 	mux.HandleFunc("/api/cosmos/path", handleStudioCosmosPath(dir, token))
 	mux.HandleFunc("/api/cosmos/install", handleStudioCosmosInstall(dir, token))
@@ -313,6 +318,8 @@ func newStudioHandler(dir string, key [32]byte, token string) http.Handler {
 	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
 	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token, resolvedExecutable(os.Executable)))
 	mux.HandleFunc("/api/efficiency", handleStudioEfficiency(dir, key, token))
+	mux.HandleFunc("/api/trust", handleStudioTrust(&mu, dir, key, token))
+	mux.HandleFunc("/api/shutdown", handleStudioShutdown(token, stopFn))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !validStudioHost(r.Host) {
 			writeStudioSecurityHeaders(w)
@@ -372,10 +379,12 @@ func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out
 	}
 	announceStudio(out, url, "XYZ 主权记忆室已就绪（仅本机）：%s\n", launcherReady, autoOpen)
 	srv := &http.Server{
-		Handler:                      newStudioHandler(dir, key, tok),
 		ReadHeaderTimeout:            10 * time.Second,
 		DisableGeneralOptionsHandler: true, // route OPTIONS * through the Host check
 	}
+	drained := make(chan struct{})
+	studioDrains.Store(srv, drained)
+	srv.Handler = newStudioHandler(dir, key, tok, func() { stopStudioServerGracefully(srv, drained) })
 	return srv, ln, nil
 }
 
@@ -401,7 +410,7 @@ func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpe
 	if err != nil {
 		return err
 	}
-	return srv.Serve(ln)
+	return serveUntilDrained(srv, ln, out)
 }
 
 // serveStudioAt is serveStudio for a port the person chose with --port.
@@ -413,5 +422,5 @@ func serveStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out 
 	if err != nil {
 		return err
 	}
-	return srv.Serve(ln)
+	return serveUntilDrained(srv, ln, out)
 }

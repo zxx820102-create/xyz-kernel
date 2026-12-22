@@ -1,4 +1,5 @@
 bin/
+/xyz-memory
 *.xyz
 *.xyze
 *.xyzc

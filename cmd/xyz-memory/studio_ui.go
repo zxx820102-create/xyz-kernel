@@ -73,6 +73,7 @@ const studioMarkup = `<!doctype html>
       <button class="primary" id="connectAIBtn" hidden>连接我的 AI</button>
       <button class="soft" id="moreBtn" aria-expanded="false" aria-controls="connectAIBtn keyTip cosmosCard">更多（给懂电脑的人）</button>
       <button class="soft" id="langBtn">EN / 中文</button>
+      <button class="soft" id="stopStudioBtn">安全关闭</button>
     </div>
   </header>
 
@@ -173,6 +174,7 @@ const studioMarkup = `<!doctype html>
   <button class="primary" id="copyBtn">复制选中的内容</button>
   <button class="soft" id="wisdomBtn">复制成经验摘要</button>
   <button class="soft" id="failedBtn">复制成避坑摘要</button>
+  <button class="soft" id="experienceBtn">复制成经验卡（表格）</button>
   <button class="soft" id="clearBtn">取消勾选</button>
 </div>
 

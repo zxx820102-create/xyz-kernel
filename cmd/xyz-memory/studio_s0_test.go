@@ -117,12 +117,15 @@ func TestStudioLauncherStdoutNoToken(t *testing.T) {
 	}
 }
 
+// Words that overclaim; shared by the Studio-copy test and the exported-excerpt header test.
+var overclaimWords = []string{"加密", "aes-", "永不", "永远", "绝对", "零上传", "零泄露", "0 b 上传", "0 b uploaded", "安全交接", "safe handoff",
+	"100% ", "已自动遮蔽", "无法解密", "encrypt", "never leave", "never upload", "zero-upload", "absolutely", "forever",
+	"复活", "resurrect", "治愈", "治疗", "疗效", "治病", " cure"}
+
 // RED P1-5: no overclaims anywhere in Studio copy (PLAN: no "encrypted" before audit).
 func TestStudioCopyNoOverclaim(t *testing.T) {
 	all := strings.ToLower(studioHTML + studioUnauthorizedText() + launcherReady + launcherReused + launcherOpenFailed + launcherNeedBeta)
-	for _, w := range []string{"加密", "aes-", "永不", "永远", "绝对", "零上传", "零泄露", "0 b 上传", "0 b uploaded", "安全交接", "safe handoff",
-		"100% ", "已自动遮蔽", "无法解密", "encrypt", "never leave", "never upload", "zero-upload", "absolutely", "forever",
-		"复活", "resurrect", "治愈", "治疗", "疗效", "治病", " cure"} {
+	for _, w := range overclaimWords {
 		if strings.Contains(all, w) {
 			t.Errorf("overclaim %q still in Studio copy", w)
 		}
