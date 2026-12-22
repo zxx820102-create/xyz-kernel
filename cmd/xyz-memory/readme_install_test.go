@@ -76,3 +76,57 @@ func TestReadmeInstallIsThreeShortSteps(t *testing.T) {
 		}
 	}
 }
+
+// PR-47 review (R02/R09): the first-screen desktop sentence must name the
+// bundles and launchers that scripts/package_desktop.py actually builds.
+// #46 adds that script; before it is in this tree the check skips.
+func TestReadmeFirstScreenDesktopFilesMatchPackageScript(t *testing.T) {
+	raw, err := os.ReadFile("../../scripts/package_desktop.py")
+	if os.IsNotExist(err) {
+		t.Skip("scripts/package_desktop.py (#46) is not in this tree yet")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(raw)
+	zipNames := []string{"XYZ-macOS-arm64.zip", "XYZ-macOS-amd64.zip", "XYZ-Windows-amd64.zip", "XYZ-Linux-amd64.zip"}
+	launchers := []string{"Start-XYZ.command", "Start-XYZ.bat", "Start-XYZ.sh", "XYZ.desktop"}
+	for _, name := range zipNames {
+		tmpl := strings.NewReplacer("-arm64.", "-{arch}.", "-amd64.", "-{arch}.").Replace(name)
+		if tmpl == name || !strings.Contains(script, tmpl) {
+			t.Errorf("scripts/package_desktop.py no longer builds %s (looked for %q)", name, tmpl)
+		}
+	}
+	for _, name := range launchers {
+		if !strings.Contains(script, name) {
+			t.Errorf("scripts/package_desktop.py no longer creates %s", name)
+		}
+	}
+	for _, doc := range []string{"../../README.zh-CN.md", "../../README.md"} {
+		raw, err := os.ReadFile(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := ""
+		for _, l := range strings.Split(string(raw), "\n") {
+			if strings.HasPrefix(l, "**给不想敲命令的普通人") {
+				first = l
+				break
+			}
+		}
+		if first == "" {
+			t.Fatalf("%s: first-screen desktop sentence not found", doc)
+		}
+		want := append(append([]string{}, zipNames...), launchers...)
+		for _, w := range want {
+			if !strings.Contains(first, w) {
+				t.Errorf("%s: first screen does not name %s", doc, w)
+			}
+		}
+		for _, bad := range []string{"即可", "Start-XYZ.exe", "Start-XYZ.app"} {
+			if strings.Contains(first, bad) {
+				t.Errorf("%s: first screen must not say %q", doc, bad)
+			}
+		}
+	}
+}

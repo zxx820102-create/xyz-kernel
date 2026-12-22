@@ -19,6 +19,8 @@
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
 
+**给不想敲命令的普通人（不用终端）**：到 [GitHub Releases](https://github.com/zxx820102-create/xyz-kernel/releases) 下载桌面打包版：Apple 芯片的 Mac 选 `XYZ-macOS-arm64.zip`，Intel 的 Mac 选 `XYZ-macOS-amd64.zip`，Windows 选 `XYZ-Windows-amd64.zip`，Linux 选 `XYZ-Linux-amd64.zip`。解压后：Mac 双击 `Start-XYZ.command`；Windows 双击 `XYZ\Start-XYZ.bat`；Linux 双击 `XYZ/XYZ.desktop`（或运行 `XYZ/Start-XYZ.sh`）。这些预发布包没有经过公证：macOS 第一次双击会被系统拦下，到「系统设置 → 隐私与安全性」点「仍要打开」；Windows 弹出 SmartScreen 时点「更多信息 → 仍要运行」。命令行安装见下方。
+
 **安装（macOS〔Apple 芯片或 Intel〕/ Linux x86_64；Linux ARM64 从 v1.0.0-alpha.5 起）**：三步，每步一行。
 
 1. 打开终端：macOS 按 ⌘＋空格，输入「终端」，回车；Linux 一般按 Ctrl＋Alt＋T。

@@ -271,7 +271,7 @@ func TestInstallShortName(t *testing.T) {
 		}
 	})
 
-	// Zack 本机：.zshrc 里有 alias xyz，~/.local/bin/xyz-memory 是认不出的别的版本 → 什么都不改。
+	// 维护者本机场景：.zshrc 里有 alias xyz，~/.local/bin/xyz-memory 是认不出的别的版本 → 什么都不改。
 	t.Run("owner machine fixture changes nothing", func(t *testing.T) {
 		home := newHome(t)
 		const zshrc = "alias xyz='bash ~/XYZ/scripts/xyz-start.sh'\n"
