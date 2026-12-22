@@ -14,7 +14,7 @@
 </div>
 
 - **给谁**：想把自己的笔记、和各家 AI 的聊天记录、想留住的话存在自己电脑上的人；也给想在它上面做工具的开发者和 AI。
-- **能做什么**：把 ChatGPT、Claude 等的导出和你自己的笔记收进一个加密库，在本机搜。用记忆室的「复制安全交接」时，只交出你勾选的那几条；接 MCP 时，AI 能搜到库里每一条，搜到的原文会发给那家 AI。
+- **能做什么**：把 ChatGPT、Claude 等的导出和你自己的笔记收进一个加密库，在本机搜。用记忆室的「复制选中的内容」时，只交出你勾选的那几条（会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额；复制给别人或 AI 前请自己再看一遍）；接 MCP 时，AI 能搜到库里每一条，搜到的原文会发给那家 AI。
 - **东西存哪、谁能看**：存在你这台电脑的一个加密文件夹里（AES-256-GCM），记忆室只在本机 `127.0.0.1` 打开。钥匙 `owner.key` 是同一台电脑上的一个文件，没有口令：能读你这个账户文件的人或程序也能打开，丢了钥匙就再也打不开，所以要备份钥匙。你让 AI 读到的那几条，会发给那家 AI 公司。
 
 现在是预发布（alpha）版：先别把它当成唯一的一份。不是医疗产品。
@@ -59,7 +59,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 | 只用各家 AI 自带的记忆 | 用 `xyz-kernel` 之后 |
 | :--- | :--- |
 | 记忆分散在 ChatGPT、Claude、DeepSeek、Kimi、通义千问、豆包、Grok、Cursor 各自的云端 | 导入后存在你电脑上的加密文件夹（`.xyze` 分卷，AES-256-GCM），钥匙是你自己的 `owner.key` 文件，断网也能搜。数据是本地文件，`.xyz` 容器格式有公开规范（[XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md)），不依赖某一家的服务才能读 |
-| 换新模型或新窗口，要重新解释自己的背景和决定 | 本地只读 **MCP 接口**，或在记忆室勾选几条、复制**脱敏交接摘录**，带到新的 AI（摘录只含你勾选的条目；MCP 能搜到库里每一条） |
+| 换新模型或新窗口，要重新解释自己的背景和决定 | 本地只读 **MCP 接口**，或在记忆室勾选几条、复制**交接摘录**，带到新的 AI（摘录只含你勾选的条目，会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额，复制前请自己再看一遍；MCP 能搜到库里每一条） |
 | 多个 Agent 改同一份代码，容易互相覆盖，或只凭感觉说“变好了” | 合并前要过 `make evidence` 回归检查和非作者复核；A/B 对照没有变好的改动不收，并留下失败记录 |
 | 可靠性只能相信厂商的说法 | `go.mod` 里没有第三方依赖；`.xyz` v2.0 有 Go、Python、Rust、浏览器四份独立的验证程序，可以自己对照 |
 
@@ -89,7 +89,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 - **记得住、找得到（`xyz-memory`）**：可以导入 ChatGPT、Claude、Claude Code、Codex 的导出和纯文本笔记，存进本地 AES-256-GCM 加密的多卷 `.xyze` 库（自动分卷，文件名形如 `vol-<UTC 时间>-<哈希>.xyze`），跨卷搜索（BM25 排序加中英模糊匹配），保留来源并去重。
 - **能自己验（`.xyz` v2.0）**：开放的容器格式，有 Go、Python、Rust（不依赖第三方 crate）和浏览器 Web Crypto 四份独立的验证程序，支持 Ed25519 签名。
-- **由你控制**：记忆室只绑本机 `127.0.0.1`，用随机令牌和 `HttpOnly` cookie 登录；可以勾选条目生成脱敏摘录或经验胶囊（自动遮蔽邮箱、本机路径和手机号）。库文件存在你的电脑上；你让 AI 读到的内容会发给那家 AI 服务。
+- **由你控制**：记忆室只绑本机 `127.0.0.1`，用随机令牌和 `HttpOnly` cookie 登录；可以勾选条目生成交接摘录或经验胶囊（会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额；复制给别人或 AI 前请自己再看一遍）。库文件存在你的电脑上；你让 AI 读到的内容会发给那家 AI 服务。
 - **改动要经过核对**：进入主干之前，要过 `make evidence` 回归检查、真实的 A/B 对照和非作者复核（见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
 
 - **为什么区分 `.xyz` 与 `.xyze`？** 两者底层是同一套 `.xyz` 胶囊格式；`.xyze`（`E` = Encrypted）在最外层加了 AES-256-GCM，并用不同的扩展名提醒你：`.xyze` 是私密文件，不要当成可以公开验证的 `.xyz` 发出去。
@@ -100,9 +100,9 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 下面是目录索引，不是能力保证；每个文件做什么、做到什么程度，以它自己的测试为准。其中多数在 `kernel/` 里，现成的 `xyz-memory` 不一定用到。
 
-- **加密与验证**：Ed25519 签名、AES-256-GCM 加密、前向保密握手（[pfs_handshake.go](kernel/pfs_handshake.go)）、两层 Merkle 树（[portable_capsule.go](kernel/portable_capsule.go)）；Python 验证程序（[verify_xyz_v2.py](verifiers/python/verify_xyz_v2.py)）、纯 Rust 验证程序（[verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs)）、浏览器 Web Crypto 验证页（[xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)）。
+- **加密与验证**：Ed25519 签名、AES-256-GCM 加密、会话密钥握手演示（[pfs_handshake.go](kernel/pfs_handshake.go)；TCP 胶囊同步不用它、走明文，只能在本机或你信任的网络里用；`xyz-memory` 的库不经过它）、两层 Merkle 树（[portable_capsule.go](kernel/portable_capsule.go)）；Python 验证程序（[verify_xyz_v2.py](verifiers/python/verify_xyz_v2.py)）、纯 Rust 验证程序（[verify_xyz_v2.rs](verifiers/rust/verify_xyz_v2.rs)）、浏览器 Web Crypto 验证页（[xyz-browser-verifier.html](verifiers/web/xyz-browser-verifier.html)）。
 - **存储与检索**：分片 mmap 预写日志与原子追加（[sharded_mmap_wal.go](kernel/sharded_mmap_wal.go)、[wal_append.go](kernel/wal_append.go)）、写入时压缩的 DAG（[compressed_dag_mesh.go](kernel/compressed_dag_mesh.go)）、布隆过滤器索引（[nano_bloom_lookup.go](kernel/nano_bloom_lookup.go)）、预测式缓存（[predictive_hebbian_cache.go](kernel/predictive_hebbian_cache.go)），以及 Git 与 `.xyz` 胶囊互转（[git_bridge.go](cmd/xyz-hyper/git_bridge.go)）。
-- **协作与同意**：写时复制的分支（[cow_agent_layer.go](kernel/cow_agent_layer.go)）、可暂停的持久化运行时（[durable_runtime.go](kernel/durable_runtime.go)）、可撤回的同意记录（[bitemporal_sovereignty.go](kernel/bitemporal_sovereignty.go)、[consent_capability.go](kernel/consent_capability.go)）、CRDT 并发互助候选（[p2p_care_offers.go](kernel/p2p_care_offers.go)）、整数最小单位分账（[care_bounty_units.go](kernel/care_bounty_units.go)）、端到端加密的私信（[sovereign_messaging.go](kernel/sovereign_messaging.go)）。
+- **协作与同意**：写时复制的分支（[cow_agent_layer.go](kernel/cow_agent_layer.go)）、可暂停的持久化运行时（[durable_runtime.go](kernel/durable_runtime.go)）、可撤回的同意记录（[bitemporal_sovereignty.go](kernel/bitemporal_sovereignty.go)、[consent_capability.go](kernel/consent_capability.go)）、CRDT 并发互助候选（[p2p_care_offers.go](kernel/p2p_care_offers.go)）、整数最小单位分账（[care_bounty_units.go](kernel/care_bounty_units.go)）、同一进程内的加密私信演示（[sovereign_messaging.go](kernel/sovereign_messaging.go)；双方的密钥在同一个进程里生成，不是两台设备之间的端到端加密）。
 - **度量与对照**：本机硬件极限读数（[limit_cone_live.go](kernel/limit_cone_live.go)）、Git 复杂度热点与时间耦合分析（[hotspot_git.go](cmd/xyz-hyper/hotspot_git.go)）、在线学习的预测模型（[jepa_world_model.go](kernel/jepa_world_model.go)）、A/B 对照（[ab_evolution.go](kernel/ab_evolution.go)）、证据检查脚本（[evidence_gate.py](scripts/evidence_gate.py)）、分层路由（[tri_spiral.go](kernel/tri_spiral.go)）。
 
 ---
@@ -176,7 +176,7 @@ go build -o bin/xyz-memory ./cmd/xyz-memory
 
 `start` 不需要任何参数。更底层的 `studio`（和 `mcp`）必须同时给 `--key 密钥文件` 与 `--dir 库目录`；`start` 用的库目录就在密钥旁边的 `vault` 文件夹里。拿不准就直接用 `start`。
 
-打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，可以用中文或英文关键词跨卷搜索，勾选几条一键复制安全交接摘录或脱敏经验胶囊。
+打开终端打印的 `http://127.0.0.1:.../?token=...` 链接，即可直接拖入 ChatGPT 或 Claude 的 `conversations.json`、`.jsonl`、`.md` 或 `.txt` 文件，自动去重并按卷加密入库，可以用中文或英文关键词跨卷搜索，勾选几条一键复制交接摘录或经验胶囊（会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额，复制前请自己再看一遍）。
 
 `xyz-memory remember "一句话"`（也可写 `add`）把这句话记进 `start` 用的同一个库，和 Studio 里打字保存走同一条路，并打印这条的 ID。把文字换成 `-` 就从标准输入读：运行 `xyz-memory remember -` 后再输入文字，按 Ctrl-D 结束（Windows 上按 Ctrl-Z 再回车）。这样文字不进命令行，也就不进 shell 历史和 `ps`；用 `echo` 或 `printf` 管道喂进去，文字仍会进历史。
 
@@ -219,7 +219,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 - **跨设备同步**：每个分卷写成一个不再改动的 `vol-<UTC>-<hash>.xyze` 文件，名字里带时间和哈希，所以把 `vault/` 放进 iCloud、Syncthing 或网盘时，不同设备写出的分卷不会同名。我们没有逐家网盘实测；两台设备同时写入时，请自己留意。
 - **一行安装**。macOS / Linux：`curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.sh | sh`；Windows：`irm https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/scripts/install.ps1 | iex`。两条都先核对 SHA-256 再装，详见 [docs/INSTALL.md](docs/INSTALL.md)。
 - **校验安装（macOS / Linux）**。运行 `bash scripts/install.sh`，校验 `SHA256SUMS.txt` 后装到 `~/.local/bin/xyz-memory`。如果那里已有一个不同的 `xyz-memory`（任何版本，包括从源码构建的新版），安装会停止、不动它；完全相同的就保持原样。用 `XYZ_INSTALL_DIR="$HOME/xyz-kernel/bin" bash scripts/install.sh` 换目录保留两份，确认要替换原文件再用 `bash scripts/install.sh --force`（仅限普通文件），原文件会先留成 `xyz-memory.bak-<UTC 时间>`。安装完成后，按提示里的完整路径启动新程序。安装器还会建短名 `xyz`（指向 `xyz-memory` 的链接，同一个程序）。它不会覆盖已有文件（`ln -s` 不加 `-f`），PATH 里已有 `xyz`（含指向不存在之处的链接）就不建。在常见 shell 配置里看到 `xyz` 的 alias、函数或缩写也不建；这一步只是顺手提示，可能认不全，认漏了也无害：交互 shell 里 alias 和函数本来就压过 PATH 里的程序。打 `xyz` 跑的不是它时，删掉那个链接、继续打 `xyz-memory` 即可。建短名这一步不改你的 shell 配置；只有安装目录不在 PATH 时，安装器才会往一个配置文件末尾追加两行 PATH（先备份、写明怎么撤回，设 `XYZ_NO_MODIFY_PATH=1` 就不动）。脚本和 MCP 配置请继续写 `xyz-memory`。
-- **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory start`，勾选你愿意分享的几条记忆，点一下**「复制安全交接摘录」**或**「提炼脱敏经验胶囊」**，粘贴过去即可。粘贴后，那段文字就在那家 AI 服务那里了。
+- **网页版与移动端 AI**（ChatGPT、DeepSeek、Kimi、通义千问 Qwen、豆包、智谱 GLM、Gemini、Grok、Claude 网页版、Perplexity、Muse 等）：打开 `xyz-memory start`，勾选你愿意分享的几条记忆，点一下**「复制选中的内容」**或**「复制成经验摘要」**，粘贴过去即可；文字会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额，粘贴前请自己再看一遍。粘贴后，那段文字就在那家 AI 服务那里了。
 - **AI 爬虫与多智能体入口**：详见 [llms.txt](llms.txt) 与 [AGENTS.md](AGENTS.md)。
 
 ---

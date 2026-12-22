@@ -42,6 +42,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   import-folder --dir DIR --from SRC [--source TAG]   batch-import local folder into vol-*.xyze (source is recognised from the content; TAG is optional)
   stats-dir --dir DIR            print total volumes and records across vol-*.xyze
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
+  compact --dir DIR [--archive-dir DIR] [--apply]  merge vol-*.xyze (dry-run by default; --apply archives originals, never deletes; future forget does not modify archived copies)
   suitcase pack --dir DIR --out FILE.zip          pack verified volumes & forget receipts (never includes key)
   suitcase restore --in FILE.zip --dir DIR [--s1 A --s2 B]  verify & restore into an empty dir (--s1/--s2 also recovers key)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
@@ -90,6 +91,7 @@ var commandFlags = map[string][]string{
 	"import-folder": {"--key", "--dir", "--from", "--source"},
 	"stats-dir":     {"--key", "--dir"},
 	"scan-garbled":  {"--key", "--dir"},
+	"compact":       {"--key", "--dir", "--archive-dir", "--apply"},
 	"suitcase":      {"--key", "--dir", "--out", "--in", "--s1", "--s2"},
 	"studio":        {"--key", "--dir"},
 	"start":         {},
@@ -293,6 +295,8 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 		return runStatsDir(vaultRef{key: o.key, dir: o.dir}, key, out)
 	case "scan-garbled":
 		return runScanGarbled(o.dir, key, out)
+	case "compact":
+		return runCompactWithKey(o, key, out)
 	case "studio":
 		return serveStudioAt(o.dir, key, o.listen, o.fixedPort, out, false)
 	case "mcp":

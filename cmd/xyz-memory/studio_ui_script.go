@@ -17,6 +17,12 @@ const I18N = {
     betaFirst: '先读上面的内测说明，点「我知道这是内测」，才能存。',
     betaOk: '好的，现在可以存了。内测说明会一直留在上面。',
     more: '更多（给懂电脑的人）',
+    stopBtn: '安全关闭',
+    stopTitle: '安全关闭本机记忆室：正在写的东西会先写完',
+    stopped: '已关闭',
+    stopConfirm: '要关闭本机记忆室吗？正在导入的会先写完再关。关了以后，这个页面就打不开了，要重新启动才能再用。',
+    stopFail: '没关成：',
+    stopNoReply: '没连上本机记忆室，不确定有没有关掉。请回到启动它的地方看一眼。',
     connectAI: '连接我的 AI',
     connectAITitle: '接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
     copyAICfg: '复制 MCP 配置 JSON',
@@ -70,6 +76,27 @@ const I18N = {
     search: '搜索',
     all: '全部',
     empty: '暂无匹配记录。',
+    sampleBtn: '用一句示例',
+    sampleText: '今天很累，但我还是温柔地走完了这一天。',
+    trustBtn: '🛡 现场验真',
+    trustTitle: '现场验真',
+    trustClose: '关闭',
+    trustRecheck: '重新验真',
+    trustChecking: '正在用本机钥匙逐卷打开核对…',
+    trustOK: '✅ 每一卷都能用这把钥匙完整打开，内容哈希对得上',
+    trustFail: (n, names) => '⚠️ 有 ' + n + ' 卷打不开：' + names + '。先别再写入，先把这个目录整个备份一份。',
+    trustNoRead: '⚠️ 没能读到记忆目录。先别再写入，先看看目录还在不在。',
+    trustLocal: '本机：Studio 只在本机回环地址上开，不往外发。',
+    trustNotLocal: '⚠️ 这个 Studio 没有只开在本机，请先关掉，再用默认方式重新打开。',
+    trustMcpNote: '你若把 MCP 接给某个 AI，它搜到的内容会交给那家服务。',
+    trustCipher: c => '算法：' + c,
+    trustVols: (a, b) => '能打开的卷：' + a + ' / ' + b,
+    trustRecs: n => '记忆：' + n + ' 条',
+    trustRecsUnknown: '记忆条数：这次没数成（有卷打不开）',
+    trustStatsErr: '⚠️ 每一卷都打得开，但有记录在两卷里对不上，这次没数成。先别再写入，先把这个目录整个备份一份。',
+    trustRecsConflict: '记忆条数：这次没数成（有记录两份对不上）',
+    trustAt: t => '核对时刻：' + t,
+    trustErr: e => '现场验真暂时不可用：' + e,
     emptyFirst: '这里还什么都没有：在上面写一句，点「存到这台电脑里」（也可以按 Cmd/Ctrl+Enter）。',
     copy: '复制选中的内容',
     wisdom: '复制成经验摘要',
@@ -103,6 +130,12 @@ const I18N = {
     betaFirst: 'Read the beta note above and press "I understand this is a beta" before saving.',
     betaOk: 'OK, you can save now. The beta note stays at the top.',
     more: 'More (for tech-savvy helpers)',
+    stopBtn: 'Stop',
+    stopTitle: 'Stop Studio safely: anything being written is finished first',
+    stopped: 'Stopped',
+    stopConfirm: 'Stop Studio? An import that is running is finished first. After that this page stops working until you start Studio again.',
+    stopFail: 'Not stopped: ',
+    stopNoReply: 'Could not reach Studio, so it is not certain it stopped. Please look at the place where you started it.',
     connectAI: 'Connect My AI',
     connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
     copyAICfg: 'Copy MCP Config JSON',
@@ -156,6 +189,27 @@ const I18N = {
     search: 'Search',
     all: 'All',
     empty: 'No matching records.',
+    sampleBtn: 'Use an example',
+    sampleText: 'Today was tiring, but I got through it gently.',
+    trustBtn: '🛡 Check now',
+    trustTitle: 'Check on this computer',
+    trustClose: 'Close',
+    trustRecheck: 'Check again',
+    trustChecking: 'Opening every volume with your key on this computer…',
+    trustOK: '✅ Every volume opens fully with this key and its content hashes match',
+    trustFail: (n, names) => '⚠️ ' + n + ' volume(s) will not open: ' + names + '. Do not write more yet; back up this whole folder first.',
+    trustNoRead: '⚠️ Could not read the memory folder. Do not write more yet; check that the folder is still there.',
+    trustLocal: 'Local: Studio listens on this computer\'s loopback address only and sends nothing out.',
+    trustNotLocal: '⚠️ This Studio is not limited to this computer. Close it and reopen it the default way.',
+    trustMcpNote: 'If you connect an AI through MCP, what it searches is handed to that service.',
+    trustCipher: c => 'Cipher: ' + c,
+    trustVols: (a, b) => 'Volumes that open: ' + a + ' / ' + b,
+    trustRecs: n => 'Memories: ' + n,
+    trustRecsUnknown: 'Memory count: not counted this time (a volume will not open)',
+    trustStatsErr: '⚠️ Every volume opens, but a record differs between two volumes, so nothing was counted. Do not write more yet; back up this whole folder first.',
+    trustRecsConflict: 'Memory count: not counted this time (a record differs between two volumes)',
+    trustAt: t => 'Checked at: ' + t,
+    trustErr: e => 'Check unavailable for now: ' + e,
     emptyFirst: 'Nothing here yet: write something above and press "Save on this computer" (or Cmd/Ctrl+Enter).',
     copy: 'Copy selected',
     wisdom: 'Copy as lesson summary',
@@ -186,6 +240,7 @@ let lang = (function() {
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
 let activeSrc = '', aroundId = '', selected = new Set(), forgetVersion = 0;
+let studioStopped = false; // set once the server confirmed it is stopping
 let betaAck = false; // page memory only: asked again every time the page opens (RED P0-2)
 const $ = id => document.getElementById(id);
 const T = () => I18N[lang];
@@ -200,6 +255,8 @@ function applyLang() {
   $('tBeta').textContent = t.beta;
   $('betaAckBtn').textContent = t.betaAck;
   $('moreBtn').textContent = t.more;
+  $('stopStudioBtn').textContent = studioStopped ? t.stopped : t.stopBtn;
+  $('stopStudioBtn').title = t.stopTitle;
   $('tSub').textContent = t.sub;
   $('connectAIBtn').textContent = t.connectAI;
   $('tConnectAI').textContent = t.connectAITitle;
