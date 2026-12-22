@@ -31,10 +31,19 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 ### Workflow
 1. Fork or create a feature branch from `main` (do not force-push `main`).
 2. Keep the shared kernel code OS-agnostic and free of external dependencies (`go.mod` stays pure Go stdlib).
-3. Protect privacy: configure a GitHub noreply commit email (`git config user.email "<id>+<user>@users.noreply.github.com"`) and never commit local machine paths, private data, secrets, or compiled binaries.
+3. Protect privacy: configure a GitHub noreply commit email (`git config user.email "<id>+<user>@users.noreply.github.com"`) and never commit local machine paths, private data, secrets, or compiled binaries. Commit metadata (author, email, message) is public and permanent once pushed, so check it before you push: `bash scripts/privacy_scan.sh --range origin/main..HEAD` (also run by `make privacy` and the `privacy` CI job).
 4. Before choosing where to refactor, inspect live signals with `xyz-hyper evolve` (live Limit-Cone & Pareto compass) and `xyz-hyper hotspot` (noise-filtered complexity × churn & temporal coupling).
 5. Run `make ci-local` (or `make verify-all` + `make fuzz`) locally before opening a Pull Request.
 6. Independent non-author review is required before merging.
+
+### Private word list (for maintainers)
+The `privacy` CI job can also look for private words (people's names, family terms) that must never appear in a public repository. The list itself must never be committed: it lives only in an Actions secret.
+1. Write the list to a local file **outside** the repository, one word per line (lines starting with `#` and blank lines are ignored).
+2. In the repository on GitHub: Settings → Secrets and variables → Actions → New repository secret. Name it `PRIVACY_WORDS`, paste the file content as the value, save.
+3. Re-run the `privacy` job. The log should no longer show "私词检查未启用：未设私词表".
+4. To check locally before pushing: `PRIVACY_WORDS_FILE=/path/outside/the/repo/words.txt bash scripts/privacy_scan.sh --tree --range origin/main..HEAD`.
+
+Until the secret exists the job still passes, but it prints "私词检查未启用：未设私词表" in the log and the job summary, so a green check does not mean names were checked. Fork PRs cannot read secrets, so they always show that line. Edit the secret on GitHub only; never paste the words into an issue, PR, commit or workflow file.
 
 ### Code Quality Gates
 - `xyz-hyper doctor --all` and `xyz-hyper gate` must report **0 findings** across the entire repo (no function CC >= 18, no file > 450 lines, 0 external deps, 0 leaks).
