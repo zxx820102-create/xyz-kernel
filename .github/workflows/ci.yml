@@ -57,6 +57,10 @@ jobs:
           XYZ_REGRESSION_BASE: ${{ github.event.pull_request.base.sha }}
         run: make evidence
 
+      - name: Four-step binary check test (builds xyz-memory, needs a pseudo-terminal)
+        if: runner.os != 'Windows'
+        run: python3 -I -S scripts/test_release_turtle_check.py
+
       - name: Chain golden (synthetic TSV only, Go standard library)
         run: go test -count=1 ./kernel/chain ./cmd/xyz-hyper -run '^TestChain'
 
@@ -77,6 +81,10 @@ jobs:
           go test -race -count=1 -timeout 10m -cover ./... 2>&1 | tee bin/xyz-kernel-cov.out
           python3 scripts/covcheck.py bin/xyz-kernel-cov.out coverage.baseline
 
+      - name: Desktop bundle packaging tests (launcher targets exist in each zip)
+        shell: bash
+        run: python3 -I -S scripts/test_package_desktop.py
+
       - name: Dead-code ratchet (unreachable functions may only shrink; SKIP if Go proxy unavailable)
         if: runner.os == 'Linux'
         shell: bash
@@ -85,6 +93,10 @@ jobs:
       - name: Run full test suite (Windows)
         if: runner.os == 'Windows'
         run: go test -count=1 -timeout 10m ./...
+
+      - name: Five-adversaries real-binary check (all OS)
+        shell: bash
+        run: python3 -IB scripts/test_five_adversaries_check.py
 
       - name: Cross-compile check (Linux + Windows + macOS + WASM)
         if: runner.os == 'Linux'
