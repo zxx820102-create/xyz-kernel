@@ -287,7 +287,11 @@ func scoreBM25Record(q string, qToks, expQ map[string]bool, id string, text stri
 	for _, t := range hit {
 		df := float64(snap.docFreq[t])
 		idf := math.Log(1 + (nDocs-df+0.5)/(df+0.5))
-		sum += idf * ((k1 + 1) / (1 + denomNorm))
+		w := 1.0
+		if !qToks[t] {
+			w = conceptHitWeight // 概念扩展来的命中，比正文直接出现查询词的命中轻
+		}
+		sum += w * idf * ((k1 + 1) / (1 + denomNorm))
 	}
 	if sum <= 0 {
 		return 0
