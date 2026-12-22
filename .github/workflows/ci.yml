@@ -135,3 +135,7 @@ jobs:
           "./bin/xyz-verify-rust${EXT}" bin/ci-kernel-v2.xyz
           python3 -B verifiers/tamper_parity.py
           python3 -B scripts/test_friction_card.py
+
+      - name: Memory-survival cartridge (pack, Go + Python verify, chain check, README commands)
+        shell: bash
+        run: python3 -I -S scripts/test_living_cartridge.py
