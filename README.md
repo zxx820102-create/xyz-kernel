@@ -82,7 +82,7 @@ Developer details start below. 开发者细节从这里往下。
 <!-- cosmos-status:begin -->
 ## Tracing 13.8 billion years
 
-Reading as of 2026-12-22 02:46:53 UTC+8 (it does not update itself): 2349/3192 steps reachable (73.6%) · 325 weak components · Human steps A 37/67 · B 48/67 · Version e63be1156909
+Reading as of 2026-12-22 14:56:58 UTC+8 (it does not update itself): 2349/3192 steps reachable (73.6%) · 325 weak components · Human steps A 44/69 · B 54/69 · Version e63be1156909
 
 The percentage only measures connectivity, not how much is understood or proven. Some paths still need review. Maintainers refresh it with `make cosmos-status` ([steps](kernel/chain/README.md#cosmos-status)).
 
