@@ -32,14 +32,14 @@ func TestConverters(t *testing.T) {
 		t.Fatalf("unexpected vault atom (aligned to vaultSearchItem, no fabricated defaults): %+v", v)
 	}
 	small := FromWisdomCapsule(SpiralCapsule{
-		ID: "cap1", Tier: "small-xyz", Domain: "healing", AuthorID: "zack",
+		ID: "cap1", Tier: "small-xyz", Domain: "healing", AuthorID: "user-a",
 		Problem: "静默假成功", Method: "终态回滚+轻提示", Counterexample: "200响应不应回滚",
 	})
 	if small.Validate() != nil || small.BondStrength() != "弱键" || small.Consent != nil {
 		t.Fatalf("unexpected small capsule atom: %+v bond=%s", small, small.BondStrength())
 	}
 	med := FromWisdomCapsule(SpiralCapsule{
-		ID: "cap1", Tier: "medium-xyz", Domain: "healing", AuthorID: "zack",
+		ID: "cap1", Tier: "medium-xyz", Domain: "healing", AuthorID: "user-a",
 		Problem: "静默假成功", Method: "终态回滚+轻提示", Counterexample: "200响应不应回滚",
 		VerifiedBy: "peer-rev", ABGainPct: 14.5,
 	})

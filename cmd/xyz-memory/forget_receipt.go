@@ -150,7 +150,7 @@ func readForgetReceipts(dir string, key [32]byte) ([]forgetReceipt, error) {
 }
 
 // errReceiptUnreadable pauses a forget that keeps a receipt. --no-receipt does not read it.
-// 候选措辞，待 Zack 定。
+// Candidate user-facing wording.
 var errReceiptUnreadable = errors.New("删除回执（forget-receipts.xyze）读不出来，所以带回执的 forget 先不做，什么都没改。要继续删：在同一条命令后面加 --no-receipt（不留回执，也不碰原来的回执）。 / The deletion receipt (forget-receipts.xyze) cannot be read, so forget with a receipt is paused and nothing changed. To go on deleting, run the same command with --no-receipt (no receipt is kept, and the old one is not touched).")
 
 func stageForgetReceipt(dir, stage string, key [32]byte, id string) error {
