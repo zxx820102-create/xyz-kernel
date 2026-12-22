@@ -42,6 +42,9 @@ var conceptCorpus = []string{
 	"把猫带走了",
 	"下个月搬家到杭州",
 	"Mac 进入睡眠模式后唤醒失败",
+	"最近感觉人生卡住了，什么都不想做",
+	"I feel stuck in my life lately",
+	"承诺他明年一起旅行",
 }
 
 func conceptVault(t *testing.T, texts []string) (string, [32]byte) {
@@ -129,6 +132,10 @@ func TestHumanConceptRecallTrueHitsAndNoStrays(t *testing.T) {
 		// 「睡眠」是电脑睡眠模式与日常睡眠两义词：不进失眠组（r3）
 		{"poly_sleepmode", "睡眠模式", nil, []string{"昨晚失眠到凌晨三点，记录一下呼吸节律", "最近总是睡不着，试着写下担忧"}},
 		{"poly_sleepmode_rev", "失眠", nil, []string{"Mac 进入睡眠模式后唤醒失败"}},
+		// 「卡住/stuck」日常也指人生卡住、「决策/decision」会带出私人承诺：都不进组（r4）
+		{"poly_stuck_cn", "报错", nil, []string{"最近感觉人生卡住了，什么都不想做", "I feel stuck in my life lately"}},
+		{"poly_stuck_en", "error", nil, []string{"最近感觉人生卡住了，什么都不想做", "I feel stuck in my life lately"}},
+		{"poly_decisiontree", "决策树", nil, []string{"承诺他明年一起旅行"}},
 		// 反例三：工作里的「压力测试」不能带出私人情绪日记，反过来也不行
 		{"stress_cn", "压力测试", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
 		{"stress_en", "stress test", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},

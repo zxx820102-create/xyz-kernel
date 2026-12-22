@@ -26,15 +26,15 @@ var bilingualConceptGroups = [][]string{
 	{"家庭", "家人", "健康", "生活", "family", "home", "health", "life"},
 	{"学习", "研究", "论文", "知识", "study", "learn", "research", "paper"},
 	{"同步", "云盘", "设备", "共享", "换电脑", "sync", "cloud", "device", "share", "portable"},
-	// 下面几组只放含义单一的词。rest/commit/time/work/love/stress/sleep/睡眠/promise/crash、压力/时间/工作/项目/选择/朋友，
-	// 以及 搬家/带走 都是一词多义或太常用（REST API、git commit、压力测试、time.sleep、电脑睡眠模式、JS Promise、car crash、搬家具/带走猫），
+	// 下面几组只放含义单一的词。rest/commit/time/work/love/stress/sleep/睡眠/promise/crash/卡住/stuck/决策/decision、压力/时间/工作/项目/选择/朋友，
+	// 以及 搬家/带走 都是一词多义或太常用（REST API、git commit、压力测试、time.sleep、电脑睡眠模式、JS Promise、car crash、搬家具/带走猫、人生卡住了、decision tree），
 	// 放进来会把不相干的句子、甚至私人情绪日记带出来，所以不收。
 	{"失眠", "睡不着", "熬夜", "sleepless", "insomnia"},
 	{"焦虑", "难过", "低谷", "孤独", "害怕", "anxiety", "anxious", "sad", "lonely"},
 	{"温暖", "感恩", "陪伴", "warmth", "gratitude", "grateful"},
-	{"决定", "约定", "承诺", "决策", "decision"},
+	{"决定", "约定", "承诺"},
 	{"交接", "接续", "接力", "传承", "handoff", "lineage"},
-	{"卡住", "报错", "打不开", "闪退", "stuck", "error"},
+	{"报错", "打不开", "闪退", "error"},
 }
 
 // conceptHitWeight: 靠概念扩展命中的词，权重低于正文里直接出现查询词的命中。
