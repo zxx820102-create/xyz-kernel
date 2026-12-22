@@ -45,6 +45,8 @@ var conceptCorpus = []string{
 	"最近感觉人生卡住了，什么都不想做",
 	"I feel stuck in my life lately",
 	"承诺他明年一起旅行",
+	"决策树模型 decision tree 调参",
+	"凌晨流量低谷时段发布新版本",
 }
 
 func conceptVault(t *testing.T, texts []string) (string, [32]byte) {
@@ -132,10 +134,18 @@ func TestHumanConceptRecallTrueHitsAndNoStrays(t *testing.T) {
 		// 「睡眠」是电脑睡眠模式与日常睡眠两义词：不进失眠组（r3）
 		{"poly_sleepmode", "睡眠模式", nil, []string{"昨晚失眠到凌晨三点，记录一下呼吸节律", "最近总是睡不着，试着写下担忧"}},
 		{"poly_sleepmode_rev", "失眠", nil, []string{"Mac 进入睡眠模式后唤醒失败"}},
-		// 「卡住/stuck」日常也指人生卡住、「决策/decision」会带出私人承诺：都不进组（r4）
+		// 「卡住/stuck」是程序卡住与人生卡住两义词：搜报错不能带出私人低落日记，搜心情也不能带出报错记录（r4）
 		{"poly_stuck_cn", "报错", nil, []string{"最近感觉人生卡住了，什么都不想做", "I feel stuck in my life lately"}},
 		{"poly_stuck_en", "error", nil, []string{"最近感觉人生卡住了，什么都不想做", "I feel stuck in my life lately"}},
-		{"poly_decisiontree", "决策树", nil, []string{"承诺他明年一起旅行"}},
+		{"poly_stuck_cn_rev", "人生卡住了", nil, []string{"应用闪退", "双击安装包报错，已改成 Start-XYZ.command"}},
+		{"poly_stuck_en_rev", "stuck in my life", nil, []string{"应用闪退", "双击安装包报错，已改成 Start-XYZ.command"}},
+		// 「决策/decision」会经决策树（decision tree）带出私人的承诺，反过来也不行（r4）
+		{"poly_decisiontree_cn", "决策树", nil, []string{"承诺他明年一起旅行"}},
+		{"poly_decisiontree_en", "decision tree", nil, []string{"承诺他明年一起旅行"}},
+		{"poly_decisiontree_rev", "承诺", nil, []string{"决策树模型 decision tree 调参"}},
+		// 「低谷」是流量低谷、低谷电价与人生低谷两义词：不进情绪组（同 r4 的标准）
+		{"poly_trough", "流量低谷", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
+		{"poly_trough_rev", "难过", nil, []string{"凌晨流量低谷时段发布新版本"}},
 		// 反例三：工作里的「压力测试」不能带出私人情绪日记，反过来也不行
 		{"stress_cn", "压力测试", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
 		{"stress_en", "stress test", nil, []string{"那晚很孤独，一个人哭了", "lonely night, felt sad"}},
