@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -186,5 +187,40 @@ func TestHandleStudioMCPConfigGuideModeAndBackwardCompat(t *testing.T) {
 	}
 	if _, ok := otherCfg["privacy_note"]; ok {
 		t.Fatalf("?format=xxx must not return the guide payload")
+	}
+}
+
+// The expected text is written by hand, not built with tomlString or codexAddArg,
+// so a dropped --key/--dir, a lost quote or a wrong server name turns this red.
+func TestCodexGuideTextAndMergeAdvice(t *testing.T) {
+	got := codexGuideForConfig(map[string]any{
+		"command": "/A B/xyz-memory",
+		"args":    []string{"mcp", "--key", "/it's/owner.key", "--dir", "/it's/vault"},
+		"env":     map[string]string{"XYZ_MCP_AUDIT_LOG": `C:\a "b"`},
+	})
+	add := `codex mcp add xyz-memory --env 'XYZ_MCP_AUDIT_LOG=C:\a "b"' -- '/A B/xyz-memory' mcp --key '/it'\''s/owner.key' --dir '/it'\''s/vault'`
+	if runtime.GOOS == "windows" {
+		add = `codex mcp add xyz-memory --env "XYZ_MCP_AUDIT_LOG=C:\a ""b""" -- "/A B/xyz-memory" mcp --key "/it's/owner.key" --dir "/it's/vault"`
+	}
+	toml := `[mcp_servers.xyz-memory]
+command = "/A B/xyz-memory"
+args = ["mcp", "--key", "/it's/owner.key", "--dir", "/it's/vault"]
+
+[mcp_servers.xyz-memory.env]
+XYZ_MCP_AUDIT_LOG = "C:\\a \"b\""`
+	if got["add_command"] != add || got["config_toml"] != toml {
+		t.Errorf("codex text:\n%s\n%s\nwant:\n%s\n%s", got["add_command"], got["config_toml"], add, toml)
+	}
+	for _, c := range buildMCPConnectGuide("/x", t.TempDir())["clients"].([]mcpClientGuide) {
+		steps, only := strings.Join(c.Steps, "\n"), `只把 "xyz-memory"`
+		if c.Client == "Codex" {
+			only = "只加 [mcp_servers.xyz-memory]"
+		}
+		if !strings.Contains(steps, only) || !strings.Contains(steps, "改前先复制一份旧文件") || strings.Contains(steps, "点击复制") {
+			t.Errorf("%s: steps must say to add only this entry and keep a copy first: %s", c.Client, steps)
+		}
+		if (c.Client == "Windsurf" || c.Client == "Antigravity") && strings.Contains(steps, " mcp.json") {
+			t.Errorf("%s reads mcp_config.json, not mcp.json: %s", c.Client, steps)
+		}
 	}
 }
