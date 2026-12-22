@@ -25,8 +25,46 @@ var bilingualConceptGroups = [][]string{
 	{"钥匙", "密钥", "恢复", "口令", "key", "keys", "recovery", "password"},
 	{"家庭", "家人", "健康", "生活", "family", "home", "health", "life"},
 	{"学习", "研究", "论文", "知识", "study", "learn", "research", "paper"},
-	{"同步", "云盘", "设备", "共享", "sync", "cloud", "device", "share"},
+	{"同步", "云盘", "设备", "共享", "换电脑", "sync", "cloud", "device", "share", "portable"},
+	// 下面几组只放含义单一的词。rest/commit/time/work/love/stress/sleep/睡眠/promise/crash、压力/时间/工作/项目/选择/朋友，
+	// 以及 搬家/带走 都是一词多义或太常用（REST API、git commit、压力测试、time.sleep、电脑睡眠模式、JS Promise、car crash、搬家具/带走猫），
+	// 卡住/stuck（程序卡住、人生卡住）、决策/decision（决策树 decision tree）、低谷（流量低谷、人生低谷）也一样，
+	// 放进来会把不相干的句子、甚至私人情绪日记带出来，所以不收。
+	{"失眠", "睡不着", "熬夜", "sleepless", "insomnia"},
+	{"焦虑", "难过", "孤独", "害怕", "anxiety", "anxious", "sad", "lonely"},
+	{"温暖", "感恩", "陪伴", "warmth", "gratitude", "grateful"},
+	{"决定", "约定", "承诺"},
+	{"交接", "接续", "接力", "传承", "handoff", "lineage"},
+	{"报错", "打不开", "闪退", "error"},
 }
+
+// conceptHitWeight: 靠概念扩展命中的词，权重低于正文里直接出现查询词的命中。
+const conceptHitWeight = 0.5
+
+// conceptPhrases: 概念组里三个字以上的纯汉字词（睡不着、打不开、换电脑）。正文是按二字片段切的，
+// 这些词要整串连着出现才算一个词，所以 tokenizeLocal 在汉字段里看到整串时单独记一个词。
+var conceptPhrases = func() []string {
+	var out []string
+	for _, g := range bilingualConceptGroups {
+		for _, term := range g {
+			rs := []rune(term)
+			if len(rs) < 3 {
+				continue
+			}
+			han := true
+			for _, r := range rs {
+				if !unicode.Is(unicode.Han, r) {
+					han = false
+					break
+				}
+			}
+			if han {
+				out = append(out, term)
+			}
+		}
+	}
+	return out
+}()
 
 func tokenizeLocal(s string) map[string]bool {
 	out := map[string]bool{}
@@ -46,6 +84,14 @@ func tokenizeLocal(s string) map[string]bool {
 			}
 			if i+1 < len(cjk) {
 				out[string(cjk[i:i+2])] = true
+			}
+		}
+		if len(cjk) >= 3 {
+			run := string(cjk)
+			for _, p := range conceptPhrases {
+				if strings.Contains(run, p) {
+					out[p] = true
+				}
 			}
 		}
 		cjk = cjk[:0]
@@ -69,6 +115,11 @@ func tokenizeLocal(s string) map[string]bool {
 	return out
 }
 
+// tokenSetMatchesTerm 只认整词：term 本身是一个词（二字汉字、英文词、或 conceptPhrases 里的整串）才算。
+func tokenSetMatchesTerm(toks map[string]bool, term string) bool {
+	return toks[term]
+}
+
 func expandConceptTokens(toks map[string]bool) map[string]bool {
 	expanded := make(map[string]bool, len(toks)+8)
 	for t := range toks {
@@ -77,7 +128,7 @@ func expandConceptTokens(toks map[string]bool) map[string]bool {
 	for _, grp := range bilingualConceptGroups {
 		matched := false
 		for _, term := range grp {
-			if toks[term] {
+			if tokenSetMatchesTerm(toks, term) {
 				matched = true
 				break
 			}
@@ -108,16 +159,21 @@ func scoreFuzzyMatch(query, text string) float64 {
 	}
 	expQ := expandConceptTokens(qToks)
 	docToks := tokenizeLocal(lowerText)
-	hits := 0
+	hits := 0.0
 	for t := range docToks {
-		if expQ[t] {
+		if !expQ[t] {
+			continue
+		}
+		if qToks[t] {
 			hits++
+		} else {
+			hits += conceptHitWeight
 		}
 	}
 	if hits == 0 {
 		return 0
 	}
-	score := float64(hits) / float64(len(qToks))
+	score := hits / float64(len(qToks))
 	if score > 1.0 {
 		score = 1.0
 	}
