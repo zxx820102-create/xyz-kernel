@@ -71,7 +71,7 @@ func handleStudioRoot(token string) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(studioHTML))
+		_, _ = w.Write([]byte(strings.Replace(studioHTML, "</body>", studioTrustWelcomeHTML+"</body>", 1)))
 	}
 }
 
@@ -318,6 +318,7 @@ func newStudioHandler(dir string, key [32]byte, token string, onStop ...func()) 
 	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
 	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token, resolvedExecutable(os.Executable)))
 	mux.HandleFunc("/api/efficiency", handleStudioEfficiency(dir, key, token))
+	mux.HandleFunc("/api/trust", handleStudioTrust(&mu, dir, key, token))
 	mux.HandleFunc("/api/shutdown", handleStudioShutdown(token, stopFn))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !validStudioHost(r.Host) {
