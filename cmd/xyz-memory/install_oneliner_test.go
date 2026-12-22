@@ -56,7 +56,9 @@ func TestInstallOneLiner(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, shell)
 		cmd.Stdin = strings.NewReader(string(script))
-		cmd.Env = append([]string{"HOME=" + home, "TMPDIR=" + root, "SHELL=/bin/zsh", "PATH=" + os.Getenv("PATH"),
+		// UTF-8 locale on purpose: bash 3.2 (/bin/sh on macOS) reads an unbraced
+		// variable right before a CJK mark as part of the name, and set -u then aborts.
+		cmd.Env = append([]string{"HOME=" + home, "TMPDIR=" + root, "SHELL=/bin/zsh", "LC_ALL=en_US.UTF-8", "PATH=" + os.Getenv("PATH"),
 			"XYZ_API_URL=file://" + filepath.Join(root, "releases.json")}, env...)
 		out, err := cmd.CombinedOutput()
 		if ctx.Err() != nil {
