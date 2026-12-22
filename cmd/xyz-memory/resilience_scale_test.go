@@ -39,7 +39,7 @@ func TestCrashDebrisIgnoredAndVaultStaysHealthy(t *testing.T) {
 	}
 
 	// Plant simulated sudden-power-loss debris in the vault directory.
-	if err := os.WriteFile(filepath.Join(dir, ".vol-20261221T150000Z-partial.xyze.tmp"), []byte("half-written"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".vol-20261221T150000Z-partial.xyze.tmp"), []byte("half-written"), 0o600); err != nil { // antibody-ok: deliberate crash debris; the vault itself is written by ingestRecords
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".xyz-tmp-99999"), []byte{0x00, 0xff}, 0o600); err != nil {
@@ -175,10 +175,10 @@ func TestScale10KRecordsFastOfflineSearchAndRecencyOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := seal(filepath.Join(dir, "vol-20250101T000000Z-11111111.xyze"), key, oldRaw); err != nil {
+	if err := seal(formatConflictFreeVolumeName(dir, oldRaw, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)), key, oldRaw); err != nil {
 		t.Fatal(err)
 	}
-	if err := seal(filepath.Join(dir, "vol-20261221T150000Z-22222222.xyze"), key, newRaw); err != nil {
+	if err := seal(formatConflictFreeVolumeName(dir, newRaw, time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)), key, newRaw); err != nil {
 		t.Fatal(err)
 	}
 
