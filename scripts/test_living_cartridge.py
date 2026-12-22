@@ -110,6 +110,8 @@ class LivingCartridgeTests(unittest.TestCase):
             r = run(argv, cwd=REPO_ROOT)
             self.assertEqual(r.returncode, 0, cmd + "\n" + r.stdout + r.stderr)
             outputs[cmd] = r.stdout
+            if "chain path" in cmd:
+                self.assertEqual(json.loads(r.stdout)["Status"], "可达", "the README command must reach its target: " + cmd)
         self.assertTrue(any("chain path" in c for c in outputs), "README should show a chain command")
 
 
