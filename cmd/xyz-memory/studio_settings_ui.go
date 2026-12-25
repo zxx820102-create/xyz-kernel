@@ -95,12 +95,16 @@ const studioScriptSettings = `const SETTINGS = {
 const S = () => SETTINGS[lang];
 let nudgeOff = false; // 以后再说: until the page is opened again
 
-function showSettings(open) {
+// The browser's Back button leaves the settings, not the program.
+function showSettings(open, back) {
+  if (open && $('settings').hidden) history.pushState({ settings: true }, '');
+  else if (!open && !$('settings').hidden && !back) { history.back(); return; } // popstate closes it
   $('moreBtn').setAttribute('aria-expanded', String(open));
   $('moreBtn').textContent = open ? S().back : T().more;
   $('settings').hidden = !open; $('room').hidden = open;
   scrollTo(0, 0);
 }
+window.onpopstate = () => showSettings(false, true);
 function openSetting(id) {
   showSettings(true);
   $(id).open = true;
@@ -211,10 +215,10 @@ async function askIcon(action) {
 }
 $('iconBtn').onclick = () => askIcon(iconInfo.state === 'absent' ? 'add' : 'remove');
 $('stopStudioBtn').onclick = async () => {
-  if (!await ask((unsaved() ? T().stopDraft : '') + (iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm, T().stopBtn, unsaved())) return;
+  if (!await ask((unsaved() && !boxIsKept ? T().stopDraft : '') + (iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm, T().stopBtn, unsaved())) return;
   const b = $('stopStudioBtn');
   b.disabled = true;
-  const say = s => { showSettings(false); $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };
+  const say = s => { showSettings(false, true); $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };
   let r;
   try {
     r = await fetch('/api/shutdown', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });

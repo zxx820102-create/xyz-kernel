@@ -51,6 +51,7 @@ const asked = () => $('note').value.trim();
 const sentence = s => s.length >= 8;
 const unsaved = () => sentence(asked());
 let total = 0, searchSeq = 0, listAll = false;
+let boxIsKept = false; // what the box holds is an entry already, word for word
 
 async function doSearch() {
   const version = forgetVersion, seq = ++searchSeq, q = asked().slice(0, 200);
@@ -72,6 +73,7 @@ async function doSearch() {
   total = d.total;
   $('hero').hidden = $('firstRun').hidden = total > 0;
   $('found').hidden = total === 0;
+  boxIsKept = (d.matches || []).some(m => m.text.trim() === asked());
   renderHead(d, q);
   renderSources(d);
   renderList(d, q);
@@ -219,7 +221,7 @@ $('note').onkeydown = async e => {
   e.preventDefault();
   if (e.metaKey || e.ctrlKey) { saveBox(); return; }
   await lookNow();
-  if (unsaved()) $('msg').textContent = T().notKeptYet; // in a chat Enter sends; here it only looks
+  if (unsaved() && !boxIsKept) $('msg').textContent = T().notKeptYet; // in a chat Enter sends; here it only looks
 };
 $('saveBtn').onclick = saveBox;
 $('sampleBtn').onclick = () => { $('note').value = T().sampleText; growBox(); $('note').focus(); };
@@ -232,7 +234,9 @@ $('file').onchange = e => { const picked = Array.from(e.target.files); e.target.
 const carriesFiles = e => !studioStopped && Array.from(e.dataTransfer.types).includes('Files');
 document.ondragover = e => { if (!carriesFiles(e)) return; e.preventDefault(); $('dropHint').hidden = false; };
 document.ondragleave = e => { if (!e.relatedTarget) $('dropHint').hidden = true; };
-document.ondrop = e => { $('dropHint').hidden = true; if (!carriesFiles(e)) return; e.preventDefault(); showSettings(false); importFiles(e.dataTransfer.files); };
+document.ondrop = e => { $('dropHint').hidden = true; if (!carriesFiles(e)) return; e.preventDefault(); showSettings(false, true); importFiles(e.dataTransfer.files); };
+// Leaving with a sentence in the box that is kept nowhere: the browser asks first.
+window.onbeforeunload = e => { if (!studioStopped && unsaved() && !boxIsKept) e.preventDefault(); };
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} $('msg').textContent = ''; applyLang(); doSearch(); growBox(); initCosmos(); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制。发给别人之前，请自己再看一遍。', 'Copied. Read it over yourself before sending it to anyone.');

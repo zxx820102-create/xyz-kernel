@@ -120,7 +120,7 @@ func TestStudioReturnPageCopy(t *testing.T) {
 	// Closing: the question reminds a person without an icon, and what stays on screen is only how to come back.
 	stop := studioHTML[strings.Index(studioHTML, "$('stopStudioBtn').onclick"):]
 	stop = stop[:strings.Index(stop, "\n};")]
-	for _, want := range []string{"iconInfo.state === 'absent' ? T().stopNoIcon", "unsaved() ? T().stopDraft", "'#room, #settings, .hdr-right", "$('stoppedCard').hidden = false"} {
+	for _, want := range []string{"iconInfo.state === 'absent' ? T().stopNoIcon", "unsaved() && !boxIsKept ? T().stopDraft", "'#room, #settings, .hdr-right", "$('stoppedCard').hidden = false"} {
 		if !strings.Contains(stop, want) {
 			t.Errorf("stop handler lacks %q", want)
 		}

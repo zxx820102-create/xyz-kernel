@@ -21,7 +21,7 @@ func TestStudioUIBlocksMediaBeforeReading(t *testing.T) {
 	for _, s := range []string{
 		"/^(audio|image|video)\\//.test(f.type || '')",
 		"wav|mp3|m4a|aac|amr|silk",
-		"document.ondrop = e => { $('dropHint').hidden = true; if (!carriesFiles(e)) return; e.preventDefault(); showSettings(false); importFiles(e.dataTransfer.files); };",
+		"document.ondrop = e => { $('dropHint').hidden = true; if (!carriesFiles(e)) return; e.preventDefault(); showSettings(false, true); importFiles(e.dataTransfer.files); };",
 		"$('file').onchange = e => { const picked = Array.from(e.target.files); e.target.value = ''; importFiles(picked); };",
 		"if (r.status === 415) { $('msg').textContent = T().notText; return; }",
 		"notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。'",
