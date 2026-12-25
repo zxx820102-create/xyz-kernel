@@ -224,7 +224,6 @@ func keySplitGuide(keyPath, vaultDir string) (what, zh, en string) {
 		folderZH = "它是你平时用 --dir 指定的那个文件夹；下面命令里的 VAULT_FOLDER 要换成它"
 		folderEN = "It is the folder you normally pass as --dir; put it in place of VAULT_FOLDER below"
 	}
-	keyFile := filepath.Base(keyPath)
 	cmd := cmdRef() + " key-recover --key " + shellQuote(keyPath) + " --dir " + shellQuote(vaultDir)
 	what = "下面 3 行是这把钥匙的 3 份备份。钥匙丢了，凑齐任意 2 份就能找回；单独 1 份打不开任何东西。\n" +
 		"The 3 lines below are 3 backup shares of your key. If the key is lost, any 2 of them bring it back; 1 alone opens nothing.\n\n"
@@ -233,14 +232,14 @@ func keySplitGuide(keyPath, vaultDir string) (what, zh, en string) {
 		"2. 分 3 个地方放：一张放家里，一张交给最信任的家人或朋友，一张放在别处。别把两张放在一起：谁凑到两张，又拿到你的记忆文件夹，就能打开你的记忆。\n" +
 		"3. 记忆文件夹要另外备份一份，光有这 3 张纸找不回记忆。" + folderZH + "\n" +
 		"4. 抄完关掉这个窗口，别让旁人看到。\n" +
-		"以后怎么恢复：换了新电脑，先装好这个程序，但恢复完之前先别打开它：一打开就会生成一把新钥匙，挡住旧的。已经打开过的，先把那个新的 " + keyFile + " 改个名字。把备份的记忆文件夹放回原处，在终端里运行下面这一行（文件夹位置变了就改成新的），把「第一张」「第二张」换成任意两张纸上抄的整行（从 1-、2- 或 3- 开始）：\n" +
+		"以后怎么恢复：换了新电脑，先装好这个程序，但恢复完之前先别打开它：一打开就会生成一把新钥匙，挡住旧的。已经打开过的，先把新生成的 owner.key 和它旁边的 vault 文件夹都改个名字，新旧两个记忆文件夹别混在一起。把备份的记忆文件夹放回原处，在终端里运行下面这一行（文件夹位置变了就改成新的），把「第一张」「第二张」换成任意两张纸上抄的整行（从 1-、2- 或 3- 开始）：\n" +
 		cmd + " --s1 第一张 --s2 第二张\n"
 	en = "Do this now:\n" +
 		"1. Copy them onto 3 sheets of paper, one line each, including the 1-, 2-, 3- at the start. No photos, and do not send them to an AI.\n" +
 		"2. Keep them in 3 places: one at home, one with the family member or friend you trust most, one somewhere else. Never keep two together: anyone with two of them and your memory folder can open your memories.\n" +
 		"3. Back up the memory folder separately; these 3 sheets alone cannot bring your memories back. " + folderEN + "\n" +
 		"4. Close this window when you are done, so nobody else sees it.\n" +
-		"To recover later: on a new computer, install this program but do not open it until you are done: opening it creates a new key that blocks the old one. If you already opened it, rename that new " + keyFile + " first. Put the backed-up memory folder back in its place and run the line below in a terminal (change the paths if the folder is somewhere else), with SHEET_A and SHEET_B replaced by the full lines from any two sheets (starting at 1-, 2- or 3-):\n" +
+		"To recover later: on a new computer, install this program but do not open it until you are done: opening it creates a new key that blocks the old one. If you already opened it, first rename the new owner.key and the vault folder beside it; never mix the new and old memory folders. Put the backed-up memory folder back in its place and run the line below in a terminal (change the paths if the folder is somewhere else), with SHEET_A and SHEET_B replaced by the full lines from any two sheets (starting at 1-, 2- or 3-):\n" +
 		cmd + " --s1 SHEET_A --s2 SHEET_B\n"
 	return what, zh, en
 }

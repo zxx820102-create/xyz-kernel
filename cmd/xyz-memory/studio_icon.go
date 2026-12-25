@@ -37,7 +37,7 @@ func handleStudioIcon(dir, token string) http.HandlerFunc {
 			if !requireStudioAuth(w, r, http.MethodGet, token) {
 				return
 			}
-			_, _, state = planIcon(dir)
+			state, _ = changeIcon(dir, "") // looks only, and waits for a press that is being carried out
 		}
 		writeStudioJSON(w, map[string]string{"state": state, "name": launcherBaseName, "os": runtime.GOOS})
 	}

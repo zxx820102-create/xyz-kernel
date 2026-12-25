@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,16 +129,21 @@ func TestIconAddRemove(t *testing.T) {
 // Presses at the same moment: one icon, and everyone is told it is ready.
 func TestIconDoublePress(t *testing.T) {
 	vault, _ := iconRoom(t)
+	h := newStudioHandler(vault, [32]byte{7}, iconTok)
 	const presses = 8
 	for round := range 200 {
-		got, together := make(chan string, presses), make(chan struct{})
+		got, look, together := make(chan string, presses), make(chan string, presses), make(chan struct{})
 		for range presses {
 			go func() { <-together; s, err := changeIcon(vault, "add"); got <- fmt.Sprint(s, err) }()
+			go func() { <-together; look <- iconRequest(h, http.MethodGet, "/api/desktop-icon", "", nil).Body.String() }()
 		}
 		close(together)
 		for range presses {
 			if s := <-got; s != iconReady+"<nil>" {
 				t.Fatalf("round %d: %s", round, s)
+			}
+			if s := <-look; strings.Contains(s, iconTaken) {
+				t.Fatalf("round %d: a look during a press says %s", round, s)
 			}
 		}
 		wantIcon(t, vault, "remove", iconAbsent)

@@ -169,7 +169,7 @@ func TestKeySplitGuide(t *testing.T) {
 	// As on a new computer where the program was opened first: a new key is in the way.
 	// The refusal must say what the guide says, rename it, and then the command works.
 	again := []string{"key-recover", "--key", kp, "--dir", vault, "--s1", shares[2][len("share-3: "):], "--s2", shares[0][len("share-1: "):]}
-	if err := run(again, strings.NewReader(""), &out, false, false); err == nil || !strings.Contains(err.Error(), "改个名字") || !strings.Contains(g, "新的 owner.key 改个名字") || !strings.Contains(g, "rename that new owner.key") {
+	if err := run(again, strings.NewReader(""), &out, false, false); err == nil || !strings.Contains(err.Error(), "改个名字") || !strings.Contains(g, "新生成的 owner.key 和它旁边的 vault 文件夹都改个名字") || !strings.Contains(g, "rename the new owner.key and the vault folder") {
 		t.Fatalf("a new key in the way must be explained: %v\n%s", err, g)
 	}
 	if err := os.Rename(kp, kp+".new"); err != nil {
