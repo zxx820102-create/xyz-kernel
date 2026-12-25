@@ -146,6 +146,7 @@ const I18N = {
     // 候选措辞：importing、notOffice、savedCopy、backup 开头的几句（中英各一）。
     importing: '正在存…',
     emptyFile: '这个文件是空的，没有东西可存。',
+    unsureForgotten: n => '有 ' + n + ' 条没能和以前的删除记录全部核对完；看到忘掉过的，请再忘一次。',
     notOffice: '现在还不收 PDF、Word、Excel 这类文件，先没有存。请在原来的程序里「另存为」纯文本（.txt）再拖进来，或直接复制文字贴到下面的框里。',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     tooBig: n => '这个文件太大：Studio 一次最多收 ' + n + ' MB（zip 约 ' + Math.floor(n * 0.74) + ' MB），先没有存，原文件没动。怎么办：把它放进一个文件夹，在终端用 xyz-memory import-folder 导入（zip 可以直接放进去，不受这个限制；README 里有写法，钥匙和库的路径要换成你自己的）。',
@@ -286,6 +287,7 @@ const I18N = {
     sel: n => n + ' selected',
     importing: 'Saving…',
     emptyFile: 'This file is empty; there is nothing to save.',
+    unsureForgotten: n => n + ' could not be checked against every old deletion record; if you see something you had forgotten, forget it again.',
     notOffice: 'PDF, Word, Excel and similar files are not supported yet, so nothing was saved. Save it as plain text (.txt) in its own program and drop that in, or copy the text into the box below.',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     tooBig: n => 'This file is over the ' + n + ' MB Studio takes at once (about ' + Math.floor(n * 0.74) + ' MB for a zip). Nothing was saved and your original is untouched. Put it in a folder and import it in a terminal with xyz-memory import-folder (a zip can go in as is; see the README).',

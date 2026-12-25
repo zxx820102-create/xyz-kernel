@@ -59,7 +59,7 @@ func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recog
 	}
 	for _, r := range incoming {
 		id := r["id"]
-		if _, stored := snap.byID[id]; stored {
+		if snap.holds(id) {
 			k.taken[id], k.done[id] = true, true
 		} else if k.forgot(id) {
 			k.done[id] = true

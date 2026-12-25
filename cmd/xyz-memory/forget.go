@@ -80,10 +80,27 @@ type forgetOptions struct {
 	noReceipt bool
 }
 
-// forgetRecord returns the number of logical records removed (zero or one).
-// Stage all replacements before changing any live name. Each rename replaces
-// one whole file on the same filesystem, without retaining an old-volume copy.
+// forgetRecord forgets a message under every ID it is stored under and returns
+// the number of messages removed (zero or one).
 func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (int, error) {
+	ids := []string{id}
+	if snap, err := defaultVaultCache.snapshot(dir, key); err == nil && digest.MatchString(id) {
+		ids = snap.sameMessage(id)
+	}
+	gone := 0
+	for _, one := range ids {
+		n, err := forgetOne(dir, key, one, opt...)
+		if err != nil {
+			return gone, err
+		}
+		gone = max(gone, n)
+	}
+	return gone, nil
+}
+
+// forgetOne does it for one ID. Stage all replacements before changing any live name. Each rename replaces
+// one whole file on the same filesystem, without retaining an old-volume copy.
+func forgetOne(dir string, key [32]byte, id string, opt ...forgetOptions) (int, error) {
 	if !digest.MatchString(id) {
 		return 0, errFormat
 	}

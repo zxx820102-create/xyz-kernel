@@ -183,6 +183,10 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 	known := recognise(snap, incoming, seats)
 	res.Unsure = known.unsure
 	for _, r := range incoming {
+		if _, twin := snap.twinOf[r["id"]]; twin {
+			res.Skipped++
+			continue
+		}
 		forgotten := known.forgot(r["id"])
 		if known.gone[r["id"]] || (forgotten && !byHand) {
 			res.Skipped++

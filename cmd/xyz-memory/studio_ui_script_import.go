@@ -21,6 +21,7 @@ async function importPayload(filename, content, b64, byHand) {
     : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '.' + (byHand ? '' : ' This is a copy; keep your original.'));
   if (j.resaved) $('msg').textContent += ' ' + T().resaved;
   if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
+  if (j.unsure_forgotten) $('msg').textContent += ' ' + T().unsureForgotten(j.unsure_forgotten);
   if (byHand) $('note').value = ''; // a dropped file must not wipe what is being written
   doSearch();
 }

@@ -83,6 +83,10 @@ func parseUpdate(r record) (day string, replaces []string) {
 func (s *vaultSnapshot) indexUpdates() {
 	s.updatedBy = map[string]string{}
 	days := map[string]string{}
+	shown := map[string]string{} // short ID of a twin -> short ID of the entry shown for it
+	for twin, first := range s.twinOf {
+		shown[twin[:shortIDLen]] = first[:shortIDLen]
+	}
 	for _, id := range s.order {
 		day, replaces := parseUpdate(s.byID[id])
 		if day == "" {
@@ -90,6 +94,9 @@ func (s *vaultSnapshot) indexUpdates() {
 		}
 		days[id] = day
 		for _, old := range replaces {
+			if first, ok := shown[old]; ok {
+				old = first
+			}
 			prev, ok := s.updatedBy[old]
 			if !ok || day > days[prev] || (day == days[prev] && s.hitBefore(0, id, 0, prev)) {
 				s.updatedBy[old] = id

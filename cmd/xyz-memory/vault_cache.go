@@ -49,6 +49,10 @@ type vaultSnapshot struct {
 	// updatedBy maps the short ID of a replaced entry to the update that
 	// replaced it last, see updates.go.
 	updatedBy map[string]string
+	// twinOf maps an ID that is not shown to the one shown for the same message;
+	// firstOf finds that one, see twins.go.
+	twinOf  map[string]string
+	firstOf map[messageKey]string
 }
 
 type vaultCache struct {
@@ -185,6 +189,8 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		hanFreq:    make(map[rune]int),
 		docToks:    make(map[string]map[string]bool),
 		seq:        make(map[string]int),
+		twinOf:     make(map[string]string),
+		firstOf:    make(map[messageKey]string),
 	}
 	totalToks, seenHan, forgot := 0, map[rune]bool{}, forgotten.asker()
 	for _, vp := range vols {
@@ -197,6 +203,9 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 					snap.hidden[id] = append(snap.hidden[id], base)
 				}
 				snap.hiddenRows[id] = append(snap.hiddenRows[id], r)
+				continue
+			}
+			if snap.twin(r) {
 				continue
 			}
 			if prev, exists := snap.byID[id]; exists {
