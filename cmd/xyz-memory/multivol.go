@@ -135,11 +135,11 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 	if err != nil {
 		return res, err
 	}
-	fresh, enriched, err := planIngest(snap, incoming, byHand, &res, seats)
+	plan, err := planIngest(snap, incoming, byHand, &res, seats)
 	if err != nil {
 		return res, err
 	}
-	res.Enriched = len(enriched)
+	fresh := plan.fresh
 	// Retract before writing: if it fails nothing was saved and nothing changed.
 	if len(res.Resaved) > 0 && retractForget(dir, key, res.Resaved) != nil {
 		return ingestResult{}, errRetract
@@ -159,78 +159,17 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 			return res, err
 		}
 		for _, r := range fresh[start:end] {
-			if !enriched[r["id"]] {
+			if !plan.known[r["id"]] {
 				res.Added++
 			}
 		}
 		res.Written++
 		start = end
 	}
+	if len(plan.named) > 0 {
+		_ = nameReceipts(dir, key, plan.named) // for later; this import did not need it
+	}
 	return res, nil
-}
-
-// planIngest decides which incoming records are new, which only add a time,
-// title or conversation to a stored one (enriched; the merged record is what is
-// written), and which are skipped. It fills the counters in res.
-func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult, seats []seatIndex) ([]record, map[string]bool, error) {
-	existing := maps.Clone(snap.byID)
-	var fresh []record
-	enriched := map[string]bool{}
-	for _, r := range incoming {
-		if !r.valid() {
-			return nil, nil, errFormat
-		}
-	}
-	known := recognise(snap, incoming, seats)
-	res.Unsure = known.unsure
-	for _, r := range incoming {
-		if _, twin := snap.twinOf[r["id"]]; twin || known.have[r["id"]] {
-			res.Skipped++
-			continue
-		}
-		forgotten := known.forgot(r["id"])
-		if known.gone[r["id"]] || (forgotten && !byHand) {
-			res.Skipped++
-			res.Blocked++
-			continue
-		}
-		if forgotten {
-			res.Resaved = append(res.Resaved, r["id"])
-			// An old copy comes back the moment the receipt row goes: it is the
-			// same sentence, so it is the one that stays. A second, different
-			// record under one ID would lock the vault; copies that disagree
-			// with each other would too, so nothing is done then.
-			if olds := snap.hiddenRows[r["id"]]; len(olds) > 0 {
-				acc := olds[0]
-				for _, o := range olds[1:] {
-					var ok bool
-					if acc, ok = mergeRecords(acc, o); !ok {
-						return nil, nil, errDirConflict
-					}
-				}
-				res.Added++
-				continue
-			}
-		}
-		r = known.stored(r)
-		if prev, exists := existing[r["id"]]; exists {
-			merged, ok := mergeRecords(prev, r)
-			if !ok {
-				return nil, nil, errDirConflict
-			}
-			if len(merged) == len(prev) {
-				res.Skipped++
-				continue
-			}
-			existing[r["id"]] = merged
-			enriched[r["id"]] = true
-			fresh = append(fresh, merged)
-			continue
-		}
-		existing[r["id"]] = r
-		fresh = append(fresh, r)
-	}
-	return fresh, enriched, nil
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {

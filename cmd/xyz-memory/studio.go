@@ -253,6 +253,7 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 		}
 		mu.Lock()
 		was := replacedBy(dir, key, id)
+		same := sameMessage(dir, key, id)
 		n, err := forgetRecord(dir, key, id, opt)
 		mu.Unlock()
 		if err != nil {
@@ -260,7 +261,7 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		out := map[string]any{"forgotten": n}
-		if retold := retoldAfterForget(dir, key, id); n > 0 && len(retold) > 0 {
+		if retold := retoldAfterForget(dir, key, same...); n > 0 && len(retold) > 0 {
 			out["retold"] = retold
 		}
 		if again := countsAgain(dir, key, was); n > 0 && len(again) > 0 {

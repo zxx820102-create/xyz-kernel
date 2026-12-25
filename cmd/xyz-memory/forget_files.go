@@ -40,10 +40,8 @@ func dropForgotten(key [32]byte, rows []record, dirs ...string) []record {
 			sets = append(sets, set)
 		}
 	}
-	if len(sets) == 0 {
-		return rows
+	for _, s := range sets {
+		rows = slices.DeleteFunc(rows, s.hider().record)
 	}
-	return slices.DeleteFunc(rows, func(r record) bool {
-		return slices.ContainsFunc(sets, func(s *forgottenSet) bool { return s.has(r["id"]) })
-	})
+	return rows
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 )
@@ -9,6 +10,7 @@ import (
 type lostRow struct {
 	record
 	chat            chat
+	source          string // the label it had then
 	old             *oldID
 	expected        int // -1: newer than every chat known to have been in an old export
 	from, maxOffset int
@@ -29,8 +31,9 @@ func (k *recogniser) searchReceipts(chats []chat) {
 		from := max(0, expected)
 		far := max(from, k.find.size[c.seat.file]+goneConvs-from)
 		for _, r := range c.rows {
-			if k.mayBeForgotten(r) {
-				lost = append(lost, lostRow{r, c, k.seats[r["id"]].oldID(r["source"], r), expected, from, far})
+			if k.untraced(r) {
+				source := cmp.Or(k.label[c.seat.file], r["source"])
+				lost = append(lost, lostRow{r, c, source, k.seats[r["id"]].oldID(source, r), expected, from, far})
 			}
 		}
 	}
@@ -39,7 +42,7 @@ func (k *recogniser) searchReceipts(chats []chat) {
 	for d := 0; len(left) > 0 && k.find.left >= 0; d++ {
 		left = slices.DeleteFunc(left, func(t lostRow) bool {
 			for _, n := range []int{t.from - d, t.from + d} {
-				if n >= 0 && k.find.spend(t.old) && k.forgot(t.old.at(n)) && k.forgottenAs(t, n) {
+				if n >= 0 && k.find.spend(t.old) && k.forgot.has(t.old.at(n)) && k.forgottenAs(t, n) {
 					return true
 				}
 			}
@@ -54,12 +57,12 @@ func (k *recogniser) searchReceipts(chats []chat) {
 // fits the first line of many Claude chats, so there the whole chat must fit.
 func (k *recogniser) forgottenAs(t lostRow, n int) bool {
 	if !k.ownNode(k.seats[t.record["id"]]) {
-		if f := k.fits(t.chat, t.record["source"], n); !f.sure() || f.found != f.reach {
+		if !k.fits(t.chat, t.source, n).sure(t.chat.rows) {
 			return false
 		}
 	}
 	k.placed[t.chat.seat] = n
-	k.forget(t.record["id"])
+	k.forgetAs(t.record, t.old.at(n))
 	return true
 }
 
@@ -69,8 +72,8 @@ func (k *recogniser) forgottenAs(t lostRow, n int) bool {
 func (k *recogniser) lastLines(lost []lostRow) {
 	others := slices.Collect(maps.Values(k.placed))
 	for _, t := range lost {
-		if n := t.expected; len(t.chat.rows) == 1 && n >= 0 && !slices.Contains(others, n) && k.forgot(t.old.at(n)) {
-			k.forget(t.record["id"])
+		if n := t.expected; len(t.chat.rows) == 1 && n >= 0 && !slices.Contains(others, n) && k.forgot.has(t.old.at(n)) {
+			k.forgetAs(t.record, t.old.at(n))
 		}
 	}
 }

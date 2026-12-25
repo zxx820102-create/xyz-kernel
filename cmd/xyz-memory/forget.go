@@ -83,12 +83,11 @@ type forgetOptions struct {
 // forgetRecord forgets a message under every ID it is stored under and returns
 // the number of messages removed (zero or one).
 func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (int, error) {
-	ids := []string{id}
-	if snap, err := defaultVaultCache.snapshot(dir, key); err == nil && digest.MatchString(id) {
-		ids = snap.sameMessage(id)
+	if !digest.MatchString(id) {
+		return 0, errFormat
 	}
 	gone := 0
-	for _, one := range ids {
+	for _, one := range sameMessage(dir, key, id) {
 		n, err := forgetOne(dir, key, one, opt...)
 		if err != nil {
 			return gone, err
@@ -101,9 +100,6 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 // forgetOne does it for one ID. Stage all replacements before changing any live name. Each rename replaces
 // one whole file on the same filesystem, without retaining an old-volume copy.
 func forgetOne(dir string, key [32]byte, id string, opt ...forgetOptions) (int, error) {
-	if !digest.MatchString(id) {
-		return 0, errFormat
-	}
 	forgetMu.Lock()
 	defer forgetMu.Unlock()
 	lock, err := lockForget(dir)
@@ -135,11 +131,7 @@ func forgetOne(dir string, key [32]byte, id string, opt ...forgetOptions) (int, 
 		return 0, err
 	}
 	if len(opt) == 0 || !opt[0].noReceipt {
-		var names []string
-		if tag := saidTag(gone); tag != "" {
-			names = []string{tag}
-		}
-		if err := stageForgetReceipt(dir, stage, key, id, names...); err != nil {
+		if err := stageForgetReceipt(dir, stage, key, id, gone); err != nil {
 			return 0, err
 		}
 		changed = append(changed, filepath.Join(dir, forgetReceiptFile))

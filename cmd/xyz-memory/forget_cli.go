@@ -119,6 +119,22 @@ func previewCaveat(o options) string {
 	return ""
 }
 
+// forgottenCopyText: 候选措辞，待项目负责人定。
+const forgottenCopyText = "这句话已经忘掉过，当时它在这个库里是另一个编号；这个编号的一份还留在旧卷里，读的时候不显示。想把它也清掉，对这个编号再运行一次 forget。 / This sentence was already forgotten here, under another ID. A copy with this ID is still in an old volume and is not shown; run forget on this ID to clear it.\n"
+
+func runVerifyReceipt(o options, key [32]byte, out io.Writer) error {
+	match, err := verifyForgetReceipt(o.dir, key, o.id)
+	if err != nil {
+		return err
+	}
+	text := receiptResultText(match)
+	if snap, err := defaultVaultCache.snapshot(o.dir, key); err == nil && !match && len(snap.hidden[o.id]) > 0 {
+		text = forgottenCopyText
+	}
+	_, err = fmt.Fprint(out, text)
+	return err
+}
+
 func runForget(o options, key [32]byte, out io.Writer) error {
 	if !o.verifyReceipt && len(o.id) < 64 {
 		snap, err := defaultVaultCache.snapshot(o.dir, key)
@@ -135,18 +151,14 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		}
 	}
 	if o.verifyReceipt {
-		match, err := verifyForgetReceipt(o.dir, key, o.id)
-		if err != nil {
-			return err
-		}
-		_, err = fmt.Fprint(out, receiptResultText(match))
-		return err
+		return runVerifyReceipt(o, key, out)
 	}
 	if !o.yes {
 		snap, err := defaultVaultCache.snapshot(o.dir, key)
 		if err != nil {
 			return err
 		}
+		o.id = snap.shown(o.id)
 		if r := snap.byID[o.id]; r != nil {
 			if _, err = fmt.Fprintf(out, "id=%s source=%s role=%s\n%s%s\n%s", o.id, termSafe(r["source"], false), r["role"], forgetHead(r, o.outTTY), forgetWarning, previewCaveat(o)); err != nil {
 				return err
@@ -162,6 +174,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 		_, err = fmt.Fprintln(out, forgetAbsentPreview)
 		return err
 	}
+	same := sameMessage(o.dir, key, o.id)
 	n, err := forgetRecord(o.dir, key, o.id, o.forgetOptions)
 	if err != nil {
 		return err
@@ -173,7 +186,7 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range snap.retelling(o.id) {
+	for _, id := range snap.retelling(same...) {
 		fmt.Fprintf(out, "还有一条改主意的话里也写着它，想一起忘掉就再对它运行 forget / a later change still mentions it; forget that too if you wish: id:%s %s\n", id[:shortIDLen], textHead(sentenceOf(snap.byID[id]), laterHead))
 	}
 	return nil

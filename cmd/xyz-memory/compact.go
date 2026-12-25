@@ -9,7 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -279,20 +279,13 @@ func compactVaultDir(dir string, key [32]byte, archiveDir string, apply bool, pe
 	if len(vols) < 2 {
 		return compactReport{
 			VolumesBefore: len(vols), VolumesAfter: len(vols),
-			RecordsBefore: rawCount, RecordsAfter: len(snap.byID),
+			RecordsBefore: rawCount, RecordsAfter: len(snap.records()),
 			Note: "already compact (fewer than 2 volumes)",
 		}, nil
 	}
 
-	ids := make([]string, 0, len(snap.byID))
-	for id := range snap.byID {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	merged := make([]record, 0, len(ids))
-	for _, id := range ids {
-		merged = append(merged, snap.byID[id])
-	}
+	merged := snap.records()
+	slices.SortFunc(merged, func(a, b record) int { return strings.Compare(a["id"], b["id"]) })
 	chunks := (len(merged) + perVol - 1) / perVol
 	rep := compactReport{
 		Applied: apply, VolumesBefore: len(vols), VolumesAfter: chunks,
