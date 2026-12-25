@@ -2,8 +2,6 @@
 - What changed and why?
 
 ## Verification Checklist
-- [ ] `make test` passes (`go vet ./...` + `go test -race ./...`)
-- [ ] `make doctor` reports `0 finding(s)`
-- [ ] `make fuzz` passes with 0 panics / 0 invariant violations
+- [ ] `make verify-all` passes (needs Python 3 and `rustc`; without them, say what you skipped)
 - [ ] Zero hardcoded host paths, secrets, or local data committed
 - [ ] Independent non-author review requested

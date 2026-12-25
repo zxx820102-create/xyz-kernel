@@ -21,7 +21,16 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 
 ## 2. 第一件事去哪找 · Where to find a first issue
 
-- GitHub 上标了 [good first issue](https://github.com/zxx820102-create/xyz-kernel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 的 issue，例如把 README 首屏译成别的语言（#5）、给 `scripts/memory/memory_import.py` 加 DeepSeek / Kimi / Qwen 导出转换器（#3）。
+**眼下最想要的四件，都来自真实卡住的地方 · Four things that would help most right now**
+
+1. **让改过的主意找得到 · Find the changed mind.** 「国庆去云南」后来变成「机票退了，订了青岛的房子」：搜「云南」多半只出旧的那句，25 题只找到 5 题。The search still shows people their old plans. Raise the floors in `cmd/xyz-memory/recall_exam_test.go` without lowering any other: `go test -v -run TestRecallExam ./cmd/xyz-memory`.
+2. **在你的电脑上双击一次 · Double-click it on your machine（不用写代码 · no code）。** 从下一个发布版起：macOS、Windows 上的桌面图标，和 Claude 桌面版扩展包 `XYZ-Memory.mcpb`，我们都没有真机试过。Tell us where you got stuck with the [friction form](https://github.com/zxx820102-create/xyz-kernel/issues/new?template=human_friction.yml).
+3. **用你自己的导出试一次 · Try your own export（不用写代码 · no code）。** DeepSeek、Kimi、Qwen 的转换器（`scripts/memory/memory_import.py`）只用编的样本测过。Run it on yours and report only whether the counts match; never paste the content.
+4. **压缩后不丢日期 · Keep dates through `compact`.** 自己不带时间的记录，压缩后「存进来的时间」会变成压缩那天。A fix must keep old releases able to open the vault: an earlier attempt failed exactly there.
+
+别的入口 · Other ways in:
+
+- GitHub 上标了 [good first issue](https://github.com/zxx820102-create/xyz-kernel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 的 issue，例如把 README 首屏译成别的语言（#5）。
 - `make next`：从 `TASKS.json` 里挑一张没人领的卡。
 - [docs/GOOD-FIRST-TASKS.md](docs/GOOD-FIRST-TASKS.md) 和 [docs/CONTRIBUTE-BY-ROLE.md](docs/CONTRIBUTE-BY-ROLE.md)：按难度、按角色分的任务。
 - 不写代码也能参与：核一句原文（见第 4 节）、换一个新手的视角走一遍安装并记下卡在哪、在 Discussions 提真实体验。
@@ -33,7 +42,7 @@ On first run `start` creates a key and a vault; to just try it, run it with a th
 2. Keep the shared kernel code OS-agnostic and free of external dependencies (`go.mod` stays pure Go stdlib).
 3. Protect privacy: configure a GitHub noreply commit email (`git config user.email "<id>+<user>@users.noreply.github.com"`) and never commit local machine paths, private data, secrets, or compiled binaries.
 4. Before choosing where to refactor, inspect live signals with `xyz-hyper evolve` (live Limit-Cone & Pareto compass) and `xyz-hyper hotspot` (noise-filtered complexity × churn & temporal coupling).
-5. Run `make ci-local` (or `make verify-all` + `make fuzz`) locally before opening a Pull Request.
+5. Run `make verify-all` before opening a Pull Request; that one command is enough (it needs Python 3 and `rustc`; without them, say what you skipped). CI repeats the tests on Linux, macOS and Windows.
 6. Independent non-author review is required before merging.
 
 ### Code Quality Gates
