@@ -23,6 +23,7 @@ const I18N = {
     stopConfirm: '要关闭本机记忆室吗？正在导入的会先写完再关。关了以后，这个页面就打不开了，要重新启动才能再用。',
     stopFail: '没关成：',
     // 候选措辞，待 Zack 定：stopNoIcon 和 icon 开头的几句（中英各一）。
+    stopDraft: '框里还有一段没存的字，关掉就没了。想留下：先点「取消」，再点「存到这台电脑里」。\n\n',
     stopNoIcon: '桌面上还没有放图标。想下次双击就回来：先点「取消」，再点页面里的「在桌面放一个图标」。\n\n',
     iconAsk: '明天怎么回来？这一页关掉以后，今天的链接就打不开了。在桌面放一个图标，以后双击它就能进来。',
     iconAdd: '在桌面放一个图标',
@@ -147,6 +148,7 @@ const I18N = {
     stopped: 'Stopped',
     stopConfirm: 'Stop Studio? An import that is running is finished first. After that this page stops working until you start Studio again.',
     stopFail: 'Not stopped: ',
+    stopDraft: 'There is unsaved text in the box; closing loses it. To keep it: press Cancel, then save it on this computer.\n\n',
     stopNoIcon: 'There is no icon on your desktop yet. To come back with a double-click next time: press Cancel, then press "Put an icon on my desktop" on the page.\n\n',
     iconAsk: 'How do you come back tomorrow? Once this page is closed, today\'s link stops working. Put an icon on your desktop, and a double-click brings you back.',
     iconAdd: 'Put an icon on my desktop',

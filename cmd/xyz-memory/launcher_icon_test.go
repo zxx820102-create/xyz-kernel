@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,7 @@ func TestDesktopIconContents(t *testing.T) {
 		{"darwin", "/Apps/an li/it's/xyz-memory", "", "星际疗愈（内测）.command",
 			"#!/bin/sh\nXYZ_MEMORY_LAUNCHER=1 exec '/Apps/an li/it'\\''s/xyz-memory' start\n"},
 		{"windows", `D:\李 100%\xyz-memory.exe`, "", "星际疗愈（内测）.bat",
-			"@echo off\r\nsetlocal\r\nchcp 65001 >nul\r\nset XYZ_MEMORY_LAUNCHER=1\r\n\"D:\\李 100%%\\xyz-memory.exe\" start\r\nif errorlevel 1 pause\r\n"},
+			"@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul\r\nset XYZ_MEMORY_LAUNCHER=1\r\n\"D:\\李 100%%\\xyz-memory.exe\" start\r\nif errorlevel 1 pause\r\n"},
 		{"linux", "/opt/an li/xyz-memory", "", "星际疗愈（内测）.desktop",
 			"[Desktop Entry]\nType=Application\nName=星际疗愈（内测）\nExec=env XYZ_MEMORY_LAUNCHER=1 \"/opt/an li/xyz-memory\" start\nTerminal=true\nCategories=Utility;\n"},
 		{"linux", "/o/xyz", "/my cfg", "星际疗愈（内测）.desktop",
@@ -109,6 +110,49 @@ func TestIconAddRemove(t *testing.T) {
 	if b, _ := os.ReadFile(path); string(b) != "mine" {
 		t.Fatal("someone else's file was touched")
 	}
+	// A link of that name is not ours either, even when it leads to an icon we wrote.
+	kept := filepath.Join(t.TempDir(), "kept")
+	if os.Remove(path) != nil || os.WriteFile(kept, []byte(body), 0o600) != nil {
+		t.Fatal("setup")
+	}
+	if err := os.Symlink(kept, path); err != nil {
+		t.Skip("no symlinks here")
+	}
+	wantIcon(t, vault, "add", iconTaken)
+	wantIcon(t, vault, "remove", iconTaken)
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatal("someone else's link was removed")
+	}
+}
+
+// Presses at the same moment: one icon, and everyone is told it is ready.
+func TestIconDoublePress(t *testing.T) {
+	vault, _ := iconRoom(t)
+	const presses = 8
+	for round := range 200 {
+		got, together := make(chan string, presses), make(chan struct{})
+		for range presses {
+			go func() { <-together; s, err := changeIcon(vault, "add"); got <- fmt.Sprint(s, err) }()
+		}
+		close(together)
+		for range presses {
+			if s := <-got; s != iconReady+"<nil>" {
+				t.Fatalf("round %d: %s", round, s)
+			}
+		}
+		wantIcon(t, vault, "remove", iconAbsent)
+	}
+}
+
+// XDG_CONFIG_HOME goes into the Linux icon: without it the icon opens another, empty vault.
+func TestIconKeepsConfigHome(t *testing.T) {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		t.Skip("Linux only")
+	}
+	vault, _ := iconRoom(t)
+	if _, body, _ := planIcon(vault); !strings.Contains(body, "XDG_CONFIG_HOME="+os.Getenv("XDG_CONFIG_HOME")) {
+		t.Fatalf("the icon forgets where the memories are: %q", body)
+	}
 }
 
 // No icon is offered where it could not work: another vault, no desktop, a temporary program.
@@ -118,12 +162,21 @@ func TestIconNotOffered(t *testing.T) {
 	desktopDirFn = func() string { return filepath.Join(desk, "gone") }
 	wantIcon(t, vault, "add", iconNone)
 	desktopDirFn = func() string { return desk }
+	bad := []string{testExe("line\nbreak", "xyz-memory")}
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		bad = append(bad, "/opt/a=b/xyz-memory") // env would read it as a setting
+	}
+	for _, exe := range bad {
+		fakeExecutable(t, exe)
+		wantIcon(t, vault, "add", iconNone)
+	}
 	// A real file: macOS and Windows spell the temp folder in two ways, and only a real path resolves.
 	tmpExe := filepath.Join(t.TempDir(), "xyz-memory")
 	if err := os.WriteFile(tmpExe, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, exe := range []string{tmpExe, "/private/var/folders/ab/cd/X/9F/d/XYZ.app/Contents/MacOS/xyz-memory"} {
+	t.Setenv("TMPDIR", filepath.Join(desk, "elsewhere")) // /tmp stays temporary all the same
+	for _, exe := range []string{tmpExe, "/private/var/folders/ab/cd/X/9F/d/XYZ.app/Contents/MacOS/xyz-memory", "/tmp/dl/xyz-memory", "/an/Library/Caches/go-build/ab/abc-d/xyz-memory"} {
 		if !filepath.IsAbs(exe) {
 			continue // the macOS path, on Windows
 		}

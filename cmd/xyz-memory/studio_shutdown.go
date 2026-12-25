@@ -22,8 +22,13 @@ var studioStopGrace = 2 * time.Minute
 var studioDrains sync.Map // *http.Server -> chan struct{}
 
 // studioStoppedText says how to open Studio again; the server knows which way it was started.
-func studioStoppedText() (zh, en string) {
-	if launchMode() {
+// A bare start opens the default vault, so a person in another one is not sent there.
+func studioStoppedText(vaultDir string) (zh, en string) {
+	if !mcpDefaultVault(vaultDir) {
+		return "已安全关闭，已经在写的东西都写完了。\n下次回来：用这次打开它的同一条命令（这个库不在默认位置，只写 start 会打开另一个库）。",
+			"Stopped safely; anything already being written was finished first.\nTo come back: use the same command you opened it with (this vault is not in the default place; a bare start would open another one)."
+	}
+	if launchMode() && !iconRemoved.Load() {
 		return "已安全关闭，已经在写的东西都写完了。\n下次回来：再双击一次刚才打开它的那个图标。",
 			"Stopped safely; anything already being written was finished first.\nTo come back: double-click the icon you opened it with again."
 	}
@@ -41,7 +46,7 @@ func handleStudioShutdown(dir, token string, onStop func()) http.HandlerFunc {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
 			return
 		}
-		zh, en := studioStoppedText()
+		zh, en := studioStoppedText(dir)
 		if _, _, state := planIcon(dir); state == iconReady {
 			zh, en = iconReturnText()
 		}
@@ -71,7 +76,7 @@ func stopStudioServerGracefully(srv *http.Server, drained chan struct{}) {
 // serveUntilDrained is srv.Serve for Studio. When the page's stop button ended it,
 // it waits until the requests already running have finished, tells the terminal how
 // to start again, and returns nil. Any other end is returned as it is.
-func serveUntilDrained(srv *http.Server, ln net.Listener, out io.Writer) error {
+func serveUntilDrained(srv *http.Server, ln net.Listener, dir string, out io.Writer) error {
 	err := srv.Serve(ln)
 	if !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -82,7 +87,7 @@ func serveUntilDrained(srv *http.Server, ln net.Listener, out io.Writer) error {
 	}
 	<-v.(chan struct{})
 	studioDrains.Delete(srv)
-	zh, en := studioStoppedText()
+	zh, en := studioStoppedText(dir)
 	fmt.Fprintln(out, zh)
 	fmt.Fprintln(out, en)
 	return nil

@@ -18,7 +18,12 @@ import (
 // and serve must return nil only after that (PR #52 review, must-fix 1 and 3).
 func TestStudioStopWaitsForRunningImport(t *testing.T) {
 	t.Setenv(launcherEnv, "")
-	dir := filepath.Join(t.TempDir(), "vault")
+	setTestHome(t)
+	base, err := defaultMemoryDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(base, "vault")
 	key := [32]byte{52}
 	var out bytes.Buffer
 	srv, ln, err := listenStudioAt(dir, key, "127.0.0.1:0", false, &out, false)
@@ -27,7 +32,7 @@ func TestStudioStopWaitsForRunningImport(t *testing.T) {
 	}
 	served := make(chan error, 1)
 	var serveOut bytes.Buffer
-	go func() { served <- serveUntilDrained(srv, ln, &serveOut) }()
+	go func() { served <- serveUntilDrained(srv, ln, dir, &serveOut) }()
 	defer func() { _ = srv.Close() }()
 
 	addr := ln.Addr().String()
@@ -131,11 +136,20 @@ func TestStudioStoppedTextFollowsLaunchMode(t *testing.T) {
 	executablePathFn = func() (string, error) { return exe, nil }
 	t.Setenv(launcherEnv, "")
 	want := cmdQuote(exe) + " start"
-	if zh, en := studioStoppedText(); !strings.Contains(zh, want) || !strings.Contains(en, want) {
+	setTestHome(t)
+	base, err := defaultMemoryDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	vault := filepath.Join(base, "vault")
+	if zh, en := studioStoppedText(t.TempDir()); strings.Contains(zh+en, want) || !strings.Contains(zh, "同一条命令") || !strings.Contains(en, "same command") {
+		t.Fatalf("a bare start opens another vault than this one: %q / %q", zh, en)
+	}
+	if zh, en := studioStoppedText(vault); !strings.Contains(zh, want) || !strings.Contains(en, want) {
 		t.Fatalf("command mode should name the full command: %q / %q", zh, en)
 	}
 	t.Setenv(launcherEnv, "1")
-	if zh, en := studioStoppedText(); !strings.Contains(zh, "双击") || !strings.Contains(en, "double-click") || strings.Contains(zh, "xyz-memory start") {
+	if zh, en := studioStoppedText(vault); !strings.Contains(zh, "双击") || !strings.Contains(en, "double-click") || strings.Contains(zh, "xyz-memory start") {
 		t.Fatalf("icon mode should say double-click: %q / %q", zh, en)
 	}
 }

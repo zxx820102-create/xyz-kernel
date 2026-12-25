@@ -18,6 +18,8 @@ All notable changes to `xyz-kernel` are documented here.
 - **和别的词一起搜时，单个汉字也能搜到了**（`cmd/xyz-memory/han_term.go`）：库里按两个字两个字切词，「猫 口味」里的「猫」以前对不上「猫换粮了」。命令行、Studio、MCP 都生效；连着写的长词（猫头鹰）不会被拆成单字。
 - **一条记忆的正文不能再冒充另一条**（`mcp_search.go`）：正文里换行后写「- [chatgpt | user | …」，以前在交给 AI 的结果里看着像另一条记录；现在正文的后续各行都缩进。
 - **记忆室首页那张「这是内测版」卡片点掉以后，备份钥匙的入口不再一起消失**（`studio_ui*.go`）。
+- **换新电脑恢复钥匙，说明里补上最容易栽的一步**（`recovery.go`）：新电脑上只要先打开过一次程序，就会生成一把新钥匙挡住旧的。现在写明「恢复完再打开；已经打开过就先把新钥匙改名」，报错也这么说。
+- **关闭前提醒没存的字；不在默认位置的库，不再给一条会打开别的库的命令**（`studio_shutdown.go`）。
 - **Windows 双击包不再把带口令的链接打在窗口里**（`scripts/package_desktop.py`）：macOS、Linux 包本来就不打，Windows 的 `Start-XYZ.bat` 漏了同一个开关。
 
 ### 已知、还没改

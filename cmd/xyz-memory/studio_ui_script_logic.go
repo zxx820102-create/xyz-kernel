@@ -378,7 +378,7 @@ async function askIcon(action) {
 }
 $('iconBtn').onclick = () => askIcon(iconInfo.state === 'absent' ? 'add' : 'remove');
 $('stopStudioBtn').onclick = async () => {
-  if (!confirm((iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm)) return;
+  if (!confirm(($('note').value.trim() ? T().stopDraft : '') + (iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm)) return;
   const b = $('stopStudioBtn');
   b.disabled = true;
   const say = s => { $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };

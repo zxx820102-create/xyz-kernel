@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 // The desktop icon behind the Studio button (macOS, Windows, Linux). It is written only
@@ -24,6 +26,12 @@ const (
 	iconTemp   = "temp"   // the program runs from a place that will be gone tomorrow
 )
 
+var iconMu sync.Mutex
+
+// iconRemoved: the icon was taken away while this program runs, so the closing words must
+// not send the person back to it.
+var iconRemoved atomic.Bool
+
 // desktopDirFn finds the desktop folder; tests replace it.
 var desktopDirFn = desktopDir
 
@@ -36,7 +44,7 @@ func desktopIcon(goos, exe, configHome string) (name, body string) {
 		return launcherFileName, launcherScript(exe)
 	case "windows":
 		// chcp switches cmd.exe to UTF-8 for the next lines, so a user folder named in Chinese works.
-		return launcherBaseName + ".bat", "@echo off\r\nsetlocal\r\nchcp 65001 >nul\r\nset " + launcherEnv + "=1\r\n\"" +
+		return launcherBaseName + ".bat", "@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul\r\nset " + launcherEnv + "=1\r\n\"" +
 			strings.ReplaceAll(exe, "%", "%%") + "\" start\r\nif errorlevel 1 pause\r\n"
 	}
 	env := "env " + launcherEnv + "=1 "
@@ -65,15 +73,23 @@ func ownIcon(goos, body string) bool {
 // temporaryProgram: a program run from a temp folder (go run, an app opened inside a zip,
 // macOS running a freshly downloaded app from a random folder) is gone tomorrow.
 func temporaryProgram(exe string) bool {
-	tmp := os.TempDir()
-	if r, err := filepath.EvalSymlinks(tmp); err == nil {
-		tmp = r
-	}
 	if r, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = r
 	}
-	rel, err := filepath.Rel(tmp, exe)
-	return (err == nil && filepath.IsLocal(rel)) || strings.HasPrefix(exe, "/private/var/folders/")
+	roots := []string{os.TempDir()}
+	if runtime.GOOS != "windows" {
+		roots = append(roots, "/tmp") // TMPDIR may point elsewhere
+	}
+	for _, tmp := range roots {
+		if r, err := filepath.EvalSymlinks(tmp); err == nil {
+			tmp = r
+		}
+		if rel, err := filepath.Rel(tmp, exe); err == nil && filepath.IsLocal(rel) {
+			return true
+		}
+	}
+	// go run starts the program from its build cache.
+	return strings.HasPrefix(exe, "/private/var/folders/") || strings.Contains(filepath.ToSlash(exe), "/go-build")
 }
 
 // planIcon says where the icon goes and what it holds, or why there is none to offer.
@@ -84,6 +100,9 @@ func planIcon(vaultDir string) (path, body, state string) {
 	configHome := ""
 	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
 		configHome = os.Getenv("XDG_CONFIG_HOME")
+		if strings.Contains(exe, "=") {
+			return "", "", iconNone // env in the Exec line would take the path for a setting
+		}
 	}
 	if !mcpDefaultVault(vaultDir) || err != nil || !filepath.IsAbs(exe) || strings.ContainsAny(exe+configHome, "\r\n") {
 		return "", "", iconNone
@@ -125,13 +144,17 @@ func iconStateAt(path, body string) string {
 // changeIcon does what the person pressed. It adds only where nothing is, and removes only
 // a file we wrote; anything else is left as it is and the state says so.
 func changeIcon(vaultDir, action string) (string, error) {
+	iconMu.Lock() // a double press must not see the file half written
+	defer iconMu.Unlock()
 	path, body, state := planIcon(vaultDir)
 	var err error
 	switch {
 	case action == "add" && state == iconAbsent:
 		err = createDesktopFile(path, body)
 	case action == "remove" && (state == iconReady || state == iconOld):
-		err = os.Remove(path)
+		if err = os.Remove(path); err == nil {
+			iconRemoved.Store(true)
+		}
 	default:
 		return state, nil
 	}

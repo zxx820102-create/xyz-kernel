@@ -91,10 +91,22 @@ func TestStudioStopSaysHowToReturn(t *testing.T) {
 	if m := stop(); !strings.Contains(m["zh"], "双击桌面上的「星际疗愈（内测）」图标") || !strings.Contains(m["en"], "double-click") || strings.Contains(m["zh"]+m["en"], " start") {
 		t.Fatalf("with the icon, no command line: %q", m)
 	}
+	// The program has moved: the old icon opens nothing, so it is not the way back.
+	fakeExecutable(t, testExe("elsewhere", "xyz-memory"))
+	if m := stop(); strings.Contains(m["zh"], "图标") || !strings.HasSuffix(m["zh"], " start") {
+		t.Fatalf("an icon that no longer works was given as the way back: %q", m)
+	}
+	// Opened from the icon, then the icon was taken away.
+	t.Setenv(launcherEnv, "1")
+	wantIcon(t, vault, "remove", iconAbsent)
+	defer iconRemoved.Store(false)
+	if m := stop(); strings.Contains(m["zh"], "双击") || !strings.HasSuffix(m["zh"], " start") {
+		t.Fatalf("sent back to an icon that is gone: %q", m)
+	}
 }
 
 func TestStudioReturnPageCopy(t *testing.T) {
-	for _, k := range []string{"stopNoIcon", "iconAsk", "iconAdd", "iconRemove", "iconWait", "iconReady", "iconLinux", "iconOld", "iconTaken", "iconTemp", "iconFail"} {
+	for _, k := range []string{"stopNoIcon", "stopDraft", "iconAsk", "iconAdd", "iconRemove", "iconWait", "iconReady", "iconLinux", "iconOld", "iconTaken", "iconTemp", "iconFail"} {
 		for _, lang := range []string{"zh", "en"} {
 			i18nLine(t, lang, k)
 		}
@@ -107,7 +119,7 @@ func TestStudioReturnPageCopy(t *testing.T) {
 	// Closing: the question reminds a person without an icon, and what stays on screen is only how to come back.
 	stop := studioHTML[strings.Index(studioHTML, "$('stopStudioBtn').onclick"):]
 	stop = stop[:strings.Index(stop, "\n};")]
-	for _, want := range []string{"iconInfo.state === 'absent' ? T().stopNoIcon", "'.wrap > section, .wrap > .tip, .hdr-right", "$('stoppedCard').hidden = false"} {
+	for _, want := range []string{"iconInfo.state === 'absent' ? T().stopNoIcon", "$('note').value.trim() ? T().stopDraft", "'.wrap > section, .wrap > .tip, .hdr-right", "$('stoppedCard').hidden = false"} {
 		if !strings.Contains(stop, want) {
 			t.Errorf("stop handler lacks %q", want)
 		}
@@ -154,10 +166,16 @@ func TestKeySplitGuide(t *testing.T) {
 	if !strings.Contains(g, want) {
 		t.Fatalf("guide misses the exact command %q:\n%s", want, g)
 	}
-	if err := os.Remove(kp); err != nil {
+	// As on a new computer where the program was opened first: a new key is in the way.
+	// The refusal must say what the guide says, rename it, and then the command works.
+	again := []string{"key-recover", "--key", kp, "--dir", vault, "--s1", shares[2][len("share-3: "):], "--s2", shares[0][len("share-1: "):]}
+	if err := run(again, strings.NewReader(""), &out, false, false); err == nil || !strings.Contains(err.Error(), "改个名字") || !strings.Contains(g, "新的 owner.key 改个名字") || !strings.Contains(g, "rename that new owner.key") {
+		t.Fatalf("a new key in the way must be explained: %v\n%s", err, g)
+	}
+	if err := os.Rename(kp, kp+".new"); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{"key-recover", "--key", kp, "--dir", vault, "--s1", shares[2][len("share-3: "):], "--s2", shares[0][len("share-1: "):]}, strings.NewReader(""), &out, false, false); err != nil {
+	if err := run(again, strings.NewReader(""), &out, false, false); err != nil {
 		t.Fatalf("the command in the guide does not work: %v", err)
 	}
 	if got, err := loadKey(kp); err != nil || got != key {
@@ -168,5 +186,20 @@ func TestKeySplitGuide(t *testing.T) {
 	var d map[string]any
 	if json.Unmarshal(rec.Body.Bytes(), &d) != nil || !strings.Contains(g, d["guide_zh"].(string)) || !strings.Contains(g, d["guide_en"].(string)) {
 		t.Fatalf("page guide differs: %s", rec.Body)
+	}
+}
+
+// A key kept on its own has no vault beside it: the guide must not name a folder that is not there.
+func TestKeySplitGuideNamesNoMissingFolder(t *testing.T) {
+	var out, guide bytes.Buffer
+	old := keySplitGuideOut
+	keySplitGuideOut = &guide
+	defer func() { keySplitGuideOut = old }()
+	dir := t.TempDir()
+	if err := runKeySplit(filepath.Join(dir, "my.key"), [32]byte{9}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if g := guide.String(); strings.Contains(g, filepath.Join(dir, "vault")) || !strings.Contains(g, "VAULT_FOLDER") {
+		t.Fatalf("names a folder that does not exist:\n%s", g)
 	}
 }

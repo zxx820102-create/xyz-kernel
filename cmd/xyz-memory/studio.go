@@ -411,7 +411,7 @@ func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpe
 	if err != nil {
 		return err
 	}
-	return serveUntilDrained(srv, ln, out)
+	return serveUntilDrained(srv, ln, dir, out)
 }
 
 // serveStudioAt is serveStudio for a port the person chose with --port.
@@ -423,5 +423,5 @@ func serveStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out 
 	if err != nil {
 		return err
 	}
-	return serveUntilDrained(srv, ln, out)
+	return serveUntilDrained(srv, ln, dir, out)
 }
