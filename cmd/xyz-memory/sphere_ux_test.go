@@ -45,8 +45,8 @@ func TestStudioDefaultPortFallbackOnDoubleLaunch(t *testing.T) {
 
 	// Verify 100% EN/ZH i18n parity for all primary Studio controls.
 	for _, id := range []string{
-		"connectAIBtn", "tConnectAI", "copyAICfgBtn",
-		"keyWizBtn", "tKeyWiz", "genSharesBtn", "verifySharesBtn",
+		"moreBtn", "tConnectAI", "claudeCodeBtn", "copyAICfgBtn",
+		"tKeyWiz", "genSharesBtn", "verifySharesBtn",
 		"starterCartBtn", "forgeToggleBtn", "forgeMountBtn", "forgeDlBtn",
 	} {
 		needle := "$('" + id + "').textContent"

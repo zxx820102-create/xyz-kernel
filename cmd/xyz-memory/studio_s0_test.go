@@ -147,9 +147,9 @@ func i18nLine(t *testing.T, lang, key string) string {
 	return line[:strings.Index(line, "\n")]
 }
 
-// S0: what a family member sees first has no computer words; the rest sits behind 更多.
+// S0: what a family member sees first has no computer words; the rest sits in the settings.
 func TestStudioHomeNoInternalWords(t *testing.T) {
-	for _, k := range []string{"title", "sub", "drop", "notePh", "save", "searchPh", "emptyFirst", "stats", "copy", "wisdom", "failed", "betaTitle", "beta", "betaAck", "betaFirst", "more"} {
+	for _, k := range []string{"title", "sub", "hero", "note", "keys", "drop", "exportQ", "exportHow", "moveIn", "recent", "newToMe", "empty", "save", "stats", "iconAsk", "copy", "wisdom", "failed", "betaTitle", "beta", "betaAck", "betaFirst", "more"} {
 		for _, lang := range []string{"zh", "en"} {
 			line := strings.ToLower(i18nLine(t, lang, k))
 			for _, w := range []string{"aes", "加密", "卷", "mcp", "json", "127.0.0.1", "卡带", "胶囊", "merkle", "token", "口令", "vol", "encrypt", "cartridge", "capsule", "loopback", "主权"} {
@@ -159,7 +159,7 @@ func TestStudioHomeNoInternalWords(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"[hidden] { display:none !important; }", `id="connectAIBtn" hidden`, `<div class="tip" id="keyTip" hidden>`, `id="cosmosCard" hidden`,
+	for _, want := range []string{"[hidden] { display:none !important; }", `<div id="settings" hidden>`,
 		`id="moreBtn" aria-expanded="false"`, "$('moreBtn').textContent = t.more;", "document.title = t.title;"} {
 		if !strings.Contains(studioHTML, want) {
 			t.Errorf("missing %q", want)
@@ -171,21 +171,17 @@ func TestStudioHomeNoInternalWords(t *testing.T) {
 }
 
 // RED P0-2 / P2-7: nothing is written until the person presses 我知道这是内测, every
-// time the page opens; the notice says plainly that this computer is the trust boundary.
+// time the page opens, asked before the first thing is saved; the notice says plainly that this computer is the trust boundary.
 func TestStudioBetaNoticeBeforeGate(t *testing.T) {
-	card, drop := strings.Index(studioHTML, `<section class="card" id="betaCard" aria-labelledby="tBetaTitle">`), strings.Index(studioHTML, `id="drop"`)
-	if card < 0 || drop < 0 || card > drop || !strings.Contains(studioHTML, `<button class="primary" id="betaAckBtn">我知道这是内测</button>`) {
-		t.Fatal("beta notice with its button must come before the import area")
-	}
 	fn := studioHTML[strings.Index(studioHTML, "async function importPayload("):]
 	fn = fn[:strings.Index(fn, "\n}\n")]
 	gate, post := strings.Index(fn, "if (!betaAck) {"), strings.Index(fn, "fetch('/api/import'")
 	if gate < 0 || post < 0 || gate > post || !strings.Contains(fn[gate:post], "T().betaFirst") || !strings.Contains(fn[gate:post], "return;") {
 		t.Fatalf("importPayload must stop before posting until acknowledged: %q", fn)
 	}
-	// Asked on the spot, it shows the whole notice; both ways of saving go through it.
-	for _, want := range []string{"if (!askBeta()) { ", "&& !betaAck && !askBeta()) { say(", "confirm(T().betaTitle + '\\n\\n' + T().beta + '\\n\\n' + T().betaAsk)",
-		"let betaAck = false;", "坐到这台已登录电脑前的人", "Anyone sitting at this logged-in computer", "$('betaAckBtn').textContent = t.betaAck;", "$('tBeta').textContent = t.beta;"} {
+	// The question shows the whole notice and its button says what it does; both ways of saving go through it.
+	for _, want := range []string{"if (!await askBeta()) { ", "&& !betaAck && !await askBeta()) { say(", "return betaAck = await ask(T().betaTitle + '\\n\\n' + T().beta, T().betaAck);",
+		"let betaAck = false;", "坐到这台已登录电脑前的人", "Anyone sitting at this logged-in computer", "betaAck: '我知道这是内测，存下'"} {
 		if !strings.Contains(studioHTML, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -193,7 +189,7 @@ func TestStudioBetaNoticeBeforeGate(t *testing.T) {
 	if strings.Contains(studioHTML, "xyz_beta") {
 		t.Error("the acknowledgement must live only in page memory")
 	}
-	for _, k := range []string{"betaTitle:", "beta:", "betaAck:", "betaFirst:", "betaAsk:", "betaOk:", "more:"} {
+	for _, k := range []string{"betaTitle:", "beta:", "betaAck:", "betaFirst:", "more:"} {
 		if strings.Count(studioHTML, "\n    "+k) != 2 {
 			t.Errorf("i18n key %s must exist in both zh and en", k)
 		}

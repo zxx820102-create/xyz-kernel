@@ -7,12 +7,6 @@ const studioWaitingCard = `<section class="card" id="waitingCard" aria-labelledb
     <div class="sub" id="tWaitingSub"></div>
     <div class="list" id="waitingList"></div>
   </section>
-  <div class="msg" id="waitingMsg" role="status" aria-live="polite" hidden></div>
-  <div class="tip" id="aiTip" hidden>
-    <span id="tAI" role="status" aria-live="polite" style="flex:1;min-width:200px"></span>
-    <button class="soft" id="aiConnectBtn">连接我的 AI</button>
-    <button class="soft" id="aiPauseBtn">暂停 AI 读取</button>
-  </div>
 `
 
 const studioScriptUpdates = `const UPDATES = {
@@ -30,8 +24,7 @@ const studioScriptUpdates = `const UPDATES = {
     aiPaused: '已暂停：AI 读不到这里，也不能递话过来。如果某个 AI 接的是旧版程序（v1.0.0-alpha.6 或更早），它不认这个开关，要去那个 AI 的设置里关掉。', aiUnusable: 'AI 来访的记录读不出来，不知道查过几次。',
     aiPause: '暂停 AI 读取', aiResume: '恢复 AI 读取', aiFail: '没改成：',
     retold: s => ' 还有一条改主意的话里也写着它：「' + s + '」。想一起忘掉，搜到它再点「忘记」。',
-    again: s => ' 它原来取代的这条又算数了：「' + s + '」。',
-    connect: '连接我的 AI'
+    again: s => ' 它原来取代的这条又算数了：「' + s + '」。'
   },
   en: {
     title: n => 'Your AI asks you to keep ' + n + (n === 1 ? ' sentence' : ' sentences'),
@@ -47,8 +40,7 @@ const studioScriptUpdates = `const UPDATES = {
     aiPaused: 'Paused: no AI can read here or hand anything over. An AI connected to an older program (v1.0.0-alpha.6 or earlier) does not know this switch; turn it off in that AI\'s settings.', aiUnusable: 'The record of AI visits cannot be read, so the count is unknown.',
     aiPause: 'Pause AI access', aiResume: 'Let AI read again', aiFail: 'Not changed: ',
     retold: s => ' A later change still mentions it: "' + s + '". To forget that too, find it and press Forget.',
-    again: s => ' What it had replaced counts again: "' + s + '".',
-    connect: 'Connect my AI'
+    again: s => ' What it had replaced counts again: "' + s + '".'
   }
 };
 const U = () => UPDATES[lang];
@@ -60,22 +52,22 @@ function button(cls, text, onclick) {
   return b;
 }
 function line(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
-function sayWaiting(text) { $('waitingMsg').hidden = !text; $('waitingMsg').textContent = text; }
 
 // decide sends the person's decision; say puts a refusal next to the form it is about.
-async function decide(body, draft, done, say) {
-  if (body.action === 'save' && !betaAck && !askBeta()) { say(T().betaFirst); $('betaAckBtn').focus(); return; }
+async function decide(body, draft, done, say, fromBox) {
+  if (body.action === 'save' && !betaAck && !await askBeta()) { say(T().betaFirst); return; }
   let r;
   try { r = await fetch('/api/proposals', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }); }
   catch (_) { lost(); say(T().notSaved); return; }
   if (!r.ok) { say(U().fail + await r.text()); if (r.status === 409) loadWaiting(); return; }
   drafts.delete(draft);
-  sayWaiting(done);
+  if (fromBox) { $('note').value = ''; growBox(); }
   await loadWaiting();
   await doSearch();
-  $('waitingMsg').scrollIntoView({ block: 'center' });
+  $('msg').textContent = done;
+  $('msg').scrollIntoView({ block: 'center' });
   // The button that had the focus is gone: go on with the next sentence, or with the search.
-  ($('waitingList').querySelector('textarea') || $('q')).focus({ preventScroll: true });
+  ($('waitingList').querySelector('textarea') || $('note')).focus({ preventScroll: true });
 }
 
 // One sentence to keep and the two buttons. The words live in draft, so drawing
@@ -100,6 +92,7 @@ function renderWaiting(force) {
   const now = waiting.map(p => p.id).join();
   if (now === waitingShown && !force) return; // keep what the person is typing
   waitingShown = now;
+  renderState();
   $('tWaiting').textContent = U().title(waiting.length);
   $('tWaitingSub').textContent = U().sub;
   $('waitingList').replaceChildren(...waiting.map(p => {
@@ -143,8 +136,7 @@ function renderAI() {
   const when = ai.last ? new Date(ai.last).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   $('tAI').textContent = ai.paused ? U().aiPaused : ai.unusable ? U().aiUnusable : U().aiToday(ai.today, when);
   $('aiPauseBtn').textContent = ai.paused ? U().aiResume : U().aiPause;
-  $('aiConnectBtn').textContent = U().connect;
-  $('aiConnectBtn').hidden = !!ai.last; // connected already
+  renderState();
 }
 async function askAI(change) {
   try {
@@ -156,15 +148,12 @@ async function askAI(change) {
     if (change) $('tAI').textContent = U().aiFail + e.message;
   }
 }
-$('aiConnectBtn').onclick = () => {
-  if ($('moreBtn').getAttribute('aria-expanded') !== 'true') $('moreBtn').click();
-  if ($('connectAICard').style.display === 'none') $('connectAIBtn').click();
-  $('connectAICard').scrollIntoView({ block: 'start' });
-};
 $('aiPauseBtn').onclick = () => askAI({ paused: !ai.paused });
 
-// Under a search result: say when it was replaced, else offer to replace it.
-function markUpdate(m, el, body, meta) {
+// Under an entry: say when it was replaced, else offer to replace it. When the
+// box already holds a whole sentence, that is most likely what it is now: the
+// offer is in plain sight then, and starts with those words.
+function markUpdate(m, el, body, meta, row, q) {
   if (m.later) {
     el.classList.add('old');
     body.append(line('later', U().later + m.later_text));
@@ -175,16 +164,17 @@ function markUpdate(m, el, body, meta) {
   const show = focus => {
     const draft = drafts.get(key);
     const form = sentenceForm(draft,
-      (text, say) => text.trim() === draft.start.trim() ? say(U().unfinished) : decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say),
+      (text, say) => text.trim() === draft.start.trim() ? say(U().unfinished) : decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say, draft.start ? '' : text),
       U().cancel, () => { drafts.delete(key); form.box.remove(); open.hidden = false; open.focus(); });
     body.append(form.box); open.hidden = true;
     if (focus) { form.area.focus(); form.area.setSelectionRange(draft.text.length, draft.text.length); }
   };
+  const whole = sentence(q) && m.text.trim() !== asked();
   const open = button('soft around', U().change, () => {
-    const start = U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
-    drafts.set(key, { text: start, start }); show(true);
+    const start = whole ? '' : U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
+    drafts.set(key, { text: start || asked(), start }); show(true);
   });
-  meta.append(open);
+  (whole ? meta : row).append(open);
   if (drafts.has(key)) show(false);
 }
 window.addEventListener('focus', () => { loadWaiting(); askAI(); });

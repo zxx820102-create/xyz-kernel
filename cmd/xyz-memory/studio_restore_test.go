@@ -113,7 +113,7 @@ func TestStudioRemindsOfTheLastBackup(t *testing.T) {
 	if rec := iconRequest(h, http.MethodGet, "/api/backup", "", func(r *http.Request) { r.Header.Del("X-XYZ-Memory-Token") }); rec.Code != 401 {
 		t.Error("needs the token", rec.Code)
 	}
-	for _, s := range []string{"!backup ? B().never : sharesMade ? B().last(backup) : B().half", "fetch('/api/restore', { method: 'POST', body: f,", "$('keyWizMsg').textContent = B().restored(await r.json());"} {
+	for _, s := range []string{"!backup ? B().never : sharesMade ? B().last(shortDate(backup)) : B().half", "fetch('/api/restore', { method: 'POST', body: f,", "$('keyWizMsg').textContent = B().restored(await r.json());"} {
 		if !strings.Contains(studioHTML, s) {
 			t.Errorf("missing %q", s)
 		}

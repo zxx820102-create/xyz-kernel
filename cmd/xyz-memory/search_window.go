@@ -28,6 +28,7 @@ const (
 type searchOpts struct {
 	Query, Source string
 	Limit         int
+	AsSaved       bool // nothing asked for: what came in together stays in its order
 	Context       int
 	From, To      time.Time
 	Around        string
@@ -209,7 +210,14 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 		if byTime {
 			return snap.seq[hits[i].id] < snap.seq[hits[j].id] // no words: time order
 		}
-		return snap.hitBefore(hits[i].score, hits[i].id, hits[j].score, hits[j].id)
+		a, b := hits[i].id, hits[j].id
+		if o.AsSaved && q == "" {
+			ta, oka := snap.timeOf(a)
+			if tb, okb := snap.timeOf(b); oka == okb && ta.Equal(tb) {
+				return snap.seq[a] < snap.seq[b]
+			}
+		}
+		return snap.hitBefore(hits[i].score, a, hits[j].score, b)
 	})
 	res.Matched = len(hits)
 	if len(hits) > limit {

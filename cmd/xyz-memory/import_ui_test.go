@@ -60,7 +60,7 @@ func TestStudioShowsHitCountAndTitle(t *testing.T) {
 	if !strings.Contains(studioScript, "m.title") {
 		t.Error("the result row must show the conversation title")
 	}
-	if !strings.Contains(studioScript, "ti.textContent = '《' + m.title") || strings.Contains(studioScript, "ti.innerHTML") {
+	if !strings.Contains(studioScript, "where.textContent = [when(m.time)") || !strings.Contains(studioScript, "m.title ? '《' + m.title + '》' : ''") || strings.Contains(studioHTML, "innerHTML") {
 		t.Error("titles come from an export: set them with textContent, never innerHTML")
 	}
 }

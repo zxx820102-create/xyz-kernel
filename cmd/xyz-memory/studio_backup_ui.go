@@ -1,13 +1,17 @@
 package main
 
 // Backing up and bringing a backup in. Candidate wording (候选措辞).
-const studioBackupRows = `<div class="sub" id="tBackupNote">第 1 步，存记忆：</div>
+const studioBackupRows = `<h3 id="tBackupHead">备份</h3>
+    <div class="sub" id="tBackupNote">第 1 步，存记忆：</div>
     <div class="row"><button class="primary" id="backupFileBtn">存一份记忆备份（下载一个文件）</button></div>
     <div class="msg" id="backupMsg" role="status" aria-live="polite"></div>
-    <div class="sub" id="tKeyNote">第 2 步，抄钥匙：</div>
+    <details class="fold" id="cmdFold" hidden><summary id="tCmd"></summary><div class="text" id="cmdOut"></div></details>
+    <div class="sub" id="tKeyNote" style="margin-top:14px">第 2 步，抄钥匙：</div>
     <div class="row"><button class="primary" id="genSharesBtn">生成 3 份恢复份额</button></div>
+    <div class="sub" id="tKeyWiz" style="margin-top:10px">每一份默认打码，防旁人偷看；点一下或把鼠标移到某一份上才显示。抄在纸上分开放，只在这一页显示。</div>
     <div class="list" id="sharesOut"></div>
     <div class="msg" id="keyWizMsg" role="status" aria-live="polite" style="white-space:pre-wrap"></div>
+    <h3 id="tRestoreHead">拿回来，或从另一台电脑搬过来</h3>
     <div class="sub" id="tRestoreNote">要拿回来时：</div>
     <div class="row">
       <input type="text" id="shA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
@@ -20,14 +24,17 @@ const studioBackupRows = `<div class="sub" id="tBackupNote">第 1 步，存记�
 
 const studioScriptBackup = `const BACKUP = {
   zh: {
-    btn: '备份', never: '备份（还没备份过）', last: d => '备份（上次 ' + d + '）', half: '备份（钥匙还没抄）',
+    head: '备份', headBack: '拿回来，或从另一台电脑搬过来', never: '还没备份过', last: d => '上次备份 ' + d, half: '钥匙还没抄',
+    isBackup: '这是一份记忆备份。先在这里填两份恢复份额（抄在纸上的整行），再点「用这两份打开一个备份」。',
     next: '\n还差一步：点下面的「生成 3 份恢复份额」，把钥匙抄下来。没有钥匙，这个备份谁也打不开，你也一样。', packing: '正在打包…',
     file: '存一份记忆备份（下载一个文件）', note: '第 1 步，存记忆。钥匙和记忆要分开备份，两样都有才找得回来。',
     keyNote: '第 2 步，抄钥匙。抄一次就够，除非换了钥匙。',
-    done: (n, cmd) => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。\n换新电脑时：打开这个程序，点「备份」，填任意两张纸上的整行，再选这个文件，就都回来了。\n会用终端、又想沿用原来那把钥匙的，先别打开程序，运行（程序不叫 xyz-memory 的，换成它的完整位置）：\n' + cmd,
+    done: n => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。',
+    cmdQ: '会用终端，换电脑时想沿用原来那把钥匙？',
+    cmd: c => '在新电脑上先别打开程序，运行下面这一行（程序不叫 xyz-memory 的，换成它的完整位置）：\n' + c,
     fail: '没备份成：',
     restore: '用这两份打开一个备份，合进这里',
-    restoreNote: '要拿回来时：换了新电脑，或想把另一台电脑的记忆合过来：在下面填那台电脑抄下的任意两份，再选它的备份文件。只会加进来，这里原有的不动。',
+    restoreNote: '换了新电脑，或想把另一台电脑的记忆合过来：在下面填那台电脑抄下的任意两份，再选它的备份文件。只会加进来，这里原有的不动。',
     needShares: '先填两份恢复份额，再选备份文件。', working: '正在打开备份…',
     restored: j => '合进来了 ' + j.added + ' 条，本来就有的 ' + j.skipped + ' 条没有重复存。' +
       (j.forgotten_here ? '有 ' + j.forgotten_here + ' 条是你在这里忘掉过的，没有带回来。' : '') +
@@ -38,14 +45,17 @@ const studioScriptBackup = `const BACKUP = {
     restoreFail: '没合进来：'
   },
   en: {
-    btn: 'Back up', never: 'Back up (never done yet)', last: d => 'Back up (last ' + d + ')', half: 'Back up (key not written down yet)',
+    head: 'Back up', headBack: 'Get it back, or bring it from another computer', never: 'Never backed up', last: d => 'Last backup ' + d, half: 'Key not written down yet',
+    isBackup: 'This is a backup of a memory. First fill in two recovery shares here (whole lines from the sheets), then press "Open a backup with these two".',
     next: '\nOne step left: press "Generate 3 Shares" below and write the key down. Without the key nobody can open this backup, you included.', packing: 'Packing…',
     file: 'Save a copy of my memory (downloads one file)', note: 'Step 1, the memory. Back up the key and the memory separately; you need both to get everything back.',
     keyNote: 'Step 2, the key. Writing it down once is enough, unless the key changes.',
-    done: (n, cmd) => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.\nOn a new computer: open this program, press "Back up", fill in the full lines from any two sheets and pick this file; everything comes back.\nIf you use a terminal and want to keep the same key, do not open the program first and run this (if the program has another name, use its full path):\n' + cmd,
+    done: n => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.',
+    cmdQ: 'At home in a terminal, and want to keep the same key on a new computer?',
+    cmd: c => 'Do not open the program there first; run this line (if the program has another name, use its full path):\n' + c,
     fail: 'Not backed up: ',
     restore: 'Open a backup with these two and add it here',
-    restoreNote: 'To get it back: on a new computer, or to bring in the memories of another one: fill in any two shares written down for that computer below, then pick its backup file. It only adds; what is here stays as it is.',
+    restoreNote: 'On a new computer, or to bring in the memories of another one: fill in any two shares written down for that computer below, then pick its backup file. It only adds; what is here stays as it is.',
     needShares: 'First fill in two recovery shares, then pick the backup file.', working: 'Opening the backup…',
     restored: j => 'Added ' + j.added + '; ' + j.skipped + ' were here already and were not stored twice.' +
       (j.forgotten_here ? ' ' + j.forgotten_here + ' had been forgotten here and were left out.' : '') +
@@ -59,7 +69,8 @@ const studioScriptBackup = `const BACKUP = {
 const B = () => BACKUP[lang];
 let backup = null, sharesMade = ''; // the days of the last backup and of the shares; '' for never, null while unknown
 function renderBackup() {
-  $('backupBtn').textContent = backup === null ? B().btn : !backup ? B().never : sharesMade ? B().last(backup) : B().half;
+  $('backupState').textContent = backup === null ? '' : !backup ? B().never : sharesMade ? B().last(shortDate(backup)) : B().half;
+  $('tBackupHead').textContent = B().head; $('tRestoreHead').textContent = B().headBack;
   $('backupFileBtn').textContent = B().file;
   $('tBackupNote').textContent = B().note;
   $('tKeyNote').textContent = B().keyNote;
@@ -69,10 +80,9 @@ function renderBackup() {
 async function askBackup() {
   try { const r = await fetch('/api/backup'); if (r.ok) { const j = await r.json(); backup = j.last; sharesMade = j.shares; } } catch (_) {}
   // The notice is there because this could be the only copy. Once memory and key are both backed up it no longer stands in the way.
-  if (backup && sharesMade) { betaAck = true; $('betaAckBtn').hidden = $('tBeta').hidden = true; }
-  renderBackup();
+  if (backup && sharesMade) betaAck = true;
+  renderBackup(); renderState();
 }
-$('backupBtn').onclick = () => { const c = $('keyWizCard'); c.hidden = false; c.style.display = 'block'; c.scrollIntoView({ block: 'start' }); };
 $('backupFileBtn').onclick = async () => {
   $('backupFileBtn').disabled = true; $('backupMsg').textContent = B().packing;
   try {
@@ -84,7 +94,8 @@ $('backupFileBtn').onclick = async () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
     await askBackup();
-    $('backupMsg').textContent = B().done(name, cmd) + (sharesMade ? '' : B().next);
+    $('backupMsg').textContent = B().done(name) + (sharesMade ? '' : B().next);
+    $('cmdFold').hidden = false; $('tCmd').textContent = B().cmdQ; $('cmdOut').textContent = B().cmd(cmd);
   } catch (e) { if (e instanceof TypeError) lost(); $('backupMsg').textContent = B().fail + e.message; }
   finally { $('backupFileBtn').disabled = false; }
 };

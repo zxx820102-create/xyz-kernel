@@ -111,15 +111,16 @@ func TestStudioReturnPageCopy(t *testing.T) {
 			i18nLine(t, lang, k)
 		}
 	}
-	// The button sits outside 更多, and the backup hint is told in the first card.
-	tip := strings.Index(studioHTML, `id="returnTip"`)
-	if tip < 0 || tip > strings.Index(studioHTML, `id="cosmosCard"`) || !strings.Contains(i18nLine(t, "zh", "beta"), "怎么备份：点上面的「备份」") || !strings.Contains(i18nLine(t, "en", "beta"), `press "Back up" above`) {
+	// The icon is the first thing offered on the page itself, before the settings, and the beta notice says where to back up.
+	offer := strings.Index(studioScript, "if (iconInfo.state === 'absent') return [T().iconAsk, T().iconAdd,")
+	if offer < 0 || offer > strings.Index(studioScript, "if (backup === '') return [") || strings.Index(studioHTML, `id="nudge"`) > strings.Index(studioHTML, `id="settings"`) ||
+		!strings.Contains(i18nLine(t, "zh", "beta"), "怎么备份：点右上角的「设置」，打开「备份与换电脑」") || !strings.Contains(i18nLine(t, "en", "beta"), `press Settings at the top right, then "Back up and move"`) {
 		t.Error("return button or key backup hint is hidden")
 	}
 	// Closing: the question reminds a person without an icon, and what stays on screen is only how to come back.
 	stop := studioHTML[strings.Index(studioHTML, "$('stopStudioBtn').onclick"):]
 	stop = stop[:strings.Index(stop, "\n};")]
-	for _, want := range []string{"iconInfo.state === 'absent' ? T().stopNoIcon", "$('note').value.trim() ? T().stopDraft", "'.wrap > section, .wrap > .tip, .hdr-right", "$('stoppedCard').hidden = false"} {
+	for _, want := range []string{"iconInfo.state === 'absent' ? T().stopNoIcon", "unsaved() ? T().stopDraft", "'#room, #settings, .hdr-right", "$('stoppedCard').hidden = false"} {
 		if !strings.Contains(stop, want) {
 			t.Errorf("stop handler lacks %q", want)
 		}

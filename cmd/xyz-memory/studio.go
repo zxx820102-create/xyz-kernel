@@ -146,7 +146,7 @@ func handleStudioSearch(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		res, err := searchVaultContext(dir, key, searchOpts{Query: qv.Get("q"), Source: qv.Get("source"), Limit: 50, Context: ctx, From: lo, To: hi, Around: qv.Get("around"), K: k})
+		res, err := searchVaultContext(dir, key, searchOpts{Query: qv.Get("q"), Source: qv.Get("source"), Limit: 50, AsSaved: true, Context: ctx, From: lo, To: hi, Around: qv.Get("around"), K: k})
 		mu.Unlock()
 		if errors.Is(err, errUnknown) || errors.Is(err, errAmbiguous) {
 			http.Error(w, err.Error(), http.StatusNotFound)

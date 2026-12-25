@@ -61,7 +61,7 @@ LONG_DESCRIPTION = f"""**先放点东西进去。** 新的记忆库是空的，�
 
 想不经过 Claude、自己双击就打开的：在记忆室里点「在桌面放一个图标」；或到[下载页]({REPO}/releases)的同一个版本里下载你电脑用的压缩包（名字以 XYZ-macOS、XYZ-Windows 或 XYZ-Linux 开头），解压后双击 Start-XYZ，系统拦下它时照压缩包里的 README-OPEN 做。两边是同一个库。
 
-**备份钥匙。** 第一次运行会在这台电脑上生成一把钥匙，丢了谁也打不开这些记忆。在记忆室里点「生成 3 份恢复份额」，抄下来，放在 3 个不同的地方。
+**备份钥匙。** 第一次运行会在这台电脑上生成一把钥匙，丢了谁也打不开这些记忆。在记忆室里打开「设置 → 备份与换电脑」，点「生成 3 份恢复份额」，抄下来，放在 3 个不同的地方。
 
 **你的数据去哪。** 记忆文件加密留在这台电脑上。Claude 搜到的条目（每次最多 10 条）会发给它用的 AI 服务，没搜到的不会。
 
@@ -71,7 +71,7 @@ LONG_DESCRIPTION = f"""**先放点东西进去。** 新的记忆库是空的，�
 
 To open it yourself without Claude, press "Put an icon on my desktop" in the memory room, or get the zip for your computer from the same version on the [download page]({REPO}/releases) (its name starts with XYZ-macOS, XYZ-Windows or XYZ-Linux), unzip it and double-click Start-XYZ; if your system blocks it, follow README-OPEN in the zip. Both use the same memory.
 
-**Back up your key.** The first run creates a key on this computer. If it is lost, nobody can open these memories. In the memory room, click "Generate 3 Shares", copy them down and keep them in 3 different places.
+**Back up your key.** The first run creates a key on this computer. If it is lost, nobody can open these memories. In the memory room, open Settings, "Back up and move", and press "Generate 3 Shares", copy them down and keep them in 3 different places.
 
 **Where your data goes.** The memory files stay encrypted on this computer. The entries Claude finds (at most 10 per search) are sent to the AI service it uses; the rest are not.
 """

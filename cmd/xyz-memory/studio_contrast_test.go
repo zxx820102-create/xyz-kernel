@@ -17,9 +17,10 @@ var (
 	cssVarRe  = regexp.MustCompile(`--([\w-]+):\s*(#[0-9a-fA-F]{3,6})`)
 )
 
-// 文字规则 → 它实际所在的底（来自页面结构：提示语在卡片里、条目元信息在条目里）。
+// 文字规则 → 它实际所在的底（来自页面结构：条目直接放在页面上）。
 var studioTextOnSurface = [][2]string{
-	{".sub", "body"}, {".sub", ".card"}, {".meta", ".item"}, {".msg", ".card"}, {".text", ".item"},
+	{".sub", "body"}, {".sub", ".card"}, {".sub", ".box"}, {".meta", "body"}, {".msg", "body"}, {".msg", ".card"}, {".text", "body"},
+	{".item.old > .item-body > .text", "body"}, {"button.quiet", "body"}, {"button.quiet", ".tip"}, {".headrow strong", "body"},
 }
 
 func studioCSS(t *testing.T) (map[string]map[string]string, map[string]string) {

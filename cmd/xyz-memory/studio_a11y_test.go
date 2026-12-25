@@ -23,7 +23,7 @@ func TestStudioImportAccessible(t *testing.T) {
 			t.Fatalf("missing %q", want)
 		}
 	}
-	for _, id := range []string{"note", "q"} {
+	for _, id := range []string{"note"} { // one box, for writing and for finding
 		if !regexp.MustCompile(`id="` + id + `"[^>]* aria-label="[^"]+"`).MatchString(studioHTML) {
 			t.Fatalf("#%s has no accessible name in markup", id)
 		}
@@ -31,7 +31,7 @@ func TestStudioImportAccessible(t *testing.T) {
 			t.Fatalf("#%s name does not follow the language switch", id)
 		}
 	}
-	for _, k := range []string{"noteLabel:", "searchLabel:", "pick:", "emptyNote:"} {
+	for _, k := range []string{"noteLabel:", "actsOf:", "pick:", "emptyNote:"} {
 		if strings.Count(studioHTML, k) != 2 {
 			t.Fatalf("i18n key %s must exist in both zh and en", k)
 		}

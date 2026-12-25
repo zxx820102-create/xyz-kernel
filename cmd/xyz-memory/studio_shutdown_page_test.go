@@ -15,7 +15,7 @@ func TestStudioStopButtonChecksReply(t *testing.T) {
 	if j := strings.Index(fn, "\n};"); j > 0 {
 		fn = fn[:j]
 	}
-	for _, want := range []string{"fetch('/api/shutdown'", "confirm(", "!r.ok", "studioStopped = true", "message_zh", "message_en", "stopNoReply"} {
+	for _, want := range []string{"fetch('/api/shutdown'", "if (!await ask(", "!r.ok", "studioStopped = true", "message_zh", "message_en", "stopNoReply"} {
 		if !strings.Contains(fn, want) {
 			t.Fatalf("stop handler lacks %q", want)
 		}

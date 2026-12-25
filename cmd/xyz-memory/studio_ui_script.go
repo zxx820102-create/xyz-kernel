@@ -1,9 +1,10 @@
 package main
 
 // studioScript is the Studio page script, assembled from studioScriptI18N (strings, language, state helpers),
-// studioScriptUpdates (sentences to keep, studio_updates_ui.go), studioScriptBackup, studioScriptImport (files and notes) and
-// studioScriptLogic (rendering and actions, studio_ui_script_logic.go).
-const studioScript = studioScriptI18N + studioScriptUpdates + studioScriptBackup + studioScriptImport + studioScriptLogic
+// studioScriptSettings (settings, the next step, questions; studio_settings_ui.go), studioScriptUpdates (sentences to
+// keep, studio_updates_ui.go), studioScriptBackup, studioScriptImport (files and notes), studioScriptCosmos and
+// studioScriptLogic (the box and the entries, studio_ui_script_logic.go).
+const studioScript = studioScriptI18N + studioScriptSettings + studioScriptUpdates + studioScriptBackup + studioScriptImport + studioScriptCosmos + studioScriptLogic
 
 // 候选措辞：本次新增或改过的页面用字（hits、stats、shown、tooBig、dateNote，
 // 以及导入后「补上了时间或标题」的提示）都待项目负责人定。
@@ -13,20 +14,38 @@ const I18N = {
     title: '{名}',
     sub: '存在这台电脑里，不联网也能用。',
     betaTitle: '这是内测版',
-    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。怎么备份：点上面的「备份」。',
-    betaAck: '我知道这是内测',
-    betaFirst: '先读上面的内测说明，点「我知道这是内测」，才能存。',
-    betaAsk: '知道了，点「确定」就存；点「取消」先不存。',
-    betaOk: '好的，现在可以存了。内测说明会一直留在上面。',
-    more: '更多（给懂电脑的人）',
-    stopBtn: '安全关闭',
-    stopTitle: '安全关闭本机记忆室：正在写的东西会先写完',
+    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。怎么备份：点右上角的「设置」，打开「备份与换电脑」。',
+    betaAck: '我知道这是内测，存下',
+    betaFirst: '还没存。要先点「我知道这是内测，存下」。',
+    cancel: '先不',
+    more: '设置',
+    hero: '把不想再讲第二遍的话，放在这里。',
+    note: '写一句，或找一句…',
+    keys: '边打边找 · ⌘/Ctrl+回车 存下',
+    recent: '最近存的',
+    newToMe: '以前没说过类似的。要记下它，点「存到这台电脑里」。',
+    olderBtn: '再往前看',
+    older: n => '只列了最近 ' + n + ' 条。更早的，写几个字就能找，或用「筛选」选日期。',
+    filter: '筛选',
+    filterOn: '筛选（开着）',
+    actsOf: s => '这条能做什么：' + s,
+    pickShort: '选中，一起复制',
+    today: '今天',
+    kept: '存好了。',
+    already: '这句以前存过，没有重复存。',
+    notKeptYet: '这是在找，还没存。要记下它，点「存到这台电脑里」。',
+    dropHint: '松手就放进来',
+    moveIn: '从另一台电脑搬过来',
+    exportQ: '怎么拿到以前和 ChatGPT、Claude 聊过的记录？',
+    exportHow: 'ChatGPT：设置 → 数据管理 → 导出数据。\nClaude：设置 → 隐私 → 导出数据。\n它们会发一封邮件给你，点里面的链接，下载一个压缩包。不用解开，整个拖到这一页上就行。\n（菜单名字可能会变，以它们页面上的为准。）',
+    stopBtn: '关闭',
+    stopTitle: '关闭记忆室：正在写的东西会先写完',
     stopped: '已关闭',
     stopConfirm: '要关闭本机记忆室吗？正在导入的会先写完再关。关了以后，这个页面就打不开了，要重新启动才能再用。',
     stopFail: '没关成：',
     // 候选措辞，待项目负责人定：stopNoIcon 和 icon 开头的几句（中英各一）。
-    stopDraft: '框里还有一段没存的字，关掉就没了。想留下：先点「取消」，再点「存到这台电脑里」。\n\n',
-    stopNoIcon: '桌面上还没有放图标。想下次双击就回来：先点「取消」，再点页面里的「在桌面放一个图标」。\n\n',
+    stopDraft: '框里还有一段没存的字，关掉就没了。想留下：先点「先不」，再点「存到这台电脑里」。\n\n',
+    stopNoIcon: '桌面上还没有放图标。想下次双击就回来：先点「先不」，再到「设置 → 桌面图标」里放一个。\n\n',
     iconAsk: '明天怎么回来？这一页关掉以后，今天的链接就打不开了。在桌面放一个图标，以后双击它就能进来。',
     iconAdd: '在桌面放一个图标',
     iconRemove: '拿掉桌面图标',
@@ -38,9 +57,8 @@ const I18N = {
     iconTemp: '这个程序现在在一个临时位置运行，放了图标明天也会失效，所以先不放。请把程序挪到固定的文件夹（macOS：拖进「应用程序」），从那里打开，再回来放图标。',
     iconFail: '没弄成，桌面上的东西没有动：',
     stopNoReply: '没连上本机记忆室，不确定有没有关掉。请回到启动它的地方看一眼。',
-    connectAI: '连接我的 AI',
-    connectAITitle: '接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
-    copyAICfg: '复制 MCP 配置 JSON',
+    connectAITitle: '接上以后，AI 能先来这里查，不用你重讲。数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
+    copyAICfg: '用 Claude 桌面版等：复制配置',
     // 候选措辞：claudeCode 开头的几句（中英各一）。
     claudeCode: '用 Claude Code：复制一行命令',
     aiCfgNext: '接下来，Claude 桌面版这样贴：\n1. 打开 Claude 桌面版的「设置 → 开发者（Developer）→ 编辑配置（Edit Config）」。\n2. 先把那个文件复制一份留着，再打开它，把上面这段贴进去保存。里面已经有 mcpServers 的，只加 "xyz-memory" 那一段。\n3. 退出 Claude 桌面版再打开，对它说「搜一下我的记忆」。\nCursor 等别的工具，贴进它们自己的 MCP 配置文件，步骤一样。',
@@ -49,16 +67,11 @@ const I18N = {
     who: { user: '我', assistant: 'AI', note: '笔记' },
     claudeCodeCopied: '已复制。粘贴到你自己的终端，按回车，再新开一个 Claude Code 窗口，对它说「搜一下我的记忆」。以前接过旧版的，这一行会换成新的；没接过的，它会先说一句「找不到」，不要紧。这个程序的文件以后别挪动，挪了要重新接。',
     claudeCodeManual: '没能自动复制，请手动选中上面这一行复制，粘贴到你自己的终端。',
-    tip: '备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。',
-    keyWiz: '2-of-3 备份向导',
-    keyWizTitle: '备份（恢复份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）',
+    keyWizTitle: '每一份默认打码，防旁人偷看；点一下或把鼠标移到某一份上才显示。抄在纸上分开放，只在这一页显示。',
     genShares: '生成 3 份恢复份额',
     verifyShares: '验证能否恢复钥匙',
-    dismiss: '知道了',
-    drop: '把文件拖到这里，或点这里选（可以一次选几个；ChatGPT、Claude 的导出，.txt、.md 都行；不用选来源，会自己认；一样的内容会跳过）',
-    notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
-    noteLabel: '要记下的内容',
-    searchLabel: '搜索记忆',
+    drop: '放进文件',
+    noteLabel: '写一句，或找一句',
     aiCfgLabel: 'MCP 配置 JSON（只读，可复制）',
     shareALabel: '恢复份额 A',
     shareBLabel: '恢复份额 B',
@@ -69,8 +82,8 @@ const I18N = {
     emptyNote: '框里还是空的，先写点内容再保存。',
     pick: s => '选中这条：' + s,
     save: '存到这台电脑里',
-    cosmosTitle: '因果卡带尺（公开只读 · .xyz 已验真）',
-    cosmosNone: '尚未挂载因果卡带（点右侧即可一键装载示范卡带或安装 .xyz）',
+    cosmosTitle: '因果卡带（给懂电脑的人）',
+    cosmosNone: '还没有装',
     starterCart: '装载示范卡带',
     forgeToggle: '铸造 .xyz 卡带',
     forgeMount: '铸造并挂载',
@@ -80,7 +93,6 @@ const I18N = {
     installCart: '安装 .xyz 卡带',
     cosmosPh: '输入任意节点名或 ID，离线追溯完整因果链…',
     trace: '追溯因果链',
-    searchPh: '找一句存过的话…',
     dateFromLabel: '起始日期（按入库时间）',
     dateToLabel: '结束日期（含当天）',
     ctxLabel: '命中处前后各留多少字',
@@ -93,15 +105,14 @@ const I18N = {
     timeUnknown: '时间不明',
     showFull: '展开全文',
     showSnippet: '收起',
-    shown: (n, total) => '共 ' + total + ' 条匹配，只显示前 ' + n + ' 条；想看别的，把词写具体些，或加上日期范围。',
+    shown: (n, total) => '只显示前 ' + n + ' 条，最像的在前；想看别的，把词写具体些，或用「筛选」选日期。',
     undated: n => '另有 ' + n + ' 条旧记录没有时间，没列入日期窗。',
-    aroundNote: '这是按入库顺序排的前后相邻记录。',
-    search: '搜索',
+    aroundNote: '它前后存的几条',
     all: '全部',
     empty: '没找到。这里按字找，不懂意思：换个说法再试，比如「看牙」换成「牙医」。',
     sampleBtn: '用一句示例',
     sampleText: '今天很累，但我还是温柔地走完了这一天。',
-    trustBtn: '🛡 现场验真',
+    trustBtn: '现场验真',
     trustTitle: '现场验真',
     trustClose: '关闭',
     trustRecheck: '重新验真',
@@ -120,7 +131,6 @@ const I18N = {
     trustRecsConflict: '记忆条数：这次没数成（有记录两份对不上）',
     trustAt: t => '核对时刻：' + t,
     trustErr: e => '现场验真暂时不可用：' + e,
-    emptyFirst: '这里还什么都没有：在上面写一句，点「存到这台电脑里」（也可以按 Cmd/Ctrl+Enter）。',
     copy: '复制选中的内容',
     wisdom: '复制成经验摘要',
     failed: '复制成避坑摘要',
@@ -131,13 +141,13 @@ const I18N = {
     forgot: n => n > 0 ? '已忘记 ' + n + ' 条。' : '没有找到这一条，可能已经忘记过了。',
     allCarts: n => '全部卡带 (' + n + ' · 自动匹配)',
     stats: (v, t) => '库里共 ' + t + ' 条',
-    hits: n => '命中 ' + n + ' 条。',
+    hits: n => '找到 ' + n + ' 条',
     // 候选措辞，待项目负责人定：hiddenCopy、receiptsUnreadable 两句（中英各一）。
-    hiddenCopy: names => '旧卷 ' + names + ' 里还留着已忘记的内容，不显示。要彻底清掉：在终端运行一次 xyz-memory search 加上那句里的一个词，它会给出整条 forget 命令，照着运行；这会永久删除、没法撤销；想找回这句，请在笔记框里亲手再写一遍。',
+    hiddenCopy: names => '旧卷 ' + names + ' 里还留着已忘记的内容，不显示。要彻底清掉：在终端运行一次 xyz-memory search 加上那句里的一个词，它会给出整条 forget 命令，照着运行；这会永久删除、没法撤销；想找回这句，请在框里亲手再写一遍。',
     receiptsUnreadable: '删除回执（forget-receipts.xyze）读不出来，没能核对有没有已忘记的内容。',
     noReceiptNote: '\n\n不留回执的提醒：没有回执，库就认不出这条。以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，而且不会有提示。',
     resaved: '这句之前忘掉过，现在按你的意思重新记下。',
-    blockedForgotten: n => n + ' 条之前忘掉过，这次拖进来的没有带回；想记回哪一句，请在笔记框里亲手写一遍。',
+    blockedForgotten: n => n + ' 条之前忘掉过，这次拖进来的没有带回；想记回哪一句，请在框里亲手写一遍。',
     sel: n => '已勾选 ' + n + ' 条',
     // 候选措辞：importing、notOffice、savedCopy 几句（中英各一）。
     importing: '正在存…',
@@ -149,10 +159,10 @@ const I18N = {
     forgetting: '正在忘掉…',
     allOfIt: n => '（这一整条共 ' + n + ' 字，会一起删掉）\n\n',
     stillFound: (q, n) => ' 搜「' + q + '」还有 ' + n + ' 条，在下面。',
-    repeated: n => '（另有 ' + n + ' 条是重复导入的，合并显示，没有删）',
+    repeated: n => '另有 ' + n + ' 条是重复导入的，合并显示，没有删。',
     emptyFile: '这个文件是空的，没有东西可存。',
     unsureForgotten: n => '有 ' + n + ' 条没能和以前的删除记录全部核对完；看到忘掉过的，请再忘一次。',
-    notOffice: '现在还不收 PDF、Word、Excel 这类文件，先没有存。请在原来的程序里「另存为」纯文本（.txt）再拖进来，或直接复制文字贴到下面的框里。',
+    notOffice: '现在还不收 PDF、Word、Excel 这类文件，先没有存。请在原来的程序里「另存为」纯文本（.txt）再拖进来，或直接复制文字贴到框里。',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     tooBig: n => '这个文件太大：Studio 一次最多收 ' + n + ' MB（zip 约 ' + Math.floor(n * 0.74) + ' MB），先没有存，原文件没动。怎么办：把它放进一个文件夹，在终端用 xyz-memory import-folder 导入（zip 可以直接放进去，不受这个限制；README 里有写法，钥匙和库的路径要换成你自己的）。',
     forgotten: (n, hits) => '这句已删除。库里还剩 ' + n + ' 条；再搜这句：' + hits + ' 条' + (hits ? '（别的来源里还存着一模一样的一句）' : '') + '。',
@@ -162,19 +172,37 @@ const I18N = {
     title: '{NAME}',
     sub: 'Kept on this computer. Works without the internet.',
     betaTitle: 'This is a beta',
-    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside. To back up, press "Back up" above.',
-    betaAck: 'I understand this is a beta',
-    betaFirst: 'Read the beta note above and press "I understand this is a beta" before saving.',
-    betaAsk: 'If that is clear, press OK to save, or Cancel to leave it unsaved.',
-    betaOk: 'OK, you can save now. The beta note stays at the top.',
-    more: 'More (for tech-savvy helpers)',
-    stopBtn: 'Stop',
+    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside. To back up, press Settings at the top right, then "Back up and move".',
+    betaAck: 'I understand this is a beta, save it',
+    betaFirst: 'Not saved yet. First press "I understand this is a beta, save it".',
+    cancel: 'Not now',
+    more: 'Settings',
+    hero: 'Put here what you do not want to explain twice.',
+    note: 'Write something, or find something…',
+    keys: 'Finds as you type · ⌘/Ctrl+Enter saves',
+    recent: 'Saved lately',
+    newToMe: 'You have not said anything like this before. To keep it, press "Save on this computer".',
+    olderBtn: 'Show earlier ones',
+    older: n => 'These are the latest ' + n + '. For earlier ones type a few words, or pick dates under Filter.',
+    filter: 'Filter',
+    filterOn: 'Filter (on)',
+    actsOf: s => 'What you can do with: ' + s,
+    pickShort: 'Select, to copy together',
+    today: 'Today',
+    kept: 'Saved.',
+    already: 'You saved this before; it was not stored twice.',
+    notKeptYet: 'This only looks; nothing is saved yet. To keep it, press "Save on this computer".',
+    dropHint: 'Let go to bring it in',
+    moveIn: 'Bring it from another computer',
+    exportQ: 'How do I get my past chats out of ChatGPT and Claude?',
+    exportHow: 'ChatGPT: Settings, Data controls, Export data.\nClaude: Settings, Privacy, Export data.\nThey send you an email with a link to a zip file. No need to unpack it: drop the whole file on this page.\n(Menu names may change; go by what their page says.)',
+    stopBtn: 'Close',
     stopTitle: 'Stop Studio safely: anything being written is finished first',
     stopped: 'Stopped',
     stopConfirm: 'Stop Studio? An import that is running is finished first. After that this page stops working until you start Studio again.',
     stopFail: 'Not stopped: ',
-    stopDraft: 'There is unsaved text in the box; closing loses it. To keep it: press Cancel, then save it on this computer.\n\n',
-    stopNoIcon: 'There is no icon on your desktop yet. To come back with a double-click next time: press Cancel, then press "Put an icon on my desktop" on the page.\n\n',
+    stopDraft: 'There is unsaved text in the box; closing loses it. To keep it: press Not now, then save it on this computer.\n\n',
+    stopNoIcon: 'There is no icon on your desktop yet. To come back with a double-click next time: press Not now, then add one under Settings, Desktop icon.\n\n',
     iconAsk: 'How do you come back tomorrow? Once this page is closed, today\'s link stops working. Put an icon on your desktop, and a double-click brings you back.',
     iconAdd: 'Put an icon on my desktop',
     iconRemove: 'Remove the desktop icon',
@@ -186,9 +214,8 @@ const I18N = {
     iconTemp: 'The program is running from a temporary place, so an icon would stop working tomorrow and none is offered. Move the program to a permanent folder (macOS: drag it into Applications), open it from there, then add the icon.',
     iconFail: 'That did not work; nothing on your desktop was changed: ',
     stopNoReply: 'Could not reach Studio, so it is not certain it stopped. Please look at the place where you started it.',
-    connectAI: 'Connect My AI',
-    connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
-    copyAICfg: 'Copy MCP Config JSON',
+    connectAITitle: 'Once connected, your AI can look here first, so you need not explain things again. Data is stored on this device; what you let the AI read is sent to that AI service.',
+    copyAICfg: 'For Claude Desktop and others: copy the config',
     claudeCode: 'For Claude Code: copy one command',
     aiCfgNext: 'Next, for Claude Desktop:\n1. Open Settings, Developer, Edit Config in Claude Desktop.\n2. Keep a copy of that file, then open it, paste the text above and save. If it already has mcpServers, add only the "xyz-memory" part.\n3. Quit and reopen Claude Desktop and say "search my memory".\nFor Cursor and other tools, paste it into their own MCP config file in the same way.',
     aiCfgCopied: 'Copied.',
@@ -196,16 +223,11 @@ const I18N = {
     who: { user: 'me', assistant: 'AI', note: 'note' },
     claudeCodeCopied: 'Copied. Paste it into your own terminal, press Enter, then open a new Claude Code window and say "search my memory". It replaces the connection of an older version; if there was none, it first says it found nothing, which is fine. Do not move this program afterwards, or connect again if you do.',
     claudeCodeManual: 'Could not copy by itself: select the line above, copy it and paste it into your own terminal.',
-    tip: 'Back up your key: if the key is lost, nothing here can be opened. The wizard on the right writes out 3 recovery shares (old format; copy them again after an upgrade).',
-    keyWiz: '2-of-3 Backup Wizard',
-    keyWizTitle: 'Back up (recovery shares are blurred against onlookers; click, tap or hover one to show it, write them on paper and keep them apart; shown only on this page)',
+    keyWizTitle: 'Each share is blurred against onlookers; click, tap or hover one to show it. Write them on paper and keep them apart; they are shown only on this page.',
     genShares: 'Generate 3 Shares',
     verifyShares: 'Verify Recovery',
-    dismiss: 'Got it',
-    drop: 'Drop files here, or click to pick (several at once is fine; ChatGPT or Claude exports, .txt or .md; no need to say where it is from; duplicates are skipped)',
-    notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
-    noteLabel: 'Text to remember',
-    searchLabel: 'Search memories',
+    drop: 'Add files',
+    noteLabel: 'Write something, or find something',
     aiCfgLabel: 'MCP config JSON (read-only, copyable)',
     shareALabel: 'Recovery share A',
     shareBLabel: 'Recovery share B',
@@ -216,8 +238,8 @@ const I18N = {
     emptyNote: 'The box is empty. Write something first, then save.',
     pick: s => 'Select: ' + s,
     save: 'Save on this computer',
-    cosmosTitle: 'Causal Cartridge Ruler (Public Read-Only · .xyz Verified)',
-    cosmosNone: 'No cartridge mounted yet (load Starter Cartridge or install .xyz)',
+    cosmosTitle: 'Causal cartridges (for tech-savvy helpers)',
+    cosmosNone: 'None yet',
     starterCart: 'Load Starter Cartridge',
     forgeToggle: 'Forge .xyz Cartridge',
     forgeMount: 'Forge & Mount',
@@ -227,7 +249,6 @@ const I18N = {
     installCart: 'Install .xyz Cartridge',
     cosmosPh: 'Enter any node name or ID to trace its verified causal chain offline…',
     trace: 'Trace Chain',
-    searchPh: 'Find something you saved…',
     dateFromLabel: 'From date (by time saved)',
     dateToLabel: 'To date (inclusive)',
     ctxLabel: 'Characters kept around each hit',
@@ -240,15 +261,14 @@ const I18N = {
     timeUnknown: 'time unknown',
     showFull: 'Show full text',
     showSnippet: 'Collapse',
-    shown: (n, total) => total + ' matches, showing only the first ' + n + '; use a more specific word or a date range to see others.',
+    shown: (n, total) => total + ' matches, showing only the first ' + n + '; for others use a more specific word, or pick dates under Filter.',
     undated: n => n + ' older records have no time and were left out of the date window.',
-    aroundNote: 'Neighbouring records in the order they entered the vault.',
-    search: 'Search',
+    aroundNote: 'What was saved right before and after it',
     all: 'All',
     empty: 'Nothing found. This looks for the words themselves, not their meaning: try another way of saying it, such as "dentist" for "teeth".',
     sampleBtn: 'Use an example',
     sampleText: 'Today was tiring, but I got through it gently.',
-    trustBtn: '🛡 Check now',
+    trustBtn: 'Check now',
     trustTitle: 'Check on this computer',
     trustClose: 'Close',
     trustRecheck: 'Check again',
@@ -267,7 +287,6 @@ const I18N = {
     trustRecsConflict: 'Memory count: not counted this time (a record differs between two volumes)',
     trustAt: t => 'Checked at: ' + t,
     trustErr: e => 'Check unavailable for now: ' + e,
-    emptyFirst: 'Nothing here yet: write something above and press "Save on this computer" (or Cmd/Ctrl+Enter).',
     copy: 'Copy selected',
     wisdom: 'Copy as lesson summary',
     failed: 'Copy as pitfall summary',
@@ -277,14 +296,14 @@ const I18N = {
     forgetAsk: s => 'You are about to forget: "' + s + '"\n\n',
     forgot: n => n > 0 ? 'Forgotten: ' + n + '.' : 'Not found. It may already be forgotten.',
     allCarts: n => 'All Cartridges (' + n + ' · Auto)',
-    stats: (v, t) => t + ' items in the library',
-    hits: n => n + ' matches.',
+    stats: (v, t) => t + ' in the library',
+    hits: n => n + (n === 1 ? ' match' : ' matches'),
     // Candidate wording (待项目负责人定): hiddenCopy, receiptsUnreadable.
-    hiddenCopy: names => 'Old volume ' + names + ' still holds forgotten content; it is not shown. To clear it for good, run xyz-memory search with a word from it in a terminal; it prints the whole forget command to run. This deletes permanently and cannot be undone. To get the sentence back, write it again by hand in the note box.',
+    hiddenCopy: names => 'Old volume ' + names + ' still holds forgotten content; it is not shown. To clear it for good, run xyz-memory search with a word from it in a terminal; it prints the whole forget command to run. This deletes permanently and cannot be undone. To get the sentence back, write it again by hand in the box.',
     receiptsUnreadable: 'The deletion receipt (forget-receipts.xyze) could not be read, so forgotten content was not checked.',
     noReceiptNote: '\n\nNo-receipt note: with no receipt the vault cannot recognise this memory. If an earlier copy of this volume (a backup or a folder copy) is put back later, it comes back, with no warning.',
     resaved: 'You had forgotten this one before; it is saved again now, as you asked.',
-    blockedForgotten: n => n + ' forgotten note(s) were not brought back by the dropped file; to save one again, write it yourself in the note box.',
+    blockedForgotten: n => n + ' forgotten note(s) were not brought back by the dropped file; to save one again, write it yourself in the box.',
     sel: n => n + ' selected',
     importing: 'Saving…',
     lost: 'The memory room does not answer: the window it runs in may have been closed. Text you have not saved exists only on this page, so keep it open. Open the memory room again (the desktop icon, or however you usually do) and copy the text over.',
@@ -294,10 +313,10 @@ const I18N = {
     forgetting: 'Forgetting…',
     allOfIt: n => '(the whole entry, ' + n + ' characters, is deleted)\n\n',
     stillFound: (q, n) => ' Searching "' + q + '" still finds ' + n + ', below.',
-    repeated: n => ' (' + n + ' more were imported twice; shown once, nothing deleted)',
+    repeated: n => n + ' more were imported twice; shown once, nothing deleted.',
     emptyFile: 'This file is empty; there is nothing to save.',
     unsureForgotten: n => n + ' could not be checked against every old deletion record; if you see something you had forgotten, forget it again.',
-    notOffice: 'PDF, Word, Excel and similar files are not supported yet, so nothing was saved. Save it as plain text (.txt) in its own program and drop that in, or copy the text into the box below.',
+    notOffice: 'PDF, Word, Excel and similar files are not supported yet, so nothing was saved. Save it as plain text (.txt) in its own program and drop that in, or copy the text into the box.',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     tooBig: n => 'This file is over the ' + n + ' MB Studio takes at once (about ' + Math.floor(n * 0.74) + ' MB for a zip). Nothing was saved and your original is untouched. Put it in a folder and import it in a terminal with xyz-memory import-folder (a zip can go in as is; see the README).',
     forgotten: (n, hits) => 'Deleted. ' + n + ' left in the vault; searching this sentence again finds ' + hits + (hits ? ' (an identical sentence is still stored from another source)' : '') + '.',
@@ -321,59 +340,58 @@ function applyLang() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   document.title = t.title;
   $('tTitle').textContent = t.title;
-  $('tBetaTitle').textContent = t.betaTitle;
-  $('tBeta').textContent = t.beta;
-  $('betaAckBtn').textContent = t.betaAck;
   $('moreBtn').textContent = t.more;
   $('stopStudioBtn').textContent = studioStopped ? t.stopped : t.stopBtn;
   $('stopStudioBtn').title = t.stopTitle;
-  renderIcon();
+  $('tHero').textContent = t.hero;
   $('tSub').textContent = t.sub;
-  $('connectAIBtn').textContent = t.connectAI;
-  $('tConnectAI').textContent = t.connectAITitle;
-  $('copyAICfgBtn').textContent = t.copyAICfg;
-  $('claudeCodeBtn').textContent = t.claudeCode;
-  renderBackup();
-  $('tKeyTip').innerHTML = t.tip;
-  $('keyWizBtn').textContent = t.keyWiz;
-  $('tKeyWiz').textContent = t.keyWizTitle;
-  $('genSharesBtn').textContent = t.genShares;
-  $('verifySharesBtn').textContent = t.verifyShares;
-  $('dismissTip').textContent = t.dismiss;
-  $('drop').textContent = t.drop;
-  $('note').placeholder = t.notePh;
+  $('note').placeholder = t.note;
   $('note').setAttribute('aria-label', t.noteLabel);
-  $('q').setAttribute('aria-label', t.searchLabel);
+  $('saveBtn').textContent = t.save;
+  $('drop').textContent = t.drop;
+  $('tDropHint').textContent = t.dropHint;
+  $('tKeys').textContent = t.keys;
+  $('tExport').textContent = t.exportQ;
+  $('tExportHow').textContent = t.exportHow;
+  $('sampleBtn').textContent = t.sampleBtn;
+  $('filterBtn').textContent = t.filter;
+  $('olderBtn').textContent = t.olderBtn;
   $('dateFrom').setAttribute('aria-label', t.dateFromLabel);
   $('dateTo').setAttribute('aria-label', t.dateToLabel);
   $('ctxSel').setAttribute('aria-label', t.ctxLabel);
   Array.from($('ctxSel').options).forEach((o, i) => { o.textContent = t.ctxOpts[i]; });
   $('dateNote').textContent = t.dateNote;
+  renderIcon();
+  $('tConnectAI').textContent = t.connectAITitle;
+  $('copyAICfgBtn').textContent = t.copyAICfg;
+  $('claudeCodeBtn').textContent = t.claudeCode;
   $('aiCfgOut').setAttribute('aria-label', t.aiCfgLabel);
+  renderBackup();
+  $('tKeyWiz').textContent = t.keyWizTitle;
+  $('genSharesBtn').textContent = t.genShares;
+  $('verifySharesBtn').textContent = t.verifyShares;
   $('shA').setAttribute('aria-label', t.shareALabel);
   $('shB').setAttribute('aria-label', t.shareBLabel);
-  $('forgeName').setAttribute('aria-label', t.forgeNameLabel);
-  $('forgeText').setAttribute('aria-label', t.forgeTextLabel);
-  $('cosmosCart').setAttribute('aria-label', t.cartLabel);
-  $('cosmosTarget').setAttribute('aria-label', t.cosmosLabel);
-  $('saveBtn').textContent = t.save;
   $('tCosmosTitle').textContent = t.cosmosTitle;
   $('starterCartBtn').textContent = t.starterCart;
   $('forgeToggleBtn').textContent = t.forgeToggle;
   $('forgeMountBtn').textContent = t.forgeMount;
   $('forgeDlBtn').textContent = t.forgeDl;
   $('forgeName').placeholder = t.forgeNamePh;
+  $('forgeName').setAttribute('aria-label', t.forgeNameLabel);
   $('forgeText').placeholder = t.forgeTextPh;
+  $('forgeText').setAttribute('aria-label', t.forgeTextLabel);
   $('installCartBtn').textContent = t.installCart;
+  $('cosmosCart').setAttribute('aria-label', t.cartLabel);
   $('cosmosTarget').placeholder = t.cosmosPh;
+  $('cosmosTarget').setAttribute('aria-label', t.cosmosLabel);
   $('cosmosBtn').textContent = t.trace;
-  $('q').placeholder = t.searchPh;
-  $('searchBtn').textContent = t.search;
   $('copyBtn').textContent = t.copy;
   $('wisdomBtn').textContent = t.wisdom;
   $('failedBtn').textContent = t.failed;
   $('experienceBtn').textContent = t.experience;
   $('clearBtn').textContent = t.clear;
+  applySettingsLang();
   renderWaiting(true);
   renderAI();
   updateBar();

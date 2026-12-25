@@ -2,14 +2,13 @@ package main
 
 // Bringing files and notes into the vault from the page.
 const studioScriptImport = `const MAX_IMPORT_MB = 64;
-// Asked every time the page opens, before the first thing is saved. Here it is
-// asked on the spot, so nobody has to look for the button and press save again.
-function askBeta() {
-  if (confirm(T().betaTitle + '\n\n' + T().beta + '\n\n' + T().betaAsk)) { betaAck = true; $('betaAckBtn').hidden = true; }
-  return betaAck;
+// Asked every time the page opens, at the moment it matters: before the first
+// thing is saved.
+async function askBeta() {
+  return betaAck = await ask(T().betaTitle + '\n\n' + T().beta, T().betaAck);
 }
 async function importPayload(filename, content, b64, byHand) {
-  if (!betaAck) { if (!askBeta()) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; } }
+  if (!betaAck) { if (!await askBeta()) { $('msg').textContent = T().betaFirst; return; } }
   $('msg').textContent = T().importing;
   let r;
   try {
@@ -28,11 +27,12 @@ async function importPayload(filename, content, b64, byHand) {
   $('msg').textContent = seen + (lang === 'zh'
     ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）' + (j.enriched ? '，给 ' + j.enriched + ' 条旧记录补上了时间或标题' : '') + '。' + (byHand ? '' : '这是一份副本，原件请别删。')
     : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '.' + (byHand ? '' : ' This is a copy; keep your original.'));
+  if (byHand) $('msg').textContent = j.added ? T().kept : T().already;
   if (j.resaved) $('msg').textContent += ' ' + T().resaved;
   if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
   if (j.unsure_forgotten) $('msg').textContent += ' ' + T().unsureForgotten(j.unsure_forgotten);
   if (byHand) $('note').value = ''; // a dropped file must not wipe what is being written
-  doSearch();
+  growBox(); await lookNow();
 }
 
 const mediaExt = /\.(wav|mp3|m4a|aac|amr|silk|ogg|oga|opus|flac|aiff?|caf|wma|webm|mp4|mov|avi|mkv|png|jpe?g|gif|webp|heic|heif|bmp|tiff?)$/i;
@@ -55,6 +55,7 @@ async function importFile(f) {
   if (f.size === 0) { $('msg').textContent = T().emptyFile; return; }
   if (isMedia(f)) { $('msg').textContent = T().notText; return; }
   if (/\.(pdf|docx?|xlsx?|pptx?|pages|numbers|key)$/i.test(f.name || '')) { $('msg').textContent = T().notOffice; return; }
+  if (isZip && /^xyz-memory-backup/i.test(f.name)) { openSetting('setBackup'); $('keyWizMsg').textContent = B().isBackup; $('shA').focus(); return; }
   if (isZip) {
     if (f.size > MAX_IMPORT_MB * (1 << 20) * 0.74) { await showTooBig(); return; }
     await importPayload(f.name, '', toBase64(await f.arrayBuffer()));
