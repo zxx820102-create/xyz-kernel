@@ -1,8 +1,9 @@
 package main
 
-// studioScript is the Studio page script, assembled from studioScriptI18N (strings, language, state helpers)
-// and studioScriptLogic (rendering and actions) in studio_ui_script_logic.go. Concatenated bytes are unchanged.
-const studioScript = studioScriptI18N + studioScriptLogic
+// studioScript is the Studio page script, assembled from studioScriptI18N (strings, language, state helpers),
+// studioScriptUpdates (sentences to keep, studio_updates_ui.go) and studioScriptLogic (rendering and actions,
+// studio_ui_script_logic.go).
+const studioScript = studioScriptI18N + studioScriptUpdates + studioScriptLogic
 
 // 候选措辞：本次新增或改过的页面用字（hits、stats、shown、tooBig、dateNote，
 // 以及导入后「补上了时间或标题」的提示）都待 Zack 定。
@@ -39,6 +40,10 @@ const I18N = {
     connectAI: '连接我的 AI',
     connectAITitle: '接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
     copyAICfg: '复制 MCP 配置 JSON',
+    // 候选措辞：claudeCode 开头的几句（中英各一）。
+    claudeCode: '用 Claude Code：复制一行命令',
+    claudeCodeCopied: '已复制。粘贴到你自己的终端，按回车，再新开一个 Claude Code 窗口，对它说「搜一下我的记忆」。',
+    claudeCodeManual: '没能自动复制，请手动选中上面这一行复制，粘贴到你自己的终端。',
     tip: '备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。',
     keyWiz: '2-of-3 备份向导',
     keyWizTitle: '2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）',
@@ -164,6 +169,9 @@ const I18N = {
     connectAI: 'Connect My AI',
     connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
     copyAICfg: 'Copy MCP Config JSON',
+    claudeCode: 'For Claude Code: copy one command',
+    claudeCodeCopied: 'Copied. Paste it into your own terminal, press Enter, then open a new Claude Code window and say "search my memory".',
+    claudeCodeManual: 'Could not copy by itself: select the line above, copy it and paste it into your own terminal.',
     tip: 'Back up your key: if the key is lost, nothing here can be opened. The wizard on the right writes out 3 recovery shares (old format; copy them again after an upgrade).',
     keyWiz: '2-of-3 Backup Wizard',
     keyWizTitle: '2-of-3 Recovery Shares & Drill (shares are blurred against onlookers; click, tap or hover one to show it, write them on paper and keep them apart; shown only on this page)',
@@ -288,6 +296,7 @@ function applyLang() {
   $('connectAIBtn').textContent = t.connectAI;
   $('tConnectAI').textContent = t.connectAITitle;
   $('copyAICfgBtn').textContent = t.copyAICfg;
+  $('claudeCodeBtn').textContent = t.claudeCode;
   $('tKeyTip').innerHTML = t.tip;
   $('keyWizBtn').textContent = t.keyWiz;
   $('tKeyWiz').textContent = t.keyWizTitle;
@@ -328,6 +337,8 @@ function applyLang() {
   $('failedBtn').textContent = t.failed;
   $('experienceBtn').textContent = t.experience;
   $('clearBtn').textContent = t.clear;
+  renderWaiting(true);
+  renderAI();
   updateBar();
 }
 

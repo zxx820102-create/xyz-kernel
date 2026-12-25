@@ -166,6 +166,15 @@ func runForget(o options, key [32]byte, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprint(out, forgetResultText(n, !o.noReceipt))
-	return err
+	if _, err = fmt.Fprint(out, forgetResultText(n, !o.noReceipt)); err != nil || n == 0 {
+		return err
+	}
+	snap, err := defaultVaultCache.snapshot(o.dir, key)
+	if err != nil {
+		return err
+	}
+	for _, id := range snap.retelling(o.id) {
+		fmt.Fprintf(out, "还有一条改主意的话里也写着它，想一起忘掉就再对它运行 forget / a later change still mentions it; forget that too if you wish: id:%s %s\n", id[:shortIDLen], textHead(sentenceOf(snap.byID[id]), laterHead))
+	}
+	return nil
 }

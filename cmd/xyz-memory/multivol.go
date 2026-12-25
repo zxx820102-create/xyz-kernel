@@ -36,6 +36,11 @@ type vaultSearchItem struct {
 	Title   string       `json:"title,omitempty"` // conversation title from the export
 	Conv    string       `json:"conv,omitempty"`  // conversation id from the export
 	Self    bool         `json:"self,omitempty"`
+	// Later is the entry that counts now, when the person has replaced this one;
+	// Replaces are the short IDs this entry replaces (updates.go).
+	Later     string   `json:"later,omitempty"`
+	LaterText string   `json:"later_text,omitempty"`
+	Replaces  []string `json:"replaces,omitempty"`
 }
 
 type vaultSearchResult struct {

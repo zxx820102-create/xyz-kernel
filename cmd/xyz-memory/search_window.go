@@ -16,6 +16,7 @@ const (
 	defaultAroundK = 5
 	maxAroundK     = 25
 	minIDPrefix    = 8
+	laterHead      = 160 // characters of the entry that counts now, shown under a replaced one
 )
 
 // searchOpts drives searchVaultContext. Context is characters on each side of a
@@ -76,6 +77,10 @@ func (o searchOpts) item(snap *vaultSnapshot, id string, query string) vaultSear
 	if t, ok := snap.timeOf(id); ok {
 		it.Time = t.UTC().Format(time.RFC3339)
 	}
+	if now := snap.current(id); now != id {
+		it.Later, it.LaterText = now, textHead(sentenceOf(snap.byID[now]), laterHead)
+	}
+	_, it.Replaces = parseUpdate(r)
 	return it
 }
 
@@ -179,8 +184,15 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 	if len(hits) > limit {
 		hits = hits[:limit]
 	}
-	for _, h := range hits {
-		res.Matches = append(res.Matches, o.item(snap, h.id, o.Query))
+	ids := make([]string, len(hits))
+	for i, h := range hits {
+		ids[i] = h.id
+	}
+	if q != "" && sf == "" && !o.windowed() {
+		ids = snap.withCurrent(ids, limit) // a source or date the person picked stays exactly that
+	}
+	for _, id := range ids {
+		res.Matches = append(res.Matches, o.item(snap, id, o.Query))
 	}
 	return res
 }

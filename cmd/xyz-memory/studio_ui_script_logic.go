@@ -25,6 +25,7 @@ const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, te
     const d = await c.json();
     const hits = (d.matches || []).filter(m => m.id === id || m.text === text).length;
     $('msg').textContent = T().forgotten(d.total, hits);
+    if (j.retold) $('msg').textContent += j.retold.map(U().retold).join('');
   } catch (e) { $('msg').textContent = e.message; }
   finally { button.disabled = false; }
 }
@@ -121,6 +122,7 @@ async function doSearch() {
     };
     fill(false);
     body.append(meta, txt);
+    markUpdate(m, el, body, meta);
     if (m.cut) {
       let whole = false;
       const more = document.createElement('button'); more.type = 'button'; more.className = 'soft text-more';
@@ -344,6 +346,13 @@ $('connectAIBtn').onclick = async () => {
     $('connectAIBtn').disabled = false;
   }
 };
+$('claudeCodeBtn').onclick = async () => {
+  const r = await fetch('/api/mcp-config?format=guide');
+  if (!r.ok) { $('aiCfgMsg').textContent = await r.text(); return; }
+  $('aiCfgOut').value = (await r.json()).claude_code.add_command;
+  try { await navigator.clipboard.writeText($('aiCfgOut').value); $('aiCfgMsg').textContent = T().claudeCodeCopied; }
+  catch { $('aiCfgMsg').textContent = T().claudeCodeManual; $('aiCfgOut').select(); }
+};
 $('copyAICfgBtn').onclick = async () => {
   try { await navigator.clipboard.writeText($('aiCfgOut').value); $('aiCfgMsg').textContent = lang === 'zh' ? '已复制 MCP 配置 JSON 到剪贴板' : 'Copied MCP config JSON to clipboard'; }
   catch { $('aiCfgMsg').textContent = lang === 'zh' ? '请手动全选复制上方 JSON' : 'Select and copy the JSON above'; }
@@ -400,6 +409,8 @@ $('stopStudioBtn').onclick = async () => {
 };
 applyLang();
 askIcon();
+loadWaiting();
+askAI();
 doSearch();
 initCosmos();
 </script>

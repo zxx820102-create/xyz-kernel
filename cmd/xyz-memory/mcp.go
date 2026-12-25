@@ -32,7 +32,7 @@ type mcpResponse struct {
 	Error   any    `json:"error,omitempty"`
 }
 
-// serveMCP runs a zero-dependency, read-only Model Context Protocol (MCP)
+// serveMCP runs a zero-dependency Model Context Protocol (MCP)
 // JSON-RPC 2.0 server over stdio so Claude Desktop, Cursor, Antigravity, Codex,
 // Windsurf, and any MCP-capable AI client can search local encrypted .xyze
 // vaults. The vault files stay here, but every entry returned goes to the AI
@@ -133,6 +133,7 @@ func handleMCPRequest(sess *mcpSession, dir string, key [32]byte, cosmosPath str
 		for _, tool := range tools {
 			tool["annotations"] = mcpReadOnly
 		}
+		tools = append(tools, mcpProposeDefinition())
 		return mcpResponse{
 			JSONRPC: "2.0", ID: req.ID,
 			Result: map[string]any{"tools": tools},
@@ -167,11 +168,18 @@ func handleMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath st
 		recordMCPAuditEvent("invalid_params", false)
 		return mcpResponse{JSONRPC: "2.0", ID: id, Error: map[string]any{"code": -32602, "message": "invalid params"}}
 	}
+	if aiPaused(dir) {
+		recordMCPAuditEvent(call.Name, false)
+		return mcpToolRefusal(id, mcpPausedText)
+	}
 	var resp mcpResponse
-	if call.Name == mcpForgetTool {
+	switch call.Name {
+	case mcpForgetTool:
 		// Every forget request is audited; MCP cannot opt out of receipts.
 		resp = handleMCPForget(dir, key, id, raw)
-	} else {
+	case mcpProposeTool:
+		resp = handleMCPPropose(sess, dir, key, id, raw)
+	default:
 		resp = dispatchMCPToolCall(sess, dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
 	}
 	recordMCPAuditEvent(call.Name, resp.Error == nil && !mcpRefused(resp))

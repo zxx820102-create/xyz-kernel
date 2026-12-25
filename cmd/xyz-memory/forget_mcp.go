@@ -12,7 +12,7 @@ import (
 
 const mcpForgetTool = "xyz_memory_forget"
 
-// Existing MCP clients stay read-only. A tool call cannot grant this capability.
+// No MCP client can delete. A tool call cannot grant this capability.
 // Without an audit file the tool stays off, so every forget call is recorded.
 func mcpForgetEnabled() bool {
 	return os.Getenv("XYZ_MCP_ALLOW_FORGET") == "1" && mcpAuditLogPath() != "" && normalizeMCPAuditTool(mcpForgetTool) == mcpForgetTool
