@@ -205,7 +205,7 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(hello["serverInfo"]["name"], "xyz-memory")
         manifest = json.loads((self.ext / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual({t["name"] for t in listed["tools"]}, {t["name"] for t in manifest["tools"]})
-        self.assertIn("This memory is empty", empty["content"][0]["text"])
+        self.assertIn("This memory has no entries right now", empty["content"][0]["text"])
 
         # Saved outside the extension, found by it: both open the same default vault.
         subprocess.run(

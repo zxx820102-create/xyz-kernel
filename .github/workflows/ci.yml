@@ -85,6 +85,10 @@ jobs:
         shell: bash
         run: python3 -I -S scripts/test_package_desktop.py
 
+      - name: Claude Desktop extension (unpack, start with its own manifest command, search)
+        shell: bash
+        run: python3 -I -S -B scripts/test_package_mcpb.py
+
       - name: Dead-code ratchet (unreachable functions may only shrink; SKIP if Go proxy unavailable)
         if: runner.os == 'Linux'
         shell: bash
