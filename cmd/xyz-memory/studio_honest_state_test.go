@@ -21,6 +21,10 @@ func TestPageSaysWhenTheProgramIsGone(t *testing.T) {
 		"if (e instanceof TypeError) lost();",
 		"passages.set(m.id, aroundHit(m.snippet));", // the question before forgetting shows the sentence found
 		`<div class="tip lost" id="lostBar" role="alert" hidden></div>`,
+		// Kept words leave the box; what was typed since stays.
+		"if (byHand) takeOut(content);", "if (n.value.startsWith(kept)) n.value = n.value.slice(kept.length)", "draft.start ? '' : draft.box)",
+		"if (asked() && !boxIsKept) $('msg').textContent = T().notKeptYet;",
+		"picked ? T().noneHere", // a filter that hides an entry is not "never said"
 	} {
 		if !strings.Contains(studioHTML, s) {
 			t.Errorf("missing %q", s)

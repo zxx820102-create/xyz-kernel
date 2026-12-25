@@ -31,8 +31,8 @@ async function importPayload(filename, content, b64, byHand) {
   if (j.resaved) $('msg').textContent += ' ' + T().resaved;
   if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
   if (j.unsure_forgotten) $('msg').textContent += ' ' + T().unsureForgotten(j.unsure_forgotten);
-  if (byHand) $('note').value = ''; // a dropped file must not wipe what is being written
-  growBox(); await lookNow();
+  if (byHand) takeOut(content); // a dropped file must not wipe what is being written
+  await lookNow();
 }
 
 const mediaExt = /\.(wav|mp3|m4a|aac|amr|silk|ogg|oga|opus|flac|aiff?|caf|wma|webm|mp4|mov|avi|mkv|png|jpe?g|gif|webp|heic|heif|bmp|tiff?)$/i;

@@ -79,17 +79,17 @@ const studioSettings = `<div id="settings" hidden>
 const studioScriptSettings = `const SETTINGS = {
   zh: {
     title: '设置', back: '回到记忆', backup: '备份与换电脑', ai: '连接我的 AI', icon: '桌面图标', check: '查一查有没有坏', lang: '语言',
-    aiNone: '还没有 AI 来过', aiPausedState: '已暂停', aiSeen: n => '今天来过 ' + n + ' 次',
+    aiNone: '还没有 AI 来过', aiPausedState: '已暂停', aiSeen: n => '今天来过 ' + n + ' 次', aiLast: d => '上次来是 ' + d,
     iconYes: '放好了', iconNo: '还没放', iconFix: '要看一下',
     later: '以后再说', why: '把你的 AI 接上，它就能先来这里查，不用你重讲。', whyGo: '连接我的 AI',
-    whyBackup: '这些只存在这台电脑里。备份一次，电脑坏了也找得回来。', goBackup: '去备份', stale: d => '上次备份是 ' + d + '，过去一个多月了。', half: '备份存好了，钥匙还没抄。没有钥匙，备份打不开。', goKey: '去抄钥匙'
+    whyBackup: '这些只存在这台电脑里。备份一次，电脑坏了也找得回来。', goBackup: '去备份', stale: d => '上次备份是 ' + d + '，过去一个多月了。', half: '备份存好了，钥匙还没抄好、验过。没有钥匙，备份打不开。', goKey: '去抄钥匙'
   },
   en: {
     title: 'Settings', back: 'Back to my memory', backup: 'Back up and move', ai: 'Connect my AI', icon: 'Desktop icon', check: 'Check for damage', lang: 'Language',
-    aiNone: 'No AI has come yet', aiPausedState: 'Paused', aiSeen: n => 'Came ' + n + (n === 1 ? ' time' : ' times') + ' today',
+    aiNone: 'No AI has come yet', aiPausedState: 'Paused', aiSeen: n => 'Came ' + n + (n === 1 ? ' time' : ' times') + ' today', aiLast: d => 'Last came ' + d,
     iconYes: 'In place', iconNo: 'Not there yet', iconFix: 'Needs a look',
     later: 'Later', why: 'Connect your AI and it can look here first, so you need not explain things again.', whyGo: 'Connect my AI',
-    whyBackup: 'These are only on this computer. Back up once, and they survive it breaking.', goBackup: 'Back up', stale: d => 'The last backup was on ' + d + ', over a month ago.', half: 'The backup is saved, but the key is not written down. Without the key it cannot be opened.', goKey: 'Write down the key'
+    whyBackup: 'These are only on this computer. Back up once, and they survive it breaking.', goBackup: 'Back up', stale: d => 'The last backup was on ' + d + ', over a month ago.', half: 'The backup is saved, but the key is not written down and checked. Without the key it cannot be opened.', goKey: 'Write down the key'
   }
 };
 const S = () => SETTINGS[lang];
@@ -116,10 +116,11 @@ function openSetting(id) {
 function renderState() {
   const parts = total ? [T().stats(0, total)] : [];
   if (total && ai.paused) parts.push(U().aiPause + '：' + S().aiPausedState);
-  else if (total && ai.last) parts.push('AI ' + S().aiSeen(ai.today));
+  else if (total && ai.today) parts.push('AI ' + S().aiSeen(ai.today));
   if (total && backup) parts.push(B().last(shortDate(backup)));
   $('stats').textContent = parts.join(' · ');
-  $('aiState').textContent = ai.paused ? S().aiPausedState : ai.last ? S().aiSeen(ai.today) : S().aiNone;
+  $('aiState').textContent = ai.paused ? S().aiPausedState : ai.today ? S().aiSeen(ai.today) : ai.last ? S().aiLast(shortDate(ai.last)) : S().aiNone;
+  $('backupSteps').hidden = total === 0; // nothing to back up yet: this computer is where things are brought to
   $('iconState').textContent = { ready: S().iconYes, absent: S().iconNo }[iconInfo.state] || (iconInfo.state ? S().iconFix : '');
   $('langState').textContent = lang === 'zh' ? '中文' : 'English';
   renderNudge();

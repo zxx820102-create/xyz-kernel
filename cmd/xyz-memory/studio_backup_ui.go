@@ -1,7 +1,8 @@
 package main
 
 // Backing up and bringing a backup in. Candidate wording (候选措辞).
-const studioBackupRows = `<h3 id="tBackupHead">备份</h3>
+const studioBackupRows = `<div id="backupSteps">
+    <h3 id="tBackupHead">备份</h3>
     <div class="sub" id="tBackupNote">第 1 步，存记忆：</div>
     <div class="row"><button class="primary" id="backupFileBtn">存一份记忆备份（下载一个文件）</button></div>
     <div class="msg" id="backupMsg" role="status" aria-live="polite"></div>
@@ -10,25 +11,35 @@ const studioBackupRows = `<h3 id="tBackupHead">备份</h3>
     <div class="row"><button class="primary" id="genSharesBtn">生成 3 份恢复份额</button></div>
     <div class="sub" id="tKeyWiz" style="margin-top:10px">每一份默认打码，防旁人偷看；点一下或把鼠标移到某一份上才显示。抄在纸上分开放，只在这一页显示。</div>
     <div class="list" id="sharesOut"></div>
-    <div class="msg" id="keyWizMsg" role="status" aria-live="polite" style="white-space:pre-wrap"></div>
+    <div class="msg" id="sharesMsg" role="status" aria-live="polite"></div>
+    <div id="checkRow" hidden>
+      <div class="sub" id="tCheck">抄完验一下：</div>
+      <div class="row">
+        <input type="text" id="vA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
+        <input type="text" id="vB" aria-label="恢复份额 B" placeholder="份额 B (如 2-...)" />
+        <button class="primary" id="verifySharesBtn">验证能否恢复钥匙</button>
+      </div>
+    </div>
+    </div>
     <h3 id="tRestoreHead">拿回来，或从另一台电脑搬过来</h3>
     <div class="sub" id="tRestoreNote">要拿回来时：</div>
     <div class="row">
       <input type="text" id="shA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
       <input type="text" id="shB" aria-label="恢复份额 B" placeholder="份额 B (如 2-...)" />
-      <button class="soft" id="restoreBtn">用这两份打开一个备份，合进这里</button>
-      <button class="soft" id="verifySharesBtn">验证能否恢复钥匙</button>
+      <button class="primary" id="restoreBtn">用这两份打开一个备份，合进这里</button>
       <input type="file" id="restoreFile" accept=".zip" hidden />
     </div>
+    <div class="msg" id="keyWizMsg" role="status" aria-live="polite"></div>
 `
 
 const studioScriptBackup = `const BACKUP = {
   zh: {
-    head: '备份', headBack: '拿回来，或从另一台电脑搬过来', never: '还没备份过', last: d => '上次备份 ' + d, half: '钥匙还没抄',
+    head: '备份', headBack: '拿回来，或从另一台电脑搬过来', never: '还没备份过', last: d => '上次备份 ' + d, half: '钥匙还没抄好',
     isBackup: '这是一份记忆备份。先在这里填两份恢复份额（抄在纸上的整行），再点「用这两份打开一个备份」。',
-    next: '\n还差一步：点下面的「生成 3 份恢复份额」，把钥匙抄下来。没有钥匙，这个备份谁也打不开，你也一样。', packing: '正在打包…',
+    next: '\n还差一步：点下面的「生成 3 份恢复份额」，把钥匙抄下来、验一下。没有钥匙，这个备份谁也打不开，你也一样。', packing: '正在打包…',
     file: '存一份记忆备份（下载一个文件）', note: '第 1 步，存记忆。钥匙和记忆要分开备份，两样都有才找得回来。',
     keyNote: '第 2 步，抄钥匙。抄一次就够，除非换了钥匙。',
+    check: '抄完验一下：别看上面，照着纸，把任意两张上的整行打进来。验过了，才算抄好。',
     done: n => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。',
     cmdQ: '会用终端，换电脑时想沿用原来那把钥匙？',
     cmd: c => '在新电脑上先别打开程序，运行下面这一行（程序不叫 xyz-memory 的，换成它的完整位置）：\n' + c,
@@ -47,9 +58,10 @@ const studioScriptBackup = `const BACKUP = {
   en: {
     head: 'Back up', headBack: 'Get it back, or bring it from another computer', never: 'Never backed up', last: d => 'Last backup ' + d, half: 'Key not written down yet',
     isBackup: 'This is a backup of a memory. First fill in two recovery shares here (whole lines from the sheets), then press "Open a backup with these two".',
-    next: '\nOne step left: press "Generate 3 Shares" below and write the key down. Without the key nobody can open this backup, you included.', packing: 'Packing…',
+    next: '\nOne step left: press "Generate 3 Shares" below write the key down and check it. Without the key nobody can open this backup, you included.', packing: 'Packing…',
     file: 'Save a copy of my memory (downloads one file)', note: 'Step 1, the memory. Back up the key and the memory separately; you need both to get everything back.',
     keyNote: 'Step 2, the key. Writing it down once is enough, unless the key changes.',
+    check: 'Then check it: without looking above, type in the full lines from any two sheets. Only then is the key safely written down.',
     done: n => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.',
     cmdQ: 'At home in a terminal, and want to keep the same key on a new computer?',
     cmd: c => 'Do not open the program there first; run this line (if the program has another name, use its full path):\n' + c,
@@ -73,7 +85,7 @@ function renderBackup() {
   $('tBackupHead').textContent = B().head; $('tRestoreHead').textContent = B().headBack;
   $('backupFileBtn').textContent = B().file;
   $('tBackupNote').textContent = B().note;
-  $('tKeyNote').textContent = B().keyNote;
+  $('tKeyNote').textContent = B().keyNote; $('tCheck').textContent = B().check;
   $('restoreBtn').textContent = B().restore;
   $('tRestoreNote').textContent = B().restoreNote;
 }

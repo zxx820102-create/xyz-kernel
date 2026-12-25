@@ -82,7 +82,8 @@ var shareLabel = regexp.MustCompile(`(?i)^\s*share[\s#-]*[1-3]\s*[:：]\s*`)
 
 func parseShare(s string) (byte, [32]byte, error) {
 	var y [32]byte
-	parts := strings.SplitN(strings.TrimSpace(shareLabel.ReplaceAllString(s, "")), "-", 2)
+	// People write 64 characters down in groups; the spaces mean nothing.
+	parts := strings.SplitN(strings.Join(strings.Fields(shareLabel.ReplaceAllString(s, "")), ""), "-", 2)
 	if len(parts) != 2 {
 		return 0, y, errBadShare
 	}

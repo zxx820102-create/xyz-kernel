@@ -19,7 +19,7 @@ const studioScriptUpdates = `const UPDATES = {
     dropped: '好，没有存。',
     label: '要记下的这一句', fail: '没存成：',
     change: '改主意了', start: s => '原来：' + s + '。现在：', unfinished: '请把现在的说法写完，再点「存下」。',
-    later: '后来改了，现在算数的是：', now: '现在算数',
+    later: '后来改了，现在算数的是：', now: '改过的说法',
     aiToday: (n, t) => (t ? 'AI 今天来查过 ' + n + ' 次，最近一次来是 ' + t + '。只记次数，不记内容。' : '还没有 AI 来过的记录。只有用「连接我的 AI」里的配置接上的，才会记在这里。'),
     aiPaused: '已暂停：AI 读不到这里，也不能递话过来。如果某个 AI 接的是旧版程序（v1.0.0-alpha.6 或更早），它不认这个开关，要去那个 AI 的设置里关掉。', aiUnusable: 'AI 来访的记录读不出来，不知道查过几次。',
     aiPause: '暂停 AI 读取', aiResume: '恢复 AI 读取', aiFail: '没改成：',
@@ -35,7 +35,7 @@ const studioScriptUpdates = `const UPDATES = {
     dropped: 'OK, not saved.',
     label: 'The sentence to keep', fail: 'Not saved: ',
     change: 'I changed my mind', start: s => 'Before: ' + s + '. Now: ', unfinished: 'Please finish what it is now, then press Keep.',
-    later: 'Changed later. What counts now: ', now: 'counts now',
+    later: 'Changed later. What counts now: ', now: 'a later version',
     aiToday: (n, t) => (t ? 'An AI searched here ' + n + (n === 1 ? ' time' : ' times') + ' today; the last visit was ' + t + '. Only the count is kept, never the content.' : 'No AI visit on record. Only AIs connected with the config under "Connect my AI" are recorded here.'),
     aiPaused: 'Paused: no AI can read here or hand anything over. An AI connected to an older program (v1.0.0-alpha.6 or earlier) does not know this switch; turn it off in that AI\'s settings.', aiUnusable: 'The record of AI visits cannot be read, so the count is unknown.',
     aiPause: 'Pause AI access', aiResume: 'Let AI read again', aiFail: 'Not changed: ',
@@ -54,14 +54,14 @@ function button(cls, text, onclick) {
 function line(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
 
 // decide sends the person's decision; say puts a refusal next to the form it is about.
-async function decide(body, draft, done, say, fromBox) {
+async function decide(body, draft, done, say, taken) {
   if (body.action === 'save' && !betaAck && !await askBeta()) { say(T().betaFirst); return; }
   let r;
   try { r = await fetch('/api/proposals', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }); }
   catch (_) { lost(); say(T().notSaved); return; }
   if (!r.ok) { say(U().fail + await r.text()); if (r.status === 409) loadWaiting(); return; }
   drafts.delete(draft);
-  if (fromBox) { $('note').value = ''; growBox(); }
+  if (taken) takeOut(taken);
   await loadWaiting();
   await doSearch();
   $('msg').textContent = done;
@@ -175,7 +175,7 @@ function markUpdate(m, el, body, meta, row, q) {
   const show = focus => {
     const draft = drafts.get(key);
     const form = sentenceForm(draft,
-      (text, say) => text.trim() === draft.start.trim() ? say(U().unfinished) : decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say, draft.start ? '' : text),
+      (text, say) => text.trim() === draft.start.trim() ? say(U().unfinished) : decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say, draft.start ? '' : draft.box),
       U().cancel, () => { drafts.delete(key); form.box.remove(); open.hidden = false; open.focus(); });
     body.append(form.box); open.hidden = true;
     if (focus) { form.area.focus(); form.area.setSelectionRange(draft.text.length, draft.text.length); }
@@ -183,7 +183,7 @@ function markUpdate(m, el, body, meta, row, q) {
   const whole = sentence(q) && m.text.trim() !== asked();
   const open = button('soft around', U().change, () => {
     const start = whole ? '' : U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
-    drafts.set(key, { text: start || asked(), start }); show(true);
+    drafts.set(key, { text: start || asked(), start, box: $('note').value }); show(true);
   });
   (whole ? meta : row).append(open);
   if (drafts.has(key)) show(false);

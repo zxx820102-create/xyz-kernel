@@ -23,6 +23,10 @@ const I18N = {
     note: '写一句，或找一句…',
     keys: '边打边找 · ⌘/Ctrl+回车 存下',
     recent: '最近存的',
+    otherWords: '没有这几个字，换个说法可能是这几条',
+    alsoOther: '换个说法，也可能是这几条',
+    noneHere: '在筛选的范围里没有。',
+    filterOff: '不筛选了，全部找',
     newToMe: '以前没说过类似的。要记下它，点「存到这台电脑里」。',
     olderBtn: '再往前看',
     older: n => '只列了最近 ' + n + ' 条。更早的，写几个字就能找，或用「筛选」选日期。',
@@ -65,7 +69,7 @@ const I18N = {
     aiCfgCopied: '已复制。',
     aiCfgManual: '没能自动复制，请手动全选上面这段复制。',
     who: { user: '我', assistant: 'AI', note: '笔记' },
-    claudeCodeCopied: '已复制。粘贴到你自己的终端，按回车，再新开一个 Claude Code 窗口，对它说「搜一下我的记忆」。以前接过旧版的，这一行会换成新的；没接过的，它会先说一句「找不到」，不要紧。这个程序的文件以后别挪动，挪了要重新接。',
+    claudeCodeCopied: '已复制。打开终端（Mac：按 ⌘+空格，输入「终端」，回车；Windows：在开始菜单里输入 PowerShell，回车），粘贴，按回车。再新开一个 Claude Code 窗口，对它说「搜一下我的记忆」。以前接过旧版的，这一行会换成新的；没接过的，它会先说一句「找不到」，不要紧。这个程序的文件以后别挪动，挪了要重新接。',
     claudeCodeManual: '没能自动复制，请手动选中上面这一行复制，粘贴到你自己的终端。',
     keyWizTitle: '每一份默认打码，防旁人偷看；点一下或把鼠标移到某一份上才显示。抄在纸上分开放，只在这一页显示。',
     genShares: '生成 3 份恢复份额',
@@ -181,6 +185,10 @@ const I18N = {
     note: 'Write something, or find something…',
     keys: 'Finds as you type · ⌘/Ctrl+Enter saves',
     recent: 'Saved lately',
+    otherWords: 'Not in these words; it may be one of these',
+    alsoOther: 'Said in other words, it may also be one of these',
+    noneHere: 'Nothing within the filter.',
+    filterOff: 'Drop the filter, look everywhere',
     newToMe: 'You have not said anything like this before. To keep it, press "Save on this computer".',
     olderBtn: 'Show earlier ones',
     older: n => 'These are the latest ' + n + '. For earlier ones type a few words, or pick dates under Filter.',
@@ -221,7 +229,7 @@ const I18N = {
     aiCfgCopied: 'Copied.',
     aiCfgManual: 'Could not copy by itself: select all of the text above and copy it.',
     who: { user: 'me', assistant: 'AI', note: 'note' },
-    claudeCodeCopied: 'Copied. Paste it into your own terminal, press Enter, then open a new Claude Code window and say "search my memory". It replaces the connection of an older version; if there was none, it first says it found nothing, which is fine. Do not move this program afterwards, or connect again if you do.',
+    claudeCodeCopied: 'Copied. Open a terminal (Mac: press ⌘+Space, type Terminal, Enter; Windows: type PowerShell in the Start menu, Enter), paste it and press Enter. Then open a new Claude Code window and say "search my memory". It replaces the connection of an older version; if there was none, it first says it found nothing, which is fine. Do not move this program afterwards, or connect again if you do.',
     claudeCodeManual: 'Could not copy by itself: select the line above, copy it and paste it into your own terminal.',
     keyWizTitle: 'Each share is blurred against onlookers; click, tap or hover one to show it. Write them on paper and keep them apart; they are shown only on this page.',
     genShares: 'Generate 3 Shares',
@@ -372,6 +380,8 @@ function applyLang() {
   $('verifySharesBtn').textContent = t.verifyShares;
   $('shA').setAttribute('aria-label', t.shareALabel);
   $('shB').setAttribute('aria-label', t.shareBLabel);
+  $('vA').setAttribute('aria-label', t.shareALabel);
+  $('vB').setAttribute('aria-label', t.shareBLabel);
   $('tCosmosTitle').textContent = t.cosmosTitle;
   $('starterCartBtn').textContent = t.starterCart;
   $('forgeToggleBtn').textContent = t.forgeToggle;

@@ -44,7 +44,7 @@ func buildHeirloomCards(shares [3]string) []heirloomCard {
 	return out
 }
 
-func handleStudioKeySplit(dir string, key [32]byte, token string) http.HandlerFunc {
+func handleStudioKeySplit(key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOrigin(w, r) {
 			return
@@ -59,7 +59,6 @@ func handleStudioKeySplit(dir string, key [32]byte, token string) http.HandlerFu
 			http.Error(w, "key recovery self-drill failed", http.StatusInternalServerError)
 			return
 		}
-		noteToday(dir, sharesMadeFile)
 		guideZH, guideEN := keySheetGuide()
 		writeStudioJSON(w, map[string]any{
 			"scheme":             "gf256-shamir-2of3",
@@ -73,7 +72,7 @@ func handleStudioKeySplit(dir string, key [32]byte, token string) http.HandlerFu
 	}
 }
 
-func handleStudioKeyVerifyRecovery(key [32]byte, token string) http.HandlerFunc {
+func handleStudioKeyVerifyRecovery(dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOrigin(w, r) {
 			return
@@ -92,6 +91,9 @@ func handleStudioKeyVerifyRecovery(key [32]byte, token string) http.HandlerFunc 
 			return
 		}
 		matched := subtle.ConstantTimeCompare(got[:], key[:]) == 1
+		if matched {
+			noteToday(dir, keyCheckedFile) // shown is not written down; read back from paper is
+		}
 		writeStudioJSON(w, map[string]bool{"matched": matched})
 	}
 }

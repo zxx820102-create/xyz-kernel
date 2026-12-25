@@ -41,6 +41,7 @@ const studioStyle = `<style>
 
   .list { display:grid; gap:0; }
   .item { display:flex; gap:10px; align-items:flex-start; padding:14px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; word-break:break-word; }
+  .nearHead { font-size:14px; color:var(--muted); padding:22px 0 8px; border-top:1px solid var(--line); }
   .item-body { flex:1; min-width:0; }
   #waitingList .item { border-top:none; padding:4px 0 0; }
   .text { white-space:pre-wrap; word-break:break-word; font-size:15px; }

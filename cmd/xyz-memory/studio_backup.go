@@ -11,7 +11,7 @@ import (
 // A backup is of use only together with shares of the key, so both are noted.
 const (
 	lastBackupFile = ".xyz-last-backup" // the day of the last backup made on the page
-	sharesMadeFile = ".xyz-shares-made" // the day shares of this key were last shown
+	keyCheckedFile = ".xyz-key-checked" // the day two sheets were typed back in and gave this key
 )
 
 func noteToday(vaultDir, name string) {
@@ -27,7 +27,7 @@ func handleStudioBackup(dir string, key [32]byte, token string) http.HandlerFunc
 		if r.Method == http.MethodGet {
 			if requireStudioAuth(w, r, http.MethodGet, token) {
 				last, _ := os.ReadFile(filepath.Join(dir, lastBackupFile))
-				shares, _ := os.ReadFile(filepath.Join(dir, sharesMadeFile))
+				shares, _ := os.ReadFile(filepath.Join(dir, keyCheckedFile))
 				writeStudioJSON(w, map[string]string{"last": string(last), "shares": string(shares)})
 			}
 			return

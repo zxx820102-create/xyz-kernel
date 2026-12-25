@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -102,11 +103,10 @@ func TestRecallExam(t *testing.T) {
 	}
 }
 
-// The same hard set when every change was caught as it happened: a sentence
-// written by an AI (changed_mind_kept.jsonl, made up like the rest), kept and
-// tied to the entry it replaces. Words alone find 5 of 25 (above). It measures
-// the path, not how often a real person or AI remembers to use it.
-func TestRecallExamWhenChangesWereKept(t *testing.T) {
+// keptExam is a vault with the hard set in it and every change kept; now leads
+// from the old text to the ID of what counts now.
+func keptExam(t *testing.T) (items []examItem, dir string, key [32]byte, now map[string]string) {
+	t.Helper()
 	items, rows := loadExam(t, "changed_mind_hard.jsonl")
 	f, err := os.Open(filepath.Join("testdata", "changed_mind_kept.jsonl"))
 	if err != nil {
@@ -121,11 +121,11 @@ func TestRecallExamWhenChangesWereKept(t *testing.T) {
 		}
 		kept[k.ID] = k.Kept
 	}
-	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{5}
+	dir, key = filepath.Join(t.TempDir(), "vault"), [32]byte{5}
 	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 1000); err != nil {
 		t.Fatal(err)
 	}
-	now := map[string]string{} // old text -> id of what counts now
+	now = map[string]string{}
 	for i, it := range items {
 		if it.Kind == "unrelated" {
 			continue
@@ -136,6 +136,15 @@ func TestRecallExamWhenChangesWereKept(t *testing.T) {
 		}
 		now[it.Old] = id
 	}
+	return items, dir, key, now
+}
+
+// The same hard set when every change was caught as it happened: a sentence
+// written by an AI (changed_mind_kept.jsonl, made up like the rest), kept and
+// tied to the entry it replaces. Words alone find 5 of 25 (above). It measures
+// the path, not how often a real person or AI remembers to use it.
+func TestRecallExamWhenChangesWereKept(t *testing.T) {
+	items, dir, key, now := keptExam(t)
 	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		t.Fatal(err)
@@ -168,6 +177,51 @@ func TestRecallExamWhenChangesWereKept(t *testing.T) {
 	}
 	t.Logf("changes kept: what counts now %d of 25, outdated one taken as valid %d; unchanged fact %d of 15, wrongly marked %d", found, stale, settled, wrong)
 	if found < 25 || stale > 0 || settled < 13 || wrong > 0 {
+		t.Error("below the floor")
+	}
+}
+
+// A person types one word, and it is often not the one that was said. The page
+// also tries other words for the same thing (near_words.txt, written by someone
+// who had not seen these questions). Of 70: words alone find 27. On 24 questions
+// about one real vault, mostly about a project, it changed nothing either way.
+func TestRecallExamWithOneWordOnThePage(t *testing.T) {
+	items, dir, key, now := keptExam(t)
+	easy, rows := loadExam(t, "changed_mind.jsonl")
+	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 1000); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, first3, wordsOnly := 0, 0, 0
+	for i, it := range append(items, easy...) {
+		want := it.New
+		if it.Kind == "unrelated" {
+			want = it.Old
+		} else if i < len(items) {
+			want = snap.byID[now[it.Old]]["text"]
+		}
+		res, err := searchVaultContext(dir, key, searchOpts{Query: it.Keyword, ForPage: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for at, m := range append(slices.Clone(res.Matches), res.Near...) {
+			if m.Text != want {
+				continue
+			}
+			found++
+			if at < 3 {
+				first3++
+			}
+			if at < len(res.Matches) {
+				wordsOnly++
+			}
+		}
+	}
+	t.Logf("one word on the page: found %d of 70, %d in the first three; the words alone %d", found, first3, wordsOnly)
+	if found < 44 || first3 < 43 {
 		t.Error("below the floor")
 	}
 }

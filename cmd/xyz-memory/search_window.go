@@ -28,7 +28,7 @@ const (
 type searchOpts struct {
 	Query, Source string
 	Limit         int
-	AsSaved       bool // nothing asked for: what came in together stays in its order
+	ForPage       bool // the page: entries that came in together stay in their order, and other words for the same thing are tried
 	Context       int
 	From, To      time.Time
 	Around        string
@@ -211,7 +211,7 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 			return snap.seq[hits[i].id] < snap.seq[hits[j].id] // no words: time order
 		}
 		a, b := hits[i].id, hits[j].id
-		if o.AsSaved && q == "" {
+		if o.ForPage && q == "" {
 			ta, oka := snap.timeOf(a)
 			if tb, okb := snap.timeOf(b); oka == okb && ta.Equal(tb) {
 				return snap.seq[a] < snap.seq[b]
@@ -233,6 +233,9 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 	res.Matched = max(res.Matched, len(ids))
 	for _, id := range ids {
 		res.Matches = append(res.Matches, o.item(snap, id, o.Query))
+	}
+	if o.ForPage && q != "" && len(ids) < nearWhen {
+		res.Near = o.nearItems(snap, ids)
 	}
 	return res
 }

@@ -47,9 +47,9 @@ function aroundHit(spans) {
 }
 
 const asked = () => $('note').value.trim();
-// A few characters are a search; from here on it may well be a sentence to keep.
+// A few characters are a search; from here on it may well be something to keep.
 const sentence = s => s.length >= 8;
-const unsaved = () => sentence(asked());
+const unsaved = () => asked().length >= 5;
 let total = 0, searchSeq = 0, listAll = false;
 let boxIsKept = false; // what the box holds is an entry already, word for word
 
@@ -83,7 +83,7 @@ async function doSearch() {
 // The line above the entries: what they are. Below it only what needs saying.
 function renderHead(d, q) {
   const n = (d.matches || []).length, picked = activeSrc || $('dateFrom').value || $('dateTo').value;
-  $('listHead').textContent = aroundId ? T().aroundNote : q ? (d.matched ? T().hits(d.matched) : sentence(q) ? T().newToMe : T().empty) : picked ? T().hits(d.matched || 0) : T().recent;
+  $('listHead').textContent = aroundId ? T().aroundNote : q ? (d.matched ? T().hits(d.matched) : d.near ? T().otherWords : picked ? T().noneHere : sentence(q) ? T().newToMe : T().empty) : picked ? T().hits(d.matched || 0) : T().recent;
   const notes = [];
   if (q && !aroundId && d.matched > n) notes.push(T().shown(n, d.matched));
   if (d.undated) notes.push(T().undated(d.undated));
@@ -92,9 +92,11 @@ function renderHead(d, q) {
   if (d.hidden_volumes) notes.push(T().hiddenCopy(d.hidden_volumes.map(h => h.volume).join(', ')));
   $('searchNote').textContent = notes.join(' ');
   if (aroundId) $('searchNote').append(button('soft', T().backBtn, () => { aroundId = ''; doSearch(); }));
+  if (picked && !aroundId && !d.matched) $('searchNote').append(button('soft', T().filterOff, clearFilter));
   $('filterBtn').textContent = picked ? T().filterOn : T().filter;
 }
 
+function clearFilter() { activeSrc = ''; $('dateFrom').value = $('dateTo').value = ''; doSearch(); }
 function renderSources(d) {
   const f = $('filters'); f.replaceChildren();
   const sources = Object.entries(d.by_source || {}).map(([k, v]) => [k, sourceName(k) + ' (' + v + ')']);
@@ -109,8 +111,24 @@ function renderList(d, q) {
   const all = d.matches || [], browsing = !q && !aroundId && !activeSrc && !$('dateFrom').value && !$('dateTo').value;
   passages.clear(); lastMatched = d.matched || 0;
   $('list').replaceChildren(...(browsing && !listAll ? all.slice(0, FEW) : all).map(m => entry(m, q)));
+  if (d.near && all.length) $('list').append(line('nearHead', T().alsoOther));
+  $('list').append(...(d.near || []).map(m => entry(m, q)));
   $('olderBtn').hidden = !browsing || listAll || all.length <= FEW;
   if (browsing && listAll && d.matched > all.length) $('searchNote').textContent = T().older(all.length);
+}
+
+// marked shows the whole text with the words that were found still marked.
+function marked(text, spans) {
+  const hits = [...new Set(spans.filter(s => s.h).map(s => s.t.toLowerCase()))], low = text.toLowerCase(), out = [];
+  if (low.length !== text.length) return [text];
+  for (let at = 0; at < text.length;) {
+    const next = hits.map(h => [low.indexOf(h, at), h.length]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0] || b[1] - a[1])[0];
+    if (!next) { out.push(text.slice(at)); break; }
+    if (next[0] > at) out.push(text.slice(at, next[0]));
+    const mk = document.createElement('mark'); mk.textContent = text.slice(next[0], next[0] + next[1]); out.push(mk);
+    at = next[0] + next[1];
+  }
+  return out;
 }
 
 // entry draws one memory: what was said, when and by whom. What can be done
@@ -122,7 +140,7 @@ function entry(m, q) {
   const txt = document.createElement('div'); txt.className = 'text';
   const fill = whole => {
     txt.replaceChildren();
-    if (whole || !m.snippet) { txt.append(withoutDate(m.text)); return; }
+    if (whole || !m.snippet) { txt.append(...marked(withoutDate(m.text), m.snippet || [])); return; }
     let left = withoutDate(m.snippet.map(sp => sp.t).join('')).length; // the program's own last line is not shown
     m.snippet.map(sp => { const t = sp.t.slice(0, left); left -= t.length; return { t, h: sp.h }; }).forEach(sp => {
       if (!sp.h) { txt.append(sp.t); return; }
@@ -210,6 +228,12 @@ async function copyEndpoint(url, okZh, okEn) {
 // The box. Typing looks for what was said before; the button keeps the words.
 let typing = 0;
 function growBox() { const n = $('note'); n.style.height = 'auto'; n.style.height = n.scrollHeight + 'px'; }
+// takeOut removes what was kept from the box, and leaves what was typed since.
+function takeOut(kept) {
+  const n = $('note');
+  if (n.value.startsWith(kept)) n.value = n.value.slice(kept.length).replace(/^\s+/, '');
+  growBox();
+}
 function lookNow() { clearTimeout(typing); aroundId = ''; listAll = false; return doSearch(); }
 function saveBox() {
   if (!$('note').value.trim()) { $('msg').textContent = T().emptyNote; $('note').focus(); return; }
@@ -221,13 +245,17 @@ $('note').onkeydown = async e => {
   e.preventDefault();
   if (e.metaKey || e.ctrlKey) { saveBox(); return; }
   await lookNow();
-  if (unsaved() && !boxIsKept) $('msg').textContent = T().notKeptYet; // in a chat Enter sends; here it only looks
+  if (asked() && !boxIsKept) $('msg').textContent = T().notKeptYet; // in a chat Enter sends; here it only looks
 };
 $('saveBtn').onclick = saveBox;
 $('sampleBtn').onclick = () => { $('note').value = T().sampleText; growBox(); $('note').focus(); };
 $('olderBtn').onclick = () => { listAll = true; doSearch(); };
 $('filterBtn').onclick = () => { const open = $('searchOpts').hidden; $('searchOpts').hidden = !open; $('filterBtn').setAttribute('aria-expanded', String(open)); };
-['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => { doSearch(); }; });
+['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => {
+  const a = $('dateFrom'), b = $('dateTo');
+  if (a.value && b.value && a.value > b.value) [a.value, b.value] = [b.value, a.value]; // picked the other way round
+  doSearch();
+}; });
 $('drop').onclick = () => $('file').click();
 $('file').onchange = e => { const picked = Array.from(e.target.files); e.target.value = ''; importFiles(picked); };
 // A file may be let go anywhere on the page.
@@ -246,18 +274,21 @@ $('experienceBtn').onclick = () => copyEndpoint('/api/experience-card', '已复�
 
 $('genSharesBtn').onclick = async () => {
   const r = await fetch('/api/key/split', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
-  if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
+  if (!r.ok) { $('sharesMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
   (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.tabIndex = 0; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
-  await askBackup();
-  $('backupMsg').textContent = $('backupMsg').textContent.replace(B().next, ''); // that step is done now
-  $('keyWizMsg').textContent = lang === 'zh' ? '这是钥匙的 3 份备份：钥匙丢了，任意 2 份能找回来，只有 1 份不行。这一套 3 份要一起用，别和以前抄的混：不是同一套拼不回来。\n' + d.guide_zh : 'These are 3 backup shares of your key: any 2 bring a lost key back; 1 alone cannot. Use these 3 as a set; shares from different sets do not fit together.\n' + d.guide_en;
+  $('checkRow').hidden = false;
+  $('sharesMsg').textContent = lang === 'zh' ? '这是钥匙的 3 份备份：钥匙丢了，任意 2 份能找回来，只有 1 份不行。这一套 3 份要一起用，别和以前抄的混：不是同一套拼不回来。\n' + d.guide_zh : 'These are 3 backup shares of your key: any 2 bring a lost key back; 1 alone cannot. Use these 3 as a set; shares from different sets do not fit together.\n' + d.guide_en;
 };
 $('verifySharesBtn').onclick = async () => {
-  const r = await fetch('/api/key/verify-recovery', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({share_a: $('shA').value, share_b: $('shB').value}) });
-  if (!r.ok) { $('keyWizMsg').textContent = (lang === 'zh' ? '校验失败：' : 'Verify failed: ') + await r.text(); return; }
+  const r = await fetch('/api/key/verify-recovery', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({share_a: $('vA').value, share_b: $('vB').value}) });
+  if (!r.ok) { $('sharesMsg').textContent = (lang === 'zh' ? '校验失败：' : 'Verify failed: ') + await r.text(); return; }
   const d = await r.json();
-  $('keyWizMsg').textContent = d.matched ? (lang === 'zh' ? '验证通过：这两份能恢复出现在用的钥匙。' : 'Verified: these 2 shares recover your current key.') : (lang === 'zh' ? '不匹配：恢复出的密钥与当前库不一致' : 'Mismatch: recovered key does not match current vault.');
+  $('sharesMsg').textContent = d.matched ? (lang === 'zh' ? '抄对了：这两份能恢复出现在用的钥匙。把纸分开放好。' : 'Written down right: these 2 shares recover your current key. Keep the sheets apart.') : (lang === 'zh' ? '不匹配：恢复出的密钥与当前库不一致' : 'Mismatch: recovered key does not match current vault.');
+  if (!d.matched) return;
+  $('sharesOut').replaceChildren(); $('vA').value = $('vB').value = ''; $('checkRow').hidden = true;
+  await askBackup();
+  $('backupMsg').textContent = $('backupMsg').textContent.replace(B().next, ''); // that step is done now
 };
 applyLang();
 askIcon();

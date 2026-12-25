@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -106,7 +107,20 @@ func TestStudioRemindsOfTheLastBackup(t *testing.T) {
 	if got := last(); !strings.Contains(got, `"last":"20`) || !strings.Contains(got, `"shares":""`) {
 		t.Fatalf("a backup without the key written down is only half of it: %s", got)
 	}
+	// Shown is not written down: only two sheets typed back in count.
 	iconRequest(h, http.MethodPost, "/api/key/split", "", nil)
+	if got := last(); !strings.Contains(got, `"shares":""`) {
+		t.Fatalf("the shares were only shown: %s", got)
+	}
+	shares, err := splitKey2Of3(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Written down in groups of four, as people do.
+	grouped := regexp.MustCompile(`([0-9a-f]{4})`).ReplaceAllString(shares[1], "$1 ")
+	if rec := iconRequest(h, http.MethodPost, "/api/key/verify-recovery", `{"share_a":"`+shares[0]+`","share_b":"`+grouped+`"}`, nil); !strings.Contains(rec.Body.String(), `"matched":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
 	if got := last(); !strings.Contains(got, `"shares":"20`) {
 		t.Fatal(got)
 	}

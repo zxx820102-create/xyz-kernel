@@ -47,7 +47,7 @@ func TestStudioTakesSeveralFilesAndOldEncodings(t *testing.T) {
 		"new TextDecoder(name, { fatal: true })",
 		"'gb18030'",
 		"count(/\\uFFFD/g) > count(/\\p{Script=Han}/gu)",
-		"if (byHand) $('note').value = '';",
+		"if (byHand) takeOut(content);",
 	} {
 		if !strings.Contains(studioHTML, s) {
 			t.Errorf("missing %q", s)
