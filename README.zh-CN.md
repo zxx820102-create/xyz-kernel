@@ -131,6 +131,8 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 以 `xyz-hyper` 开头的文件、`.wasm`、`.xyz` 和 `SHA256SUMS.txt` 是给开发者的，不用下。从 v1.0.0-alpha.5 起，每个 `xyz-memory-…` 文件还有一份同字节的短名 `xyz-…`（比如 `xyz-darwin-arm64`），两个下一个就够；也从 v1.0.0-alpha.5 起有 ARM 芯片的文件：`xyz-memory-linux-arm64`（Linux，`uname -m` 显示 `aarch64`）和 `xyz-memory-windows-arm64.exe`（ARM 芯片的 Windows）。v1.0.0-alpha.3 没有这两个 ARM 文件；你看到的版本里没有你的电脑，请按下面「从源码编译」的步骤装。
 
+**不想开终端**（v1.0.0-alpha.6 之后的版本才有；你看到的 Assets 里没有这几个文件，就先按上面的表来）：下载桌面包。Apple 芯片的 Mac 选 `XYZ-macOS-arm64.zip`，Intel 的 Mac 选 `XYZ-macOS-amd64.zip`，Windows 选 `XYZ-Windows-amd64.zip`，Linux 选 `XYZ-Linux-amd64.zip`。解压后，Mac 双击 `Start-XYZ.command`；Windows 双击 `XYZ\Start-XYZ.bat`；Linux 运行 `XYZ/Start-XYZ.sh`（有的文件管理器里双击 `XYZ/XYZ.desktop` 也行）。这些包没有签名和公证：macOS 第一次双击会被系统拦下，到「系统设置 → 隐私与安全性」点「仍要打开」，再双击一次；Windows 弹出 SmartScreen 时点「更多信息 → 仍要运行」。
+
 **Mac**：打开「终端」（访达 → 应用程序 → 实用工具 → 终端），逐行输入（Intel 芯片把 `arm64` 换成 `amd64`）：
 
 ```bash

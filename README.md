@@ -145,6 +145,8 @@ No Go needed. These are pre-release (alpha) builds. On the [Releases page](https
 
 Files starting with `xyz-hyper`, the `.wasm` and `.xyz` files and `SHA256SUMS.txt` are for developers; skip them. From v1.0.0-alpha.5 each `xyz-memory-…` file also comes as `xyz-…` (for example `xyz-darwin-arm64`): the same bytes under the short name, so one of the two is enough. From v1.0.0-alpha.5 there are also files for ARM: `xyz-memory-linux-arm64` (Linux, `uname -m` prints `aarch64`) and `xyz-memory-windows-arm64.exe` (Windows on ARM). v1.0.0-alpha.3 has neither ARM file; if your computer is not covered by the release you see, follow "Build from source" below.
 
+**Rather not open a terminal?** (Only in releases after v1.0.0-alpha.6; if the Assets you see do not list these files, use the table above for now.) Download the desktop bundle: `XYZ-macOS-arm64.zip` for a Mac with an Apple chip, `XYZ-macOS-amd64.zip` for an Intel Mac, `XYZ-Windows-amd64.zip` for Windows, `XYZ-Linux-amd64.zip` for Linux. After unzipping: on Mac double-click `Start-XYZ.command`; on Windows double-click `XYZ\Start-XYZ.bat`; on Linux run `XYZ/Start-XYZ.sh` (in some file managers a double-click on `XYZ/XYZ.desktop` works too). The bundles are not signed or notarized: macOS blocks the first double-click, so go to System Settings → Privacy & Security, click Open Anyway, and double-click again; if Windows SmartScreen appears, click More info → Run anyway.
+
 **Mac**: open Terminal (Finder → Applications → Utilities → Terminal) and type these lines (on an Intel Mac, replace `arm64` with `amd64`):
 
 ```bash
