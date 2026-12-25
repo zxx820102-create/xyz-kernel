@@ -36,10 +36,10 @@ func TestBurnAfterReadTTLAndHumanAIExplorationGuild(t *testing.T) {
 	}
 	guild.JoinMember("student-maya", RoleResearcher, false)
 	guild.JoinMember("verifier-kai", RoleVerifier, false)
-	guild.JoinMember("agent-agy", RoleAICopilot, true)
+	guild.JoinMember("copilot-a", RoleAICopilot, true)
 
 	// Guild members chat privately in their E2EE Group Circle
-	chatMsg, err := guild.Circle.SendGroupMessage("agent-agy", []byte("Found 3 primary RNA-world papers to cross-check"))
+	chatMsg, err := guild.Circle.SendGroupMessage("copilot-a", []byte("Found 3 primary RNA-world papers to cross-check"))
 	if err != nil {
 		t.Fatalf("guild chat send: %v", err)
 	}

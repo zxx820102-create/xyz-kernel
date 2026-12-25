@@ -24,7 +24,7 @@ const (
 	maxZipEntries int = 1e5       // entries in the zip (real exports hold thousands of images)
 )
 
-// 候选措辞：下面这些给用户看的报错都待 Zack 定。
+// 候选措辞：下面这些给用户看的报错都待项目负责人定。
 var (
 	convFileRe   = regexp.MustCompile("(?i)^conversations(-[0-9]+)?\\.json$")
 	errZipBad    = errors.New("这个 zip 打不开，可能没下载完整。原文件没有动，先没有存。 / This zip cannot be opened; it may be incomplete. Your original is untouched and nothing was saved.")

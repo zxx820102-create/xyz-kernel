@@ -1,6 +1,6 @@
 # ADR-0002: Planetary Federated Merkle Collaboration Mesh
 
-- **Status**: Accepted
+- **Status**: Superseded（未落地，已退役 — 见文末注）
 - **Date**: 2026-12-15
 
 ## Context
@@ -16,3 +16,5 @@ Adopt a **Hierarchical Federated Merkle Merge Architecture** (implemented in `ke
 ## Consequences
 - Any two federated hubs can synchronize verified state via `.xyz` v2.0 Merkle delta sync over TCP/UDP even during network partitions.
 - Merge throughput scales horizontally with the number of shard cells.
+
+未落地，已退役（2026-12-15 DEAD4：上文写的 `kernel/federated_merge_mesh.go`（含 SpiralState）已退役，本仓里没有这个文件，历史里也查不到；原文不改）。

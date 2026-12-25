@@ -1,4 +1,4 @@
-.PHONY: help next finish ci-local land onboard gate install-hooks worktree test fuzz bench build doctor nervous verify-all clean
+.PHONY: privacy help next finish ci-local land onboard gate install-hooks worktree test fuzz bench build doctor nervous verify-all clean
 
 BINARY := bin/xyz-hyper
 BASE ?= main
@@ -27,8 +27,15 @@ help:
 next: build
 	./$(BINARY) next
 
+# 隐私闸：自测（每类必须红）＋整棵树＋本分支相对 origin/main 的新提交。同 CI 的 privacy job。
+privacy:
+	bash scripts/test_privacy_scan.sh
+	bash scripts/privacy_scan.sh --tree
+	@if git rev-parse -q --verify origin/main >/dev/null; then bash scripts/privacy_scan.sh --range origin/main..HEAD; fi
+
 finish:
 	gofmt -w ./kernel ./cmd ./examples
+	$(MAKE) privacy
 	$(MAKE) verify-all
 	$(MAKE) evidence
 	python3 -I -S scripts/test_living_cartridge.py

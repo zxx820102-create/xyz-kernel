@@ -15,7 +15,7 @@ import (
 	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
-// 下面给用户看的恢复提示都是候选措辞，待 Zack 定。
+// 下面给用户看的恢复提示都是候选措辞，待项目负责人定。
 var (
 	errBadShare          = errors.New("两份的编号相同，需要两份编号不同的恢复份额。 / Both shares have the same number; use two different recovery shares.")
 	errRecoveredKeyWrong = errors.New("恢复出的钥匙打不开库里任何一卷：两份里至少有一份可能抄错（旧格式份额没有校验码，看不出是哪一份）。请逐字核对；手里有第三份的话，换一对再试。没有写入钥匙文件。 / The recovered key opens no volume in the vault: at least one of the two shares is probably mistyped (old-format shares carry no checksum, so it cannot tell which). No key file was written.")

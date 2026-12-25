@@ -30,7 +30,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 3. 看到 `Verified & installed` 后，运行它最后打印的那条命令（形如 `~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。
 
-- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。<!-- 候选措辞 -->
+- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。
 - 不想让它改你的文件：把命令写成 `curl … | XYZ_NO_MODIFY_PATH=1 bash`。
 - 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份；钥匙丢了就再也打不开。
 - Windows 请[下载 .exe](#下载现成程序)。
@@ -130,6 +130,8 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 | Linux（x86_64） | 终端里运行 `uname -m`，显示 `x86_64` | `xyz-memory-linux-amd64` |
 
 以 `xyz-hyper` 开头的文件、`.wasm`、`.xyz` 和 `SHA256SUMS.txt` 是给开发者的，不用下。从 v1.0.0-alpha.5 起，每个 `xyz-memory-…` 文件还有一份同字节的短名 `xyz-…`（比如 `xyz-darwin-arm64`），两个下一个就够；也从 v1.0.0-alpha.5 起有 ARM 芯片的文件：`xyz-memory-linux-arm64`（Linux，`uname -m` 显示 `aarch64`）和 `xyz-memory-windows-arm64.exe`（ARM 芯片的 Windows）。v1.0.0-alpha.3 没有这两个 ARM 文件；你看到的版本里没有你的电脑，请按下面「从源码编译」的步骤装。
+
+**不想开终端**（v1.0.0-alpha.6 之后的版本才有；你看到的 Assets 里没有这几个文件，就先按上面的表来）：下载桌面包。Apple 芯片的 Mac 选 `XYZ-macOS-arm64.zip`，Intel 的 Mac 选 `XYZ-macOS-amd64.zip`，Windows 选 `XYZ-Windows-amd64.zip`，Linux 选 `XYZ-Linux-amd64.zip`。解压后，Mac 双击 `Start-XYZ.command`；Windows 双击 `XYZ\Start-XYZ.bat`；Linux 运行 `XYZ/Start-XYZ.sh`（有的文件管理器里双击 `XYZ/XYZ.desktop` 也行）。这些包没有签名和公证：macOS 第一次双击会被系统拦下，到「系统设置 → 隐私与安全性」点「仍要打开」，再双击一次；Windows 弹出 SmartScreen 时点「更多信息 → 仍要运行」。
 
 **Mac**：打开「终端」（访达 → 应用程序 → 实用工具 → 终端），逐行输入（Intel 芯片把 `arm64` 换成 `amd64`）：
 
@@ -274,6 +276,7 @@ make ci-local
 不论是人还是 AI 助手，都按同一套可复现的规则来：
 - 起步请读 [AGENTS.md](AGENTS.md)、[docs/START-HERE.md](docs/START-HERE.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 硬性要求：`go.mod` 保持 **0 第三方依赖**、`doctor --all` 保持 **0 告警**、`deadcode` 保持 **0 不可达函数**、**0 隐私泄露**。
+- 隐私检查：CI 里的 `privacy` 会扫提交、整棵树、PR 标题和正文。人名、家人词那一项要仓库设了 Actions secret `PRIVACY_WORDS` 才查；没设也会通过，但日志和小结里会写「私词检查未启用：未设私词表」。设法见 [CONTRIBUTING.md](CONTRIBUTING.md#private-word-list-for-maintainers)。
 - 延伸文档：[docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md)、[SECURITY.md](SECURITY.md)。
 
 ---

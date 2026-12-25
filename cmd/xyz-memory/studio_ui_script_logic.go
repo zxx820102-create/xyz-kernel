@@ -253,7 +253,7 @@ $('backupFileBtn').onclick = async () => {
     let cmd = decodeURIComponent(r.headers.get('X-Restore-Command'));
     if (lang === 'zh') cmd = cmd.replace('BACKUP_FILE', '备份文件').replace('SHEET_A', '第一张').replace('SHEET_B', '第二张');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
     $('backupMsg').textContent = T().backupDone(name, cmd);
   } catch (e) { $('backupMsg').textContent = T().backupFail + e.message; }
   finally { $('backupFileBtn').disabled = false; }

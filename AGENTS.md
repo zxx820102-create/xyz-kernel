@@ -18,7 +18,7 @@ Welcome to `xyz-kernel`. Whether you are **Claude, Codex, Gemini, OpenCode, Curs
   6. **Love Economy & Commons**: `wish_commons.go`, `distributed_wish_sea.go`, `wisdom_evidence_graph.go`, `love_index_ledger.go` (LHI OHLCV K-Line), `care_flow_economy.go` (Quadratic Funding + Demurrage + 13.8Ga Cosmic DAG), `care_bounty_escrow.go` (Multi-winner split + anti-ghosting), `humane_commons_exchange.go` (0%-cut 3-party escrow + safe-speed courier + group-buy), `exploration_guild.go` (Human+AI Guilds)
   7. **Reality & Apex**: `reality_bridge.go`, `workspace_bridge.go`, `p2p_care_node.go` (Persistent Ed25519 P2P Node + Two-Step Gratitude + 3-Share Social Recovery), `civilization_nervous_system.go`, `nervous_mesh_sync.go`
 - **`verifiers/`**: Bit-for-bit `.xyz` v2.0 verifiers in `python/`, zero-crate `rust/`, and `web/`
-- **`docs/`**: `START-HERE.md`, `ARCHITECTURE.md`, `XYZ-FORMAT-SPEC-v2.md`, `ROADMAP-2030.md`, `RFC-TEMPLATE.md`, `adr/0001..0003`
+- **`docs/`**: `START-HERE.md`, `ARCHITECTURE.md`, `XYZ-FORMAT-SPEC-v2.md`, `ROADMAP-2030.md`, `RFC-TEMPLATE.md`, `adr/` (0001, 0002, 0003, 0005; there is no 0004)
 
 ## 2. Exact Commands Every Agent Should Run First
 ```bash

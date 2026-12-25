@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 3. 看到 `Verified & installed` 后，运行它最后打印的那条命令（形如 `~/.local/bin/xyz-memory start`），浏览器里会打开本机记忆室。
 
-- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。<!-- 候选措辞 -->
+- 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。
 - 不想让它改你的文件：把命令写成 `curl … | XYZ_NO_MODIFY_PATH=1 bash`。
 - 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份；钥匙丢了就再也打不开。
 - Windows 请[下载 .exe](#download-a-ready-made-program)。
@@ -144,6 +144,8 @@ No Go needed. These are pre-release (alpha) builds. On the [Releases page](https
 | Linux (x86_64) | Run `uname -m` in a terminal; it prints `x86_64` | `xyz-memory-linux-amd64` |
 
 Files starting with `xyz-hyper`, the `.wasm` and `.xyz` files and `SHA256SUMS.txt` are for developers; skip them. From v1.0.0-alpha.5 each `xyz-memory-…` file also comes as `xyz-…` (for example `xyz-darwin-arm64`): the same bytes under the short name, so one of the two is enough. From v1.0.0-alpha.5 there are also files for ARM: `xyz-memory-linux-arm64` (Linux, `uname -m` prints `aarch64`) and `xyz-memory-windows-arm64.exe` (Windows on ARM). v1.0.0-alpha.3 has neither ARM file; if your computer is not covered by the release you see, follow "Build from source" below.
+
+**Rather not open a terminal?** (Only in releases after v1.0.0-alpha.6; if the Assets you see do not list these files, use the table above for now.) Download the desktop bundle: `XYZ-macOS-arm64.zip` for a Mac with an Apple chip, `XYZ-macOS-amd64.zip` for an Intel Mac, `XYZ-Windows-amd64.zip` for Windows, `XYZ-Linux-amd64.zip` for Linux. After unzipping: on Mac double-click `Start-XYZ.command`; on Windows double-click `XYZ\Start-XYZ.bat`; on Linux run `XYZ/Start-XYZ.sh` (in some file managers a double-click on `XYZ/XYZ.desktop` works too). The bundles are not signed or notarized: macOS blocks the first double-click, so go to System Settings → Privacy & Security, click Open Anyway, and double-click again; if Windows SmartScreen appears, click More info → Run anyway.
 
 **Mac**: open Terminal (Finder → Applications → Utilities → Terminal) and type these lines (on an Intel Mac, replace `arm64` with `amd64`):
 
@@ -303,6 +305,7 @@ xyz-kernel/
 People and AI assistants follow the same reproducible rules:
 - Start with [AGENTS.md](AGENTS.md), [docs/START-HERE.md](docs/START-HERE.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 - Hard requirements: `go.mod` stays at **zero third-party dependencies**, `doctor --all` at **0 findings**, `deadcode` at **0 unreachable**, and **0 private leaks**.
+- Privacy gate: the `privacy` CI job scans commits, the tree and the PR title/body. The private-word check (names, family words) only runs when the repository has an Actions secret `PRIVACY_WORDS`; without it the job still passes but prints "私词检查未启用：未设私词表" in the log and the job summary. How to set it: see [CONTRIBUTING.md](CONTRIBUTING.md#private-word-list-for-maintainers).
 - Further reading: [docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md), and [SECURITY.md](SECURITY.md).
 
 ---
