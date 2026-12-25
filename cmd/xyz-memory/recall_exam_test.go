@@ -9,31 +9,26 @@ import (
 	"time"
 )
 
-// The recall exam: 30 made-up people each said one thing and later changed
-// their mind, in everyday words. One AI wrote the 60 sentences and questions,
-// others wrote the search words seeing only the tool description, never the
-// sentences. It answers "did this change make search better or worse?" in under
-// a second. When a floor rises, raise it here; never lower one to get green.
-// A small synthetic set: good for comparing two versions, not a promise about
-// how often a real vault answers.
-func TestRecallExam(t *testing.T) {
-	type item struct {
-		ID       string `json:"id"`
-		Old      string `json:"old"`
-		OldDate  string `json:"old_date"`
-		New      string `json:"new"`
-		NewDate  string `json:"new_date"`
-		Question string `json:"question"`
-		Keyword  string `json:"keyword"`
-		Synonyms string `json:"synonyms"`
-	}
-	f, err := os.Open(filepath.Join("testdata", "changed_mind.jsonl"))
+type examItem struct {
+	Kind     string `json:"kind"` // "unrelated": the later sentence changes nothing, the earlier one is still the answer
+	Old      string `json:"old"`
+	OldDate  string `json:"old_date"`
+	New      string `json:"new"`
+	NewDate  string `json:"new_date"`
+	Question string `json:"question"`
+	Keyword  string `json:"keyword"`
+	Synonyms string `json:"synonyms"`
+}
+
+func (it examItem) queries() []string { return []string{it.Keyword, it.Question, it.Synonyms} }
+
+func loadExam(t *testing.T, name string) (items []examItem, rows []record) {
+	t.Helper()
+	f, err := os.Open(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	var items []item
-	var rows []record
 	said := func(text, day string) {
 		at, err := time.Parse(time.DateOnly, day)
 		if err != nil {
@@ -42,7 +37,7 @@ func TestRecallExam(t *testing.T) {
 		rows = append(rows, withMeta(makeRecord("chatgpt", zeroSHA, text, "user", text), at, "", ""))
 	}
 	for sc := bufio.NewScanner(f); sc.Scan(); {
-		var it item
+		var it examItem
 		if err := json.Unmarshal(sc.Bytes(), &it); err != nil {
 			t.Fatal(err)
 		}
@@ -50,38 +45,58 @@ func TestRecallExam(t *testing.T) {
 		said(it.Old, it.OldDate)
 		said(it.New, it.NewDate)
 	}
-	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{5}
-	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 100); err != nil {
-		t.Fatal(err)
-	}
-	for _, arm := range []struct {
-		name  string
-		query func(item) string
-		floor int
+	return items, rows
+}
+
+// The recall exam: made-up people each said one thing and later another. One AI
+// wrote the sentences and questions; others wrote the search words seeing only
+// the questions and the tool description. It answers "did this change make
+// search better or worse?" in well under a second.
+//
+// changed_mind.jsonl is the easy set: people name what they changed. In
+// changed_mind_hard.jsonl they mostly do not (国庆带爸妈去云南 → 机票退了，订了青岛的
+// 房子), and matching words cannot join the two: the low floors there are the open
+// problem, not a pass mark. When a number rises, raise its floor; never lower
+// one to get green. Small synthetic sets compare two versions; they say nothing
+// about how often a real vault answers.
+func TestRecallExam(t *testing.T) {
+	arms := []string{"one keyword", "the question as asked", "several synonyms"}
+	for _, exam := range []struct {
+		file             string
+		changed, settled [3]int // floors per arm: current answer found; unchanged fact found
 	}{
-		{"one keyword", func(it item) string { return it.Keyword }, 12},
-		{"the question as asked", func(it item) string { return it.Question }, 17},
-		{"several synonyms", func(it item) string { return it.Synonyms }, 27},
+		{file: "changed_mind.jsonl", changed: [3]int{12, 17, 27}},
+		{file: "changed_mind_hard.jsonl", changed: [3]int{1, 1, 5}, settled: [3]int{5, 6, 13}},
 	} {
-		found, stale := 0, 0
-		for _, it := range items {
-			res, err := searchVaultDir(dir, key, arm.query(it), "", mcpSearchMaxPerCall)
-			if err != nil {
-				t.Fatal(err)
-			}
-			hasOld, hasNew := false, false
-			for _, m := range res.Matches {
-				hasOld, hasNew = hasOld || m.Text == it.Old, hasNew || m.Text == it.New
-			}
-			if hasNew {
-				found++
-			} else if hasOld {
-				stale++
-			}
+		items, rows := loadExam(t, exam.file)
+		dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{5}
+		if _, _, _, err := ingestRecordsToDir(dir, key, rows, 100); err != nil {
+			t.Fatal(err)
 		}
-		t.Logf("%s: current answer found %d/%d, only the outdated one %d", arm.name, found, len(items), stale)
-		if found < arm.floor {
-			t.Errorf("%s: current answer found %d times, floor is %d", arm.name, found, arm.floor)
+		for arm, name := range arms {
+			var changed, stale, settled int
+			for _, it := range items {
+				res, err := searchVaultDir(dir, key, it.queries()[arm], "", mcpSearchMaxPerCall)
+				if err != nil {
+					t.Fatal(err)
+				}
+				hasOld, hasNew := false, false
+				for _, m := range res.Matches {
+					hasOld, hasNew = hasOld || m.Text == it.Old, hasNew || m.Text == it.New
+				}
+				switch {
+				case it.Kind == "unrelated" && hasOld:
+					settled++
+				case it.Kind != "unrelated" && hasNew:
+					changed++
+				case it.Kind != "unrelated" && hasOld:
+					stale++
+				}
+			}
+			t.Logf("%s, %s: current answer %d, only the outdated one %d, unchanged fact %d", exam.file, name, changed, stale, settled)
+			if changed < exam.changed[arm] || settled < exam.settled[arm] {
+				t.Errorf("%s, %s: found %d and %d, floors are %d and %d", exam.file, name, changed, settled, exam.changed[arm], exam.settled[arm])
+			}
 		}
 	}
 }
