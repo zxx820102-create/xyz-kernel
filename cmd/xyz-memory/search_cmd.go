@@ -157,6 +157,9 @@ func writeSearchMatch(b *strings.Builder, n int, m vaultSearchItem, oneLine bool
 		body = strings.ReplaceAll(strings.TrimRight(body, "\n"), "\n", "\n    ")
 	}
 	fmt.Fprintf(b, "    %s\n", body)
+	if m.Later != "" {
+		fmt.Fprintf(b, "    ↳ 后来改了，现在算数的是 / changed later, this is what counts now (id:%s): %s\n", m.Later[:shortIDLen], termSafe(m.LaterText, false))
+	}
 }
 
 func execSearch(o options, out io.Writer) error {

@@ -18,12 +18,14 @@ type localCapabilityDescriptor struct {
 }
 
 // The vault file stays on this computer; entries an AI reads through MCP go to
-// that AI's service. MCP cannot write or delete (forget only returns steps).
+// that AI's service. MCP cannot change the vault: forget only returns steps, and what
+// propose hands over is no memory until the owner saves it in Studio.
 // hash_chain_audit_active reflects Studio's environment, not the MCP process's.
 type localCapabilityFlags struct {
 	VaultStoredLocally     bool `json:"vault_stored_locally"`
 	AIReadsSentToAIService bool `json:"ai_reads_sent_to_ai_service"`
 	ReadOnlyMCP            bool `json:"read_only_mcp"`
+	ProposalsNeedOwner     bool `json:"mcp_proposals_need_owner"`
 	MCPSearchMaxPerCall    int  `json:"mcp_search_max_per_call"`
 	MCPSessionMaxDistinct  int  `json:"mcp_session_max_distinct"`
 	HashChainAuditActive   bool `json:"hash_chain_audit_active"`
@@ -55,6 +57,7 @@ func handleStudioCapabilities(dir, token string) http.HandlerFunc {
 				VaultStoredLocally:     true,
 				AIReadsSentToAIService: true,
 				ReadOnlyMCP:            true,
+				ProposalsNeedOwner:     true,
 				MCPSearchMaxPerCall:    mcpSearchMaxPerCall,
 				MCPSessionMaxDistinct:  mcpSessionMaxDistinct,
 				HashChainAuditActive:   mcpAuditLogPath() != "",

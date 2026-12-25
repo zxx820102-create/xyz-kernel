@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -21,7 +23,7 @@ func buildMCPClientConfig(exePath, vaultDir string) map[string]any {
 	if cosmos := discoverDefaultCosmos(vaultDir); cosmos != "" {
 		args = append(args, "--cosmos", cosmos)
 	}
-	auditPath := filepath.Join(parent, "mcp_audit.jsonl")
+	auditPath := studioAuditLog(vaultDir)
 	return map[string]any{
 		"mcpServers": map[string]any{
 			"xyz-memory": map[string]any{
@@ -81,19 +83,6 @@ func codexGuideForConfig(server map[string]any) map[string]any {
 	}
 	sort.Strings(keys)
 
-	var add strings.Builder
-	add.WriteString("codex mcp add xyz-memory")
-	for _, k := range keys {
-		add.WriteString(" --env ")
-		add.WriteString(codexAddArg(k + "=" + env[k]))
-	}
-	add.WriteString(" -- ")
-	add.WriteString(codexAddArg(command))
-	for _, a := range args {
-		add.WriteByte(' ')
-		add.WriteString(codexAddArg(a))
-	}
-
 	var toml strings.Builder
 	toml.WriteString("[mcp_servers.xyz-memory]\n")
 	toml.WriteString("command = " + tomlString(command) + "\n")
@@ -109,12 +98,30 @@ func codexGuideForConfig(server map[string]any) map[string]any {
 		}
 	}
 	return map[string]any{
-		"add_command": add.String(),
+		"add_command": addCommand("codex mcp add xyz-memory", "--env", server),
 		"config_toml": strings.TrimRight(toml.String(), "\n"),
 	}
 }
 
-// codexAddArg quotes one token of the generated `codex mcp add` line. Plain
+// addCommand is the one line that hands the same server to a client with an
+// "mcp add" command of its own: the client's words, the environment, then the
+// program and its arguments after "--".
+func addCommand(client, envFlag string, server map[string]any) string {
+	command, _ := server["command"].(string)
+	args, _ := server["args"].([]string)
+	env, _ := server["env"].(map[string]string)
+	line := []string{client}
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		line = append(line, envFlag, codexAddArg(k+"="+env[k]))
+	}
+	line = append(line, "--", codexAddArg(command))
+	for _, a := range args {
+		line = append(line, codexAddArg(a))
+	}
+	return strings.Join(line, " ")
+}
+
+// codexAddArg quotes one token of a generated "mcp add" line. Plain
 // tokens such as "mcp" or "--key" stay bare; paths and anything with spaces or
 // punctuation get POSIX single quotes, or double quotes on Windows because
 // cmd.exe does not treat single quotes as quoting.
@@ -162,7 +169,18 @@ func buildMCPConnectGuide(exePath, vaultDir string) map[string]any {
 		"config":       cfg,
 		"privacy_note": mcpGuidePrivacyNote,
 		"codex":        codexGuideForConfig(server),
+		// --scope user: every project on this computer, not only the current folder.
+		"claude_code": map[string]any{"add_command": addCommand("claude mcp add xyz-memory --scope user", "--env", server)},
 		"clients": []mcpClientGuide{
+			{
+				Client: "Claude Code",
+				Where:  "你自己的终端（不用改任何文件）",
+				Steps: []string{
+					"把 claude_code.add_command 里的整条命令（claude mcp add xyz-memory …）粘贴到终端，按回车",
+					"新开一个 Claude Code 窗口；想确认接上了，运行 claude mcp list",
+					"直接问它“搜一下我的记忆”",
+				},
+			},
 			{
 				Client: "Claude Desktop",
 				Where:  "设置 → 开发者（Developer）→ 编辑配置（Edit Config）",

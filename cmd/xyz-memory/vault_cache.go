@@ -47,6 +47,9 @@ type vaultSnapshot struct {
 	// seq is the inverse. Old and new volumes alike have this order.
 	order []string
 	seq   map[string]int
+	// updatedBy maps the short ID of a replaced entry to the update that
+	// replaced it last, see updates.go.
+	updatedBy map[string]string
 }
 
 type vaultCache struct {
@@ -203,6 +206,7 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		snap.avgDocLen = float64(totalToks) / float64(len(snap.byID))
 	}
 	snap.orderConversationsByTime()
+	snap.indexUpdates()
 	return snap, nil
 }
 

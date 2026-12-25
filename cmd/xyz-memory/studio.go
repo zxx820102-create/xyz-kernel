@@ -253,8 +253,11 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]int{"forgotten": n})
+		out := map[string]any{"forgotten": n}
+		if retold := retoldAfterForget(dir, key, id); n > 0 && len(retold) > 0 {
+			out["retold"] = retold
+		}
+		writeStudioJSON(w, out)
 	}
 }
 
@@ -304,6 +307,8 @@ func newStudioHandler(dir string, key [32]byte, token string, onStop ...func()) 
 	mux.HandleFunc("/api/search", handleStudioSearch(&mu, dir, key, token))
 	mux.HandleFunc("/api/import", handleStudioImport(&mu, dir, key, token))
 	mux.HandleFunc("/api/import-help", handleStudioImportHelp(dir, token))
+	mux.HandleFunc("/api/proposals", handleStudioProposals(&mu, dir, key, token))
+	mux.HandleFunc("/api/ai-access", handleStudioAIAccess(dir, token))
 	mux.HandleFunc("/api/forget", handleStudioForget(&mu, dir, key, token))
 	mux.HandleFunc("/api/excerpt", handleStudioSelection(&mu, dir, key, token, buildHandoffExcerpt))
 	mux.HandleFunc("/api/wisdom-capsule", handleStudioSelection(&mu, dir, key, token, buildWisdomCapsule))

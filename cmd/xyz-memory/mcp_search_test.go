@@ -75,12 +75,12 @@ func TestMCPSearchIsHonestAboutZeroAndLimit(t *testing.T) {
 	}
 }
 
-// The AI has no write tool, so it must be told not to claim it remembered, and
-// how the person can keep something themselves.
+// The AI cannot save, so it must be told not to claim it remembered, and how to
+// hand the person a sentence they can keep.
 func TestMCPInitializeTellsTheAIHowToUseThisMemory(t *testing.T) {
 	resp := handleMCPRequest(newMCPSession(), t.TempDir(), [32]byte{}, "", mcpRequest{ID: 1, Method: "initialize"})
 	got, _ := resp.Result.(map[string]any)["instructions"].(string)
-	for _, want := range []string{mcpQueryHow, mcpDatesHow, "cannot write", "note box of Studio"} {
+	for _, want := range []string{mcpQueryHow, mcpDatesHow, "cannot save", mcpProposeTool, mcpProposeWhen} {
 		if !strings.Contains(got, want) {
 			t.Errorf("instructions lack %q: %s", want, got)
 		}
@@ -121,18 +121,21 @@ func TestMCPSearchTextCannotForgeAnotherEntry(t *testing.T) {
 	}
 }
 
-// Every tool only reads. Unmarked, a client must assume it may be destructive.
-func TestEveryMCPToolSaysItOnlyReads(t *testing.T) {
+// Every tool but the one that hands over a sentence only reads, and none can
+// destroy anything. Unmarked, a client must assume it may.
+func TestEveryMCPToolSaysWhatItMayDo(t *testing.T) {
 	t.Setenv("XYZ_MCP_ALLOW_FORGET", "1")
 	t.Setenv("XYZ_MCP_AUDIT_LOG", filepath.Join(t.TempDir(), "audit.log"))
 	resp := handleMCPRequest(newMCPSession(), t.TempDir(), [32]byte{}, "cosmos.xyz", mcpRequest{ID: 1, Method: "tools/list"})
 	tools := resp.Result.(map[string]any)["tools"].([]map[string]any)
-	if len(tools) != 5 {
-		t.Fatalf("want all 5 tools listed, got %d", len(tools))
+	if len(tools) != 6 {
+		t.Fatalf("want all 6 tools listed, got %d", len(tools))
 	}
 	for _, tool := range tools {
-		if a, _ := tool["annotations"].(map[string]bool); !a["readOnlyHint"] || a["destructiveHint"] {
-			t.Errorf("%v is not marked read-only: %v", tool["name"], a)
+		a, _ := tool["annotations"].(map[string]bool)
+		_, saysDestroy := a["destructiveHint"]
+		if a["readOnlyHint"] != (tool["name"] != mcpProposeTool) || a["destructiveHint"] || !saysDestroy {
+			t.Errorf("%v is marked wrongly: %v", tool["name"], a)
 		}
 	}
 }

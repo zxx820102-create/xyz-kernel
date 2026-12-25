@@ -56,6 +56,10 @@ const studioMarkup = `<!doctype html>
   .item.self { border-color:var(--accent); border-width:2px; }
   .meta .around, .text-more { padding:4px 10px; font-size:12px; }
   .text-more { margin-top:6px; }
+  .item.old > .item-body > .text { color:var(--muted); }
+  .later { margin-top:6px; padding-left:10px; border-left:3px solid var(--accent); font-size:14px; white-space:pre-wrap; }
+  .tick { display:block; font-size:13px; padding:4px 0; cursor:pointer; }
+  .badge.now { background:var(--accent); color:#fff; }
   #sharesOut .item { filter:blur(5px); transition:filter .15s ease; user-select:none; }
   #sharesOut .item:hover, #sharesOut .item:focus-within { filter:none; user-select:text; }
   @media (max-width:600px) { .wrap { padding:16px 12px 96px; } .card { padding:14px; } input[type=text] { min-width:0; width:100%; } button { width:auto; } }
@@ -90,7 +94,10 @@ const studioMarkup = `<!doctype html>
   <section class="card" id="connectAICard" style="display:none">
     <div class="row" style="margin-top:0;justify-content:space-between">
       <strong id="tConnectAI">接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。</strong>
-      <button class="primary" id="copyAICfgBtn">复制 MCP 配置 JSON</button>
+      <div class="hdr-right">
+        <button class="primary" id="claudeCodeBtn">用 Claude Code：复制一行命令</button>
+        <button class="soft" id="copyAICfgBtn">复制 MCP 配置 JSON</button>
+      </div>
     </div>
     <textarea id="aiCfgOut" readonly aria-label="MCP 配置 JSON（只读，可复制）" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;min-height:110px"></textarea>
     <div class="msg" id="aiCfgMsg"></div>
@@ -117,6 +124,7 @@ const studioMarkup = `<!doctype html>
     <div class="msg" id="keyWizMsg" style="white-space:pre-wrap"></div>
   </section>
 
+  ` + studioWaitingCard + `
   <section class="card">
     <button type="button" class="drop" id="drop">把文字文件拖到这里，或点这里选一个（聊天记录导出、.txt、.md 都行；一样的内容会跳过）</button>
     <input type="file" id="file" hidden />

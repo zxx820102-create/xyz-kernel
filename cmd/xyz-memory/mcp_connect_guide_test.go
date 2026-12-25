@@ -71,6 +71,9 @@ func TestHandleStudioMCPConfigGuideModeAndBackwardCompat(t *testing.T) {
 			AddCommand string `json:"add_command"`
 			ConfigTOML string `json:"config_toml"`
 		} `json:"codex"`
+		ClaudeCode struct {
+			AddCommand string `json:"add_command"`
+		} `json:"claude_code"`
 		Clients []mcpClientGuide `json:"clients"`
 	}
 	if err := json.Unmarshal(recGuide.Body.Bytes(), &guide); err != nil {
@@ -126,6 +129,7 @@ func TestHandleStudioMCPConfigGuideModeAndBackwardCompat(t *testing.T) {
 		client string
 		wants  []string
 	}{
+		{"Claude Code", []string{"claude mcp add xyz-memory", "claude mcp list"}},
 		{"Claude Desktop", []string{"claude_desktop_config.json"}},
 		{"Cursor", []string{"mcp.json"}},
 		{"Windsurf", []string{"mcp_config.json", "~/.config/devin/mcp_config.json"}},
@@ -170,6 +174,13 @@ func TestHandleStudioMCPConfigGuideModeAndBackwardCompat(t *testing.T) {
 		t.Errorf("codex.config_toml incomplete: %q", guide.Codex.ConfigTOML)
 	}
 
+	// Claude Code gets one line for every project of this person, naming this
+	// program and this vault, with the visit log on.
+	if got := guide.ClaudeCode.AddCommand; !strings.HasPrefix(got, "claude mcp add xyz-memory --scope user --env ") ||
+		!strings.Contains(got, "XYZ_MCP_AUDIT_LOG="+auditPath) || !strings.Contains(got, " -- "+codexAddArg(fakeExe)+" mcp --key ") {
+		t.Errorf("claude_code.add_command incomplete: %q", got)
+	}
+
 	// 4. Any other format value keeps the default JSON config.
 	reqOther := httptest.NewRequest(http.MethodGet, "/api/mcp-config?format=xxx", nil)
 	reqOther.Header.Set("X-XYZ-Memory-Token", tok)
@@ -212,6 +223,9 @@ XYZ_MCP_AUDIT_LOG = "C:\\a \"b\""`
 		t.Errorf("codex text:\n%s\n%s\nwant:\n%s\n%s", got["add_command"], got["config_toml"], add, toml)
 	}
 	for _, c := range buildMCPConnectGuide("/x", t.TempDir())["clients"].([]mcpClientGuide) {
+		if c.Client == "Claude Code" {
+			continue // one command, no file to edit
+		}
 		steps, only := strings.Join(c.Steps, "\n"), `只把 "xyz-memory"`
 		if c.Client == "Codex" {
 			only = "只加 [mcp_servers.xyz-memory]"

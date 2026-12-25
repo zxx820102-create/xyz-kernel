@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 | 只用各家 AI 自带的记忆 | 用 `xyz-kernel` 之后 |
 | :--- | :--- |
 | 记忆分散在 ChatGPT、Claude、DeepSeek、Kimi、通义千问、豆包、Grok、Cursor 各自的云端 | 导入后存在你电脑上的加密文件夹（`.xyze` 分卷，AES-256-GCM），钥匙是你自己的 `owner.key` 文件，断网也能搜。数据是本地文件，`.xyz` 容器格式有公开规范（[XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md)），不依赖某一家的服务才能读 |
-| 换新模型或新窗口，要重新解释自己的背景和决定 | 本地只读 **MCP 接口**，或在记忆室勾选几条、复制**交接摘录**，带到新的 AI（摘录只含你勾选的条目，会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额，复制前请自己再看一遍；MCP 能搜到库里每一条） |
+| 换新模型或新窗口，要重新解释自己的背景和决定 | 本地 **MCP 接口**（AI 只能读；想记的话它只能递给你，你点了才存），或在记忆室勾选几条、复制**交接摘录**，带到新的 AI（摘录只含你勾选的条目，会遮住看得出的邮箱、手机号、本机路径、密码样式和恢复份额，复制前请自己再看一遍；MCP 能搜到库里每一条） |
 | 多个 Agent 改同一份代码，容易互相覆盖，或只凭感觉说“变好了” | 合并前要过 `make evidence` 回归检查和非作者复核；A/B 对照没有变好的改动不收，并留下失败记录 |
 | 可靠性只能相信厂商的说法 | `go.mod` 里没有第三方依赖；`.xyz` v2.0 有 Go、Python、Rust、浏览器四份独立的验证程序，可以自己对照 |
 
@@ -207,7 +207,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 
 ## 接进你在用的 AI
 
-- **支持 MCP（stdio）的本地 AI 客户端**（例如 Claude Desktop、Cursor；Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等按同样方式配置，我们没有逐个测过）：`xyz-memory` 内置只读 MCP 服务，填一段配置就能让 AI 搜索你的加密 `.xyze` 卷。数据存在本机；AI 读到的内容会发给那家 AI 服务（接 Claude Desktop、Cursor 这类云端模型时，就是发给那家公司，按它的规则保存）。导出里记了时间的，会告诉 AI 是什么时候写下的；没记的只说什么时候存进来，那个时间分不出两句话谁新谁旧。搜索按字词匹配，所以工具说明会请 AI 一次多递几种说法，搜到 0 条也别当成「没说过」；照不照做看那家 AI。每次搜索至少 2 个字、最多回 10 条；一次连接最多读到 100 条不同的记忆，要看更多请你本人打开本机 Studio。即使设了 `XYZ_MCP_ALLOW_FORGET=1`，AI 也删不了，只能把 `forget` 命令交给你自己运行；这个交接工具要同时设了 `XYZ_MCP_AUDIT_LOG` 才会出现（Studio 生成的配置已带），每次调用都会留一行审计（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
+- **支持 MCP（stdio）的本地 AI 客户端**（例如 Claude Desktop、Cursor；Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等按同样方式配置，我们没有逐个测过）：`xyz-memory` 内置 MCP 服务，填一段配置就能让 AI 搜索你的加密 `.xyze` 卷。AI 改不了库：你改主意时，它可以拟一句话递到记忆室，你点「存下」才算；以后搜到旧的那条，会先看到现在算数的。记忆室里看得到 AI 今天查过几次，也能一键暂停。数据存在本机；AI 读到的内容会发给那家 AI 服务（接 Claude Desktop、Cursor 这类云端模型时，就是发给那家公司，按它的规则保存）。导出里记了时间的，会告诉 AI 是什么时候写下的；没记的只说什么时候存进来，那个时间分不出两句话谁新谁旧。搜索按字词匹配，所以工具说明会请 AI 一次多递几种说法，搜到 0 条也别当成「没说过」；照不照做看那家 AI。每次搜索至少 2 个字、最多回 10 条；一次连接最多读到 100 条不同的记忆，要看更多请你本人打开本机 Studio。即使设了 `XYZ_MCP_ALLOW_FORGET=1`，AI 也删不了，只能把 `forget` 命令交给你自己运行；这个交接工具要同时设了 `XYZ_MCP_AUDIT_LOG` 才会出现（Studio 生成的配置已带），每次调用都会留一行审计（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
 ```json
 {
   "mcpServers": {
@@ -256,7 +256,7 @@ make ci-local
 
 | 能力 | 今天已测过 | 当前边界 / 还没做到 |
 | :--- | :--- | :--- |
-| **本地加密多卷记忆（`.xyze`）** | 自动分卷、AES-256-GCM 加密存储、跨卷搜索（BM25 加中英模糊匹配，本地离线）、五来源去重、本机记忆室、只读 MCP | ChatGPT 官方 ZIP 可直接导入（保留时间与标题）；体积很大的 ZIP 导出走 `scripts/memory/memory_import.py`；还没有向量嵌入检索 |
+| **本地加密多卷记忆（`.xyze`）** | 自动分卷、AES-256-GCM 加密存储、跨卷搜索（BM25 加中英模糊匹配，本地离线）、五来源去重、本机记忆室、只能读和提议的 MCP | ChatGPT 官方 ZIP 可直接导入（保留时间与标题）；体积很大的 ZIP 导出走 `scripts/memory/memory_import.py`；还没有向量嵌入检索 |
 | **便携 `.xyz` v2.0 胶囊** | Go、Python、Rust、浏览器 Web Crypto 四个验证程序 + Ed25519 验签 | 公钥怎么可信地分发，由用户或团队自己约定 |
 | **多智能体与 P2P 协作** | 冻结祖先的写时复制冲突检测、回执幂等去重、CRDT 并发互助候选、整数分账守恒 | 公网上的大规模联邦和真人试点还没做 |
 | **评测与对照（`JEPA` / `ControlledAB`）** | 在线更新、冻结基线的漂移检查、变慢就拒收、脱敏经验胶囊的晋级流程 | 只在合成 / 离线负载上验证过 |
@@ -295,7 +295,7 @@ make ci-local
 这个项目只是把前人已经做好的东西拼在一起。代码里实际用到的有：
 
 - **Go 标准库**：`crypto/aes`、`crypto/cipher`（AES-GCM）、`crypto/sha256`、`crypto/hmac`、`crypto/ed25519`、`compress/gzip`。`xyz-memory` 只用 Go 标准库，没有第三方依赖。
-- **标准与规范**：AES-GCM（NIST SP 800-38D）、SHA-256（FIPS 180-4）、HMAC（RFC 2104）、Ed25519（RFC 8032）、gzip（RFC 1952）、JSON-RPC 2.0 和 Model Context Protocol（MCP，只读的 `xyz-memory mcp` 用它跟 AI 客户端通信）。
+- **标准与规范**：AES-GCM（NIST SP 800-38D）、SHA-256（FIPS 180-4）、HMAC（RFC 2104）、Ed25519（RFC 8032）、gzip（RFC 1952）、JSON-RPC 2.0 和 Model Context Protocol（MCP，`xyz-memory mcp` 用它跟 AI 客户端通信）。
 - **算法**：Okapi BM25（搜索排序，`xyz-memory`）；GF(2^8) 上的 Shamir 秘密共享（`key-split` 的 3 份恢复码）；Merkle 树（`.xyz` 容器）。只在 `kernel/` 里用到的有：X25519 与 HKDF（前向保密握手）、Reed–Solomon 纠错码、布隆过滤器、CRDT。
 - **数据**：138 亿年链里的原句来自维基百科的公开版本，感谢维基百科的贡献者；依 CC BY-SA 署名，见 [DATA-LICENSE.md](DATA-LICENSE.md)。
 - 也感谢每一位报过问题、提过修改的人。

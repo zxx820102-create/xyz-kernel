@@ -121,6 +121,10 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 		}
 		changed = append(changed, filepath.Join(dir, forgetReceiptFile))
 	}
+	// Before the entry goes: a sentence that retells it may not stay behind.
+	if err := dropProposalsAbout(dir, key, id); err != nil {
+		return 0, err
+	}
 	moves, err := prepareForgetPlan(stage, key, changed)
 	if err != nil {
 		return 0, err

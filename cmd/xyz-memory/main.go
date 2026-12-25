@@ -50,7 +50,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   install-launcher --beta        put a double-click launcher on the macOS desktop (beta; prints no token)
   key-split                      split 32-byte key into 3 offline 2-of-3 recovery shares (TTY only)
   key-recover --s1 A --s2 B [--dir DIR]   rebuild the key from any 2 shares into a new --key file, only after it opens the vault
-  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (read-only; what the AI reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)
+  mcp [--key FILE --dir DIR] [--cosmos FILE.xyz]   run MCP stdio server (the AI reads, and can hand you a sentence that you save in Studio; what it reads goes to its AI service; XYZ_MCP_ALLOW_FORGET=1 only lets the AI hand you delete steps)
 xyz and xyz-memory are the same program: type xyz for short; if xyz runs something else on your machine, keep using xyz-memory (scripts and MCP configs use xyz-memory)`
 
 // progName is the name shown in help and usage hints. main sets it from argv[0]:
