@@ -40,7 +40,7 @@ const studioScriptBackup = `const BACKUP = {
       (j.forgotten_here ? '有 ' + j.forgotten_here + ' 条是你在这里忘掉过的，没有带回来。' : '') +
       (j.unsure_forgotten ? T().unsureForgotten(j.unsure_forgotten) : '') +
       (j.same_key ? '' : '\n这台电脑用的是另一把钥匙：请点「生成 3 份恢复份额」，给这把钥匙也抄一套，旧的那套打不开这里。') +
-      (j.forgotten_there ? '\n那台电脑上忘掉过的没有带过来；以后在这里导入聊天导出，也会照样挡住。' : '') +
+      (j.forgotten_there ? '\n那台电脑上忘掉过的，认得出的都没有带过来；以后在这里导入聊天导出，也会照样挡住。' : '') +
       (j.may_return ? '\n那台电脑上忘掉过的没有带过来；但它的删除记录没能一起搬来，以后在这里重新导入那时的聊天导出，它们可能会再出现，看到就再忘一次。' : ''),
     restoreFail: '没合进来：'
   },
@@ -61,7 +61,7 @@ const studioScriptBackup = `const BACKUP = {
       (j.forgotten_here ? ' ' + j.forgotten_here + ' had been forgotten here and were left out.' : '') +
       (j.unsure_forgotten ? ' ' + T().unsureForgotten(j.unsure_forgotten) : '') +
       (j.same_key ? '' : '\nThis computer has a key of its own: press "Generate 3 Shares" and write down a set for it too; the old set does not open this one.') +
-      (j.forgotten_there ? '\nWhat was forgotten on the other computer was left out, and importing a chat export here later will not bring it back.' : '') +
+      (j.forgotten_there ? '\nWhat was forgotten on the other computer was left out wherever it could be recognised, and importing a chat export here later will not bring it back.' : '') +
       (j.may_return ? '\nWhat was forgotten on the other computer was left out, but its deletion record could not be taken along: importing an old chat export here later may bring it back; if you see it, forget it again.' : ''),
     restoreFail: 'Nothing was added: '
   }
