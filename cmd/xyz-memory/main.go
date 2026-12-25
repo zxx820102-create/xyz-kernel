@@ -286,7 +286,7 @@ func runWithKey(o options, key [32]byte, stdin io.Reader, out io.Writer) error {
 	case "forget":
 		return runForget(o, key, out)
 	case "key-split":
-		return runKeySplit(key, out)
+		return runKeySplit(o.key, key, out)
 	case "import-dir":
 		return runImportDir(vaultRef{key: o.key, dir: o.dir}, key, stdin, out)
 	case "import-folder":

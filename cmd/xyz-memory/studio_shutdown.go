@@ -24,24 +24,27 @@ var studioDrains sync.Map // *http.Server -> chan struct{}
 // studioStoppedText says how to open Studio again; the server knows which way it was started.
 func studioStoppedText() (zh, en string) {
 	if launchMode() {
-		return "已安全关闭，已经在写的东西都写完了。下次要用，再双击一次桌面图标。",
-			"Stopped safely; anything already being written was finished first. Next time, double-click the desktop icon again."
+		return "已安全关闭，已经在写的东西都写完了。\n下次回来：再双击一次刚才打开它的那个图标。",
+			"Stopped safely; anything already being written was finished first.\nTo come back: double-click the icon you opened it with again."
 	}
 	c := cmdRef()
-	return "已安全关闭，已经在写的东西都写完了。下次要用，再运行 " + c + " start（链接每次启动都会换新）。",
-		"Stopped safely; anything already being written was finished first. Next time, run " + c + " start again (each start prints a new link)."
+	return "已安全关闭，已经在写的东西都写完了。\n下次回来：打开终端，粘贴下面这一行，按回车（每次启动都会换新链接，今天的链接以后打不开）：\n" + c + " start",
+		"Stopped safely; anything already being written was finished first.\nTo come back: open a terminal, paste the line below and press Enter (each start makes a new link; today's link will not open again):\n" + c + " start"
 }
 
 // handleStudioShutdown gracefully stops the local loopback Studio server when
 // the human owner clicks "安全关闭 / Stop" in the UI. It requires both the
 // session token and same-origin JSON headers, responds first, then shuts down.
-func handleStudioShutdown(token string, onStop func()) http.HandlerFunc {
+func handleStudioShutdown(dir, token string, onStop func()) http.HandlerFunc {
 	var once sync.Once
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
 			return
 		}
 		zh, en := studioStoppedText()
+		if _, _, state := planIcon(dir); state == iconReady {
+			zh, en = iconReturnText()
+		}
 		writeStudioJSON(w, map[string]any{"ok": true, "status": "stopping", "message_zh": zh, "message_en": en})
 		if flusher, ok := w.(http.Flusher); ok {
 			flusher.Flush()

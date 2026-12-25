@@ -12,7 +12,7 @@ const I18N = {
     title: '{名}',
     sub: '存在这台电脑里，不联网也能用。',
     betaTitle: '这是内测版',
-    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。',
+    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。备份钥匙：点上面的「更多」。',
     betaAck: '我知道这是内测',
     betaFirst: '先读上面的内测说明，点「我知道这是内测」，才能存。',
     betaOk: '好的，现在可以存了。内测说明会一直留在上面。',
@@ -22,6 +22,18 @@ const I18N = {
     stopped: '已关闭',
     stopConfirm: '要关闭本机记忆室吗？正在导入的会先写完再关。关了以后，这个页面就打不开了，要重新启动才能再用。',
     stopFail: '没关成：',
+    // 候选措辞，待 Zack 定：stopNoIcon 和 icon 开头的几句（中英各一）。
+    stopNoIcon: '桌面上还没有放图标。想下次双击就回来：先点「取消」，再点页面里的「在桌面放一个图标」。\n\n',
+    iconAsk: '明天怎么回来？这一页关掉以后，今天的链接就打不开了。在桌面放一个图标，以后双击它就能进来。',
+    iconAdd: '在桌面放一个图标',
+    iconRemove: '拿掉桌面图标',
+    iconWait: '正在弄…系统要是问能不能访问桌面，请点允许。',
+    iconReady: n => '桌面上有「' + n + '」图标了。下次回来，双击它就行。',
+    iconLinux: ' 双击后系统要是问怎么打开，选「执行」（Execute）；要是没反应，右键点它，选「允许启动」（Allow Launching）。',
+    iconOld: '桌面上的图标指着程序以前的位置，双击可能打不开。先拿掉它，再重新放一个。',
+    iconTaken: n => '桌面上已经有一个叫「' + n + '」的文件，不是这里放的，没有动它。想放图标，先把它改名或挪走，再重新打开这一页。',
+    iconTemp: '这个程序现在在一个临时位置运行，放了图标明天也会失效，所以先不放。请把程序挪到固定的文件夹（macOS：拖进「应用程序」），从那里打开，再回来放图标。',
+    iconFail: '没弄成，桌面上的东西没有动：',
     stopNoReply: '没连上本机记忆室，不确定有没有关掉。请回到启动它的地方看一眼。',
     connectAI: '连接我的 AI',
     connectAITitle: '接入你的 AI（Claude Desktop / Cursor / Windsurf / Codex）：数据存在本机；你让 AI 读到的内容会发给那家 AI 服务。',
@@ -125,7 +137,7 @@ const I18N = {
     title: '{NAME}',
     sub: 'Kept on this computer. Works without the internet.',
     betaTitle: 'This is a beta',
-    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside.',
+    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside. To back up the key, press "More" above.',
     betaAck: 'I understand this is a beta',
     betaFirst: 'Read the beta note above and press "I understand this is a beta" before saving.',
     betaOk: 'OK, you can save now. The beta note stays at the top.',
@@ -135,6 +147,17 @@ const I18N = {
     stopped: 'Stopped',
     stopConfirm: 'Stop Studio? An import that is running is finished first. After that this page stops working until you start Studio again.',
     stopFail: 'Not stopped: ',
+    stopNoIcon: 'There is no icon on your desktop yet. To come back with a double-click next time: press Cancel, then press "Put an icon on my desktop" on the page.\n\n',
+    iconAsk: 'How do you come back tomorrow? Once this page is closed, today\'s link stops working. Put an icon on your desktop, and a double-click brings you back.',
+    iconAdd: 'Put an icon on my desktop',
+    iconRemove: 'Remove the desktop icon',
+    iconWait: 'Working… If the system asks about access to your desktop, allow it.',
+    iconReady: n => 'The "' + n + '" icon is on your desktop. Double-click it to come back.',
+    iconLinux: ' If the system asks what to do with it, choose "Execute"; if nothing happens, right-click it and choose "Allow Launching".',
+    iconOld: 'The icon on your desktop points to where the program used to be, so it may not open. Remove it, then add a new one.',
+    iconTaken: n => 'There is already a file called "' + n + '" on your desktop that was not put there from here; it was left alone. To add the icon, rename or move that file, then open this page again.',
+    iconTemp: 'The program is running from a temporary place, so an icon would stop working tomorrow and none is offered. Move the program to a permanent folder (macOS: drag it into Applications), open it from there, then add the icon.',
+    iconFail: 'That did not work; nothing on your desktop was changed: ',
     stopNoReply: 'Could not reach Studio, so it is not certain it stopped. Please look at the place where you started it.',
     connectAI: 'Connect My AI',
     connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
@@ -240,6 +263,7 @@ let lang = (function() {
   return (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
 })();
 let activeSrc = '', aroundId = '', selected = new Set(), forgetVersion = 0;
+let iconInfo = {}; // what the server last said about the desktop icon
 let studioStopped = false; // set once the server confirmed it is stopping
 let betaAck = false; // page memory only: asked again every time the page opens (RED P0-2)
 const $ = id => document.getElementById(id);
@@ -257,6 +281,7 @@ function applyLang() {
   $('moreBtn').textContent = t.more;
   $('stopStudioBtn').textContent = studioStopped ? t.stopped : t.stopBtn;
   $('stopStudioBtn').title = t.stopTitle;
+  renderIcon();
   $('tSub').textContent = t.sub;
   $('connectAIBtn').textContent = t.connectAI;
   $('tConnectAI').textContent = t.connectAITitle;

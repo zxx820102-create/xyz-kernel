@@ -215,15 +215,45 @@ func newKeyNotice(keyPath string) string {
 		"A new key was just created on this computer. It exists only here: if it is lost, nobody can open these memories. In your own terminal, run the command above and copy the 3 recovery shares it prints to 3 separate places (any 2 recover the key). Do this step yourself, not through an AI: if an AI reads the recovery shares, they are sent to that AI service.\n"
 }
 
-func runKeySplit(key [32]byte, out io.Writer) error {
+// keySplitGuide (候选措辞) says what the three lines are, where each one goes and how they
+// bring the key back, with the real paths of this vault.
+func keySplitGuide(keyPath, vaultDir string) (what, zh, en string) {
+	cmd := cmdRef() + " key-recover --key " + shellQuote(keyPath) + " --dir " + shellQuote(vaultDir)
+	what = "下面 3 行是这把钥匙的 3 份备份。钥匙丢了，凑齐任意 2 份就能找回；单独 1 份打不开任何东西。\n" +
+		"The 3 lines below are 3 backup shares of your key. If the key is lost, any 2 of them bring it back; 1 alone opens nothing.\n\n"
+	zh = "现在就做：\n" +
+		"1. 抄在 3 张纸上，一张一行，开头的 1-、2-、3- 也要抄。别拍照，别发给 AI。\n" +
+		"2. 分 3 个地方放：一张放家里，一张交给最信任的家人或朋友，一张放在别处。别把两张放在一起：谁凑到两张，又拿到你的记忆文件夹，就能打开你的记忆。\n" +
+		"3. 记忆文件夹要另外备份一份，光有这 3 张纸找不回记忆。它在：" + vaultDir + "\n" +
+		"4. 抄完关掉这个窗口，别让旁人看到。\n" +
+		"以后怎么恢复：换了新电脑，先装好这个程序。把备份的记忆文件夹放回原处，在终端里运行下面这一行（文件夹位置变了就改成新的），把「第一张」「第二张」换成任意两张纸上抄的整行（从 1-、2- 或 3- 开始）：\n" +
+		cmd + " --s1 第一张 --s2 第二张\n"
+	en = "Do this now:\n" +
+		"1. Copy them onto 3 sheets of paper, one line each, including the 1-, 2-, 3- at the start. No photos, and do not send them to an AI.\n" +
+		"2. Keep them in 3 places: one at home, one with the family member or friend you trust most, one somewhere else. Never keep two together: anyone with two of them and your memory folder can open your memories.\n" +
+		"3. Back up the memory folder separately; these 3 sheets alone cannot bring your memories back. It is at: " + vaultDir + "\n" +
+		"4. Close this window when you are done, so nobody else sees it.\n" +
+		"To recover later: on a new computer, install this program first. Put the backed-up memory folder back in its place and run the line below in a terminal (change the paths if the folder is somewhere else), with SHEET_A and SHEET_B replaced by the full lines from any two sheets (starting at 1-, 2- or 3-):\n" +
+		cmd + " --s1 SHEET_A --s2 SHEET_B\n"
+	return what, zh, en
+}
+
+// keySplitGuideOut: the guide goes to stderr, so stdout stays exactly the three lines that
+// scripts already read. Tests replace it.
+var keySplitGuideOut io.Writer = os.Stderr
+
+func runKeySplit(keyPath string, key [32]byte, out io.Writer) error {
 	shares, err := splitKey2Of3(key)
 	if err != nil {
 		return err
 	}
+	what, zh, en := keySplitGuide(keyPath, filepath.Join(filepath.Dir(keyPath), "vault"))
+	fmt.Fprint(keySplitGuideOut, what)
 	for i, sh := range shares {
 		if _, err := fmt.Fprintf(out, "share-%d: %s\n", i+1, sh); err != nil {
 			return err
 		}
 	}
+	fmt.Fprint(keySplitGuideOut, "\n"+zh+"\n"+en)
 	return nil
 }

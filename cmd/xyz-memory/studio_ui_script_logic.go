@@ -219,8 +219,7 @@ $('moreBtn').onclick = () => {
   $('moreBtn').setAttribute('aria-expanded', String(open));
   ['connectAIBtn', 'keyTip', 'cosmosCard', 'connectAICard', 'keyWizCard'].forEach(id => { $(id).hidden = !open; });
 };
-$('dismissTip').onclick = () => { $('keyTip').style.display = 'none'; try { localStorage.setItem('xyz_key_tip_seen', '1'); } catch {} };
-try { if (localStorage.getItem('xyz_key_tip_seen') === '1') $('keyTip').style.display = 'none'; } catch {}
+$('dismissTip').onclick = () => { $('keyTip').hidden = true; }; // 更多 brings it back: it is the page's only way to the key backup
 
 $('installCartBtn').onclick = () => $('cartFile').click();
 $('cartFile').onchange = async e => {
@@ -295,7 +294,7 @@ $('genSharesBtn').onclick = async () => {
   if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
   (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.tabIndex = 0; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
-  $('keyWizMsg').textContent = lang === 'zh' ? '请把 3 份分别抄下来放在不同地方：任意 2 份能恢复钥匙，只有 1 份恢复不了。' : 'Store these 3 shares in separate places: any 2 recover your key; 1 alone cannot.';
+  $('keyWizMsg').textContent = lang === 'zh' ? '这是钥匙的 3 份备份：钥匙丢了，任意 2 份能找回来，只有 1 份不行。\n' + d.guide_zh : 'These are 3 backup shares of your key: any 2 bring a lost key back; 1 alone cannot.\n' + d.guide_en;
 };
 $('verifySharesBtn').onclick = async () => {
   const r = await fetch('/api/key/verify-recovery', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({share_a: $('shA').value, share_b: $('shB').value}) });
@@ -351,8 +350,35 @@ $('copyAICfgBtn').onclick = async () => {
 };
 $('cosmosBtn').onclick = traceCosmos;
 $('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };
+// The desktop icon: the page only shows what the server found; nothing is written until the button is pressed.
+function renderIcon() {
+  const t = T(), s = iconInfo.state;
+  const text = {
+    absent: t.iconAsk, old: t.iconOld, temp: t.iconTemp, taken: t.iconTaken(iconInfo.name),
+    ready: t.iconReady(iconInfo.name) + (iconInfo.os === 'linux' ? t.iconLinux : '')
+  }[s];
+  $('returnTip').hidden = !text;
+  $('tReturn').textContent = text || '';
+  $('iconBtn').hidden = !['absent', 'ready', 'old'].includes(s);
+  $('iconBtn').className = s === 'absent' ? 'primary' : 'soft';
+  $('iconBtn').textContent = s === 'absent' ? t.iconAdd : t.iconRemove;
+}
+async function askIcon(action) {
+  const b = $('iconBtn');
+  b.disabled = true;
+  if (action) $('tReturn').textContent = T().iconWait;
+  let fail = '';
+  try {
+    const r = await fetch('/api/desktop-icon', action ? { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action}) } : {});
+    if (r.ok) iconInfo = await r.json(); else fail = await r.text();
+  } catch (e) { fail = e.message; }
+  renderIcon();
+  if (action && fail) $('tReturn').textContent = T().iconFail + fail;
+  b.disabled = false;
+}
+$('iconBtn').onclick = () => askIcon(iconInfo.state === 'absent' ? 'add' : 'remove');
 $('stopStudioBtn').onclick = async () => {
-  if (!confirm(T().stopConfirm)) return;
+  if (!confirm((iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm)) return;
   const b = $('stopStudioBtn');
   b.disabled = true;
   const say = s => { $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };
@@ -366,9 +392,14 @@ $('stopStudioBtn').onclick = async () => {
   studioStopped = true;
   applyLang();
   document.querySelectorAll('button, input, textarea, select').forEach(e => { e.disabled = true; });
-  say((lang === 'en' ? j.message_en : j.message_zh) || '');
+  // From here on the page has one job: say how to come back. The saved text goes out of sight too.
+  document.querySelectorAll('.wrap > section, .wrap > .tip, .hdr-right, #bar, #xyzTrustDock, #xyzTrustCard').forEach(e => { e.hidden = true; });
+  $('stoppedCard').hidden = false;
+  $('stoppedMsg').textContent = (lang === 'en' ? j.message_en : j.message_zh) || T().stopped;
+  scrollTo(0, 0);
 };
 applyLang();
+askIcon();
 doSearch();
 initCosmos();
 </script>

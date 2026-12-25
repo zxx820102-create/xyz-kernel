@@ -77,9 +77,13 @@ const studioMarkup = `<!doctype html>
     </div>
   </header>
 
+  <section class="card" id="stoppedCard" hidden>
+    <div class="text" id="stoppedMsg" role="status" style="font-size:17px"></div>
+  </section>
+
   <section class="card" id="betaCard" aria-labelledby="tBetaTitle">
     <strong id="tBetaTitle">这是内测版</strong>
-    <p id="tBeta">请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。</p>
+    <p id="tBeta">请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。备份钥匙：点上面的「更多」。</p>
     <button class="primary" id="betaAckBtn">我知道这是内测</button>
   </section>
 
@@ -110,7 +114,7 @@ const studioMarkup = `<!doctype html>
       <input type="text" id="shB" aria-label="恢复份额 B" placeholder="份额 B (如 2-...)" />
       <button class="soft" id="verifySharesBtn">验证能否恢复钥匙</button>
     </div>
-    <div class="msg" id="keyWizMsg"></div>
+    <div class="msg" id="keyWizMsg" style="white-space:pre-wrap"></div>
   </section>
 
   <section class="card">
@@ -122,6 +126,11 @@ const studioMarkup = `<!doctype html>
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
   </section>
+
+  <div class="tip" id="returnTip" hidden>
+    <span id="tReturn" role="status" aria-live="polite" style="flex:1;min-width:200px"></span>
+    <button class="primary" id="iconBtn">在桌面放一个图标</button>
+  </div>
 
   <section class="card" id="cosmosCard" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
