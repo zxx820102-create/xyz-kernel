@@ -189,7 +189,8 @@ func (s *HealingPortalServer) handleMatch(w http.ResponseWriter, r *http.Request
 
 func (s *HealingPortalServer) handleWithdraw(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ID string `json:"id"`
+		ID  string `json:"id"`
+		All bool   `json:"all"` // 同一句既公开过又留了一份给自己时，两份都删；不带就只撤公开的那份
 	}
 	if !decodeHealJSON(w, r, &req) {
 		return
@@ -197,6 +198,11 @@ func (s *HealingPortalServer) handleWithdraw(w http.ResponseWriter, r *http.Requ
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	err := s.sea.WithdrawWishDurable(req.ID, healOwnerID)
+	if err == nil && req.All {
+		if again := s.sea.WithdrawWishDurable(req.ID, healOwnerID); again != nil && !strings.Contains(again.Error(), "ERR_WISH_NOT_FOUND") {
+			err = again
+		}
+	}
 	switch {
 	case err == nil:
 	case strings.Contains(err.Error(), "ERR_WISH_NOT_FOUND"):

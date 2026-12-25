@@ -34,6 +34,7 @@ const healingPortalHTML = `<!doctype html>
   .btn-mini.danger:hover{border-color:rgba(248,113,113,.55);color:#fca5a5}
   .inline-form{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .inline-input{background:rgba(4,6,13,.7);border:1px solid rgba(255,255,255,.14);border-radius:8px;color:#f8fafc;font-size:12px;padding:5px 8px;outline:none}
+  .warn{color:#fcd34d}
   .badge-ok{color:#5eead4;background:rgba(94,234,212,.12);border-radius:999px;padding:2px 8px}
   .empty{font-size:12.5px;color:#94a3b8;text-align:center;padding:16px 8px}
   .dock{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(520px,94vw);display:flex;flex-direction:column;gap:8px;z-index:2}

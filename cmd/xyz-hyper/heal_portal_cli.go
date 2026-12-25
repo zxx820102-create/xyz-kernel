@@ -29,7 +29,7 @@ func runHealingPortal(listenAddr string, lan, forget bool) {
 		fmt.Fprintf(os.Stderr, "heal: %v\n", err)
 		os.Exit(1)
 	}
-	ln := claimListen("heal", listenAddr, lan, dir)
+	ln := claimListen("heal", listenAddr, lan, forget, dir)
 	userToken := os.Getenv(lanTokenEnv)
 	outer, err := warmReturn(listenAddr, dir, userToken, forget, time.Now)
 	if err != nil {
@@ -103,7 +103,7 @@ func stdoutIsTerminal() bool {
 // openPrivateSea opens the local store for a terminal-only read; nil means refused, with the exit code.
 func openPrivateSea(dir string, stderr io.Writer, tty bool) (*core.DistributedWishSea, int) {
 	if !tty {
-		fmt.Fprintln(stderr, "heal: 拒绝：私愿明文只给终端看，标准输出不是终端（别重定向或接管道）")
+		fmt.Fprintln(stderr, "heal: 拒绝：私愿明文只给终端看，标准输出不是终端（别重定向或接管道）。"+terminalOnlyNote)
 		return nil, 2
 	}
 	keyPath := filepath.Join(dir, "healing.key")

@@ -67,6 +67,8 @@ const EN = {
 '还在等的愿：#': 'Wishes still waiting: #',
 '还在等的愿：读不了': 'Wishes still waiting: cannot be read',
 '要撤回这条愿吗？撤回以后找不回来。': 'Withdraw this wish? It cannot be brought back.',
+'这句也放进过星愿海，现在能打开这个页面的人都看得到': 'These words are also in the sea of wishes; anyone who can open this page can see them now',
+'这句也放进过星愿海，公开的那份会一起撤回。': 'These words are also in the sea of wishes; the public copy will be withdrawn too.',
 '要删掉这条愿吗？删掉以后找不回来。': 'Delete this wish? It cannot be brought back.',
 '这条已经有人帮到过。': 'Someone has already helped with this one.',
 '没有撤回成功，请稍后再试。': 'It was not withdrawn. Please try again later.',

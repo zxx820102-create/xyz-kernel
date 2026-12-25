@@ -139,7 +139,7 @@ var atlasLiveMethods = map[string]string{
 }
 
 func runLiveAtlasServer(listenAddr string, lan bool) {
-	ln := claimListen("atlas-live", listenAddr, lan, "")
+	ln := claimListen("atlas-live", listenAddr, lan, false, "")
 	tmpDir, err := os.MkdirTemp("", "xyz-atlas-live-*")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "tmpdir: %v\n", err)

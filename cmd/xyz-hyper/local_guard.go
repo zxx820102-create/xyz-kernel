@@ -117,7 +117,7 @@ func serveGuarded(name string, ln net.Listener, listen string, lan bool, tokenDi
 	}
 	userSet := strings.TrimSpace(os.Getenv(lanTokenEnv)) != ""
 	if !userSet {
-		p, wErr := rememberRunning(tokenDir, listen, token)
+		p, wErr := writeTokenFile(tokenDir, token)
 		if wErr != nil {
 			fmt.Fprintf(os.Stderr, "%s: 写口令文件失败: %v\n", name, wErr)
 			os.Exit(1)

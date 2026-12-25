@@ -21,6 +21,10 @@ import (
 const (
 	privateTokenHeader = "X-Warm-Self"
 	listPrivateFlag    = "--list-private"
+
+	// 候选措辞，待主人定。
+	terminalOnlyNote = "只给终端看，是防不小心存进文件；能用你这个账户运行命令的程序（包括 AI 助手）照样读得到。" +
+		" / Terminal-only keeps this out of files by accident; any program that can run commands as you, AI assistants included, can still read it."
 )
 
 func (s *HealingPortalServer) privateToken(id string) string {
@@ -49,7 +53,8 @@ func (s *HealingPortalServer) handlePrivate(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "wish not found", http.StatusNotFound)
 		return
 	}
-	writeHealJSON(w, map[string]string{"id": cw.ID, "text": cw.Description})
+	_, public := s.publicWishOf(cw.ID) // 同一句后来又公开过的，不能还说只有自己看得到
+	writeHealJSON(w, map[string]any{"id": cw.ID, "text": cw.Description, "public": public})
 }
 
 // listPrivateWishes 把本机所有「只给自己」的愿打在终端里，读不开的如实报数。
@@ -64,6 +69,7 @@ func listPrivateWishes(dir string, stdout, stderr io.Writer, tty bool) int {
 	for i, cw := range wishes {
 		fmt.Fprintf(stdout, "\n%d. %s\n   id: %s\n", i+1, healPlain(cw.Description), cw.ID)
 	}
+	fmt.Fprintln(stderr, "\n"+terminalOnlyNote)
 	if unreadable > 0 {
 		fmt.Fprintf(stderr, "heal: 另有 %d 条用现在的钥匙打不开 / %d more cannot be opened with this key\n", unreadable, unreadable)
 		return 1

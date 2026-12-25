@@ -83,6 +83,45 @@ func TestPrivateRepostOfAPublicWishSaysItIsPublic(t *testing.T) {
 	}
 }
 
+// 先只给自己、后来又把同一句公开：读回来时要说已经公开；从「只给自己」那栏删，两份都删；只撤公开的，自己那份留着。
+func TestPrivateWishLaterMadePublic(t *testing.T) {
+	const text = "先私后公的同一句"
+	dir := t.TempDir()
+	srv := newHealSrv(t, dir)
+	h := srv.Handler()
+	id, token := keepToMyself(t, h, thisMachine, text)
+	read := func() (int, bool) {
+		rec := healLocal(h, thisMachine, "/api/private", token, `{"id":"`+id+`"}`)
+		var out struct{ Public bool }
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out.Public
+	}
+	if code, public := read(); code != http.StatusOK || public {
+		t.Fatalf("还没公开过：%d public=%v", code, public)
+	}
+	healPostWish(t, h, text, true)
+	if code, public := read(); code != http.StatusOK || !public {
+		t.Errorf("已经公开了，要照实说：%d public=%v", code, public)
+	}
+	if rec := healLocal(h, thisMachine, "/api/withdraw", "", `{"id":"`+id+`"}`); rec.Code != http.StatusOK {
+		t.Fatal(rec.Code)
+	}
+	if code, public := read(); code != http.StatusOK || public {
+		t.Errorf("只撤公开的那份，自己那份应留着：%d public=%v", code, public)
+	}
+	healPostWish(t, h, text, true)
+	if rec := healLocal(h, thisMachine, "/api/withdraw", "", `{"id":"`+id+`","all":true}`); rec.Code != http.StatusOK {
+		t.Fatal(rec.Code)
+	}
+	if err := srv.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	h = newHealSrv(t, dir).Handler()
+	if code, _ := read(); code != http.StatusNotFound || len(healWallOf(t, h).Wishes) != 0 {
+		t.Errorf("两份都该删干净，重启也不回来：私的 %d，公开的还有 %d 条", code, len(healWallOf(t, h).Wishes))
+	}
+}
+
 // 以前写的、换过浏览器的：终端里一次列全；不是终端就不给明文。
 func TestHealListPrivateShowsEveryWish(t *testing.T) {
 	home := t.TempDir()
@@ -108,8 +147,20 @@ func TestHealListPrivateShowsEveryWish(t *testing.T) {
 	if first, second := strings.Index(out, "先写的"), strings.Index(out, "后写的"); code != 0 || first < 0 || second < first || strings.Contains(out, "公开的") || !strings.Contains(out, "共 2 条") {
 		t.Errorf("应按先后列出两条私愿：%d\n%s%s", code, out, errs)
 	}
-	if code, out, _ := list(false); code != 2 || out != "" {
-		t.Errorf("不是终端不该给明文：%d %q", code, out)
+	if code, out, errs := list(false); code != 2 || out != "" || !strings.Contains(errs, "AI 助手") {
+		t.Errorf("不是终端不该给明文，也别说得像谁都挡得住：%d %q %q", code, out, errs)
+	}
+	// 坏了一条：好的照列，坏的报数，退出码也不能是 0。
+	wal := filepath.Join(home, ".xyz", "heal", "store", "private_at_rest.wal")
+	raw, err := os.ReadFile(wal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wal, bytes.Replace(raw, []byte(`"k":"priv_wish/`), []byte(`"k":"priv_wish/moved-`), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := list(true); code != 1 || strings.Contains(out, "先写的\n") || !strings.Contains(out, "后写的") || !strings.Contains(errs, "另有 1 条用现在的钥匙打不开") {
+		t.Errorf("打不开的要报数：%d\n%s%s", code, out, errs)
 	}
 	if err := os.Remove(filepath.Join(home, ".xyz", "heal", "healing.key")); err != nil {
 		t.Fatal(err)

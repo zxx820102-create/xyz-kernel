@@ -114,7 +114,7 @@ func TestHealPrivateWishesShowInThePanel(t *testing.T) {
 	if got.Seen["wait"] != "" || !strings.Contains(got.Seen["seaStat"], "公开的愿 1 条 · 还在等回应 1 条") {
 		t.Errorf("没接上的读数不该拿出来：%q / %q", got.Seen["wait"], got.Seen["seaStat"])
 	}
-	got = runPage(t, healingPortalHTML, map[string]any{"replies": replies, "answer": false, "act": act + "await renderPrivate(); await actions.withdraw('s1');", "show": []string{}})
+	got = runPage(t, healingPortalHTML, map[string]any{"replies": replies, "answer": false, "act": act + "await renderPrivate(); await actions.forget('s1');", "show": []string{}})
 	if n := len(got.Asked); n != 1 || !strings.Contains(got.Asked[0], "只写给自己的一句") || strings.Contains(strings.Join(got.Sent, " "), "withdraw") {
 		t.Errorf("删私愿也应先问，取消就不发：%q %q", got.Asked, got.Sent)
 	}
@@ -122,6 +122,58 @@ func TestHealPrivateWishesShowInThePanel(t *testing.T) {
 	got = runPage(t, healingPortalHTML, map[string]any{"replies": replies, "act": act, "show": []string{"note"}})
 	if !strings.Contains(got.Seen["note"], listPrivateFlag) || !strings.Contains(got.Seen["note"], "这个浏览器里看不到") {
 		t.Errorf("局域网上读不回来，应照实说去哪读：%q", got.Seen["note"])
+	}
+}
+
+// 同一句先私后公：私栏标明已经公开，删之前先说清楚两份都删，发出去的也是两份都删。
+func TestHealPrivatePanelSaysWhenAWishIsPublicToo(t *testing.T) {
+	replies := healReplies(map[string]any{"/api/private": []any{200, map[string]any{"id": "s1", "text": "先私后公的一句", "public": true}}})
+	kept := map[string]string{"xyz_heal_private_v1": `[{"id":"s1","token":"tok"}]`}
+	got := runPage(t, healingPortalHTML, map[string]any{"replies": replies, "store": kept, "answer": true, "act": "await renderPrivate()", "show": []string{"privateCards"}})
+	if card := got.Seen["privateCards"]; !strings.Contains(card, "这句也放进过星愿海") || !strings.Contains(card, `data-act="forget"`) {
+		t.Errorf("私栏应标明已经公开：%q", card)
+	}
+	got = runPage(t, healingPortalHTML, map[string]any{"replies": replies, "store": kept, "answer": true, "act": "await renderPrivate(); await actions.forget('s1')", "show": []string{"note"}})
+	if len(got.Asked) != 1 || !strings.Contains(got.Asked[0], "先私后公的一句") || !strings.Contains(got.Asked[0], "公开的那份会一起撤回") {
+		t.Errorf("删之前应说清公开的也会撤：%q", got.Asked)
+	}
+	if sent := strings.Join(got.Sent, " "); !strings.Contains(sent, `/api/withdraw {"id":"s1","all":true}`) || got.Store["xyz_heal_private_v1"] != "[]" {
+		t.Errorf("应两份都删，并收起凭据：%q %q", sent, got.Store)
+	}
+}
+
+// 已经公开过的一句再选「只给自己」，不能说「已加密」；读不到的私愿要报数，不能悄悄少一条。
+func TestHealPageDoesNotOverclaim(t *testing.T) {
+	act := "document.getElementById('txt').value = '同一句'; document.querySelector('input[name=\"vis\"]:checked').value = 'priv'; await document.getElementById('f').onsubmit({preventDefault(){}});"
+	replies := healReplies(map[string]any{"/api/wish": []any{200, map[string]any{"id": "p1", "public": true}, map[string]string{}}, "/api/private": []any{404, "wish not found"}})
+	got := runPage(t, healingPortalHTML, map[string]any{"replies": replies, "act": act, "show": []string{"note"}})
+	if note := got.Seen["note"]; !strings.Contains(note, "现在还是公开的") || strings.Contains(note, "加密") {
+		t.Errorf("还是公开的就照实说：%q", note)
+	}
+	kept := map[string]string{"xyz_heal_private_v1": `[{"id":"a","token":"t"},{"id":"b","token":"t"}]`}
+	got = runPage(t, healingPortalHTML, map[string]any{"replies": replies, "store": kept, "act": "await renderPrivate()", "show": []string{"privateCards"}})
+	if !strings.Contains(got.Seen["privateCards"], "另有 2 条现在读不到") || got.Store["xyz_heal_private_v1"] != kept["xyz_heal_private_v1"] {
+		t.Errorf("读不到的要报数，凭据也别丢：%q %q", got.Seen["privateCards"], got.Store)
+	}
+}
+
+// 别人写的字只能当字显示：愿、名字、编号里夹的标签都不能变成页面的一部分。
+func TestHealPanelEscapesWhatPeopleWrote(t *testing.T) {
+	const bad = `<img src=x onerror="alert(1)">'`
+	replies := healReplies(map[string]any{
+		"/api/wishes":  []any{200, map[string]any{"wishes": []any{map[string]any{"id": bad, "description": bad, "fulfilled": true, "helper_id": bad}, map[string]any{"id": bad, "description": bad}}}},
+		"/api/private": []any{200, map[string]any{"id": bad, "text": bad, "public": true}},
+	})
+	got := runPage(t, healingPortalHTML, map[string]any{"replies": replies, "store": map[string]string{"xyz_heal_private_v1": `[{"id":"a","token":"t"}]`}, "act": "await renderPrivate()", "show": []string{"wishCards", "privateCards"}})
+	for id, want := range map[string]int{"wishCards": 8, "privateCards": 2} {
+		if html := got.Seen[id]; strings.Contains(html, "<img") || strings.Contains(html, `onerror="`) || strings.Count(html, "&lt;img") != want {
+			t.Errorf("%s 没有把写的字转义（应有 %d 处）：%q", id, want, html)
+		}
+	}
+	replies["/api/private"] = []any{500, bad}
+	got = runPage(t, healingPortalHTML, map[string]any{"replies": replies, "store": map[string]string{"xyz_heal_private_v1": `[{"id":"a","token":"t"}]`}, "act": "await renderPrivate()", "show": []string{"privateCards"}})
+	if strings.Contains(got.Seen["privateCards"], "<img") {
+		t.Errorf("报错的字也要转义：%q", got.Seen["privateCards"])
 	}
 }
 

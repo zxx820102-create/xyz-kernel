@@ -58,10 +58,13 @@ func warmReturnNotice(listen, userToken string) string {
 	return fmt.Sprintf(warmReturnHint, listen, zh, en)
 }
 
+// returnKeyDir 放回访钥匙。同一把钥匙还用来证明「占着端口的就是自己人」（already_open.go，用途前缀不同）。
+func returnKeyDir(dataDir string) string { return filepath.Join(dataDir, "return") }
+
 // warmReturn 给出 app 的外层；局域网模式返回空，守卫原样。
 func warmReturn(listen, dataDir, userToken string, forget bool, now func() time.Time) ([]guardLayer, error) {
 	userToken = strings.TrimSpace(userToken)
-	dir := filepath.Join(dataDir, "return")
+	dir := returnKeyDir(dataDir)
 	if forget && userToken != "" {
 		return nil, fmt.Errorf(warmForgetRefused, lanTokenEnv, forgetFlag)
 	}
@@ -103,6 +106,7 @@ func (p returnPass) valid(pass string) bool {
 // layer 套在口令守卫外面：凭证对，就替这个浏览器把当次口令补上，其余检查一条不少。
 func (p returnPass) layer(next http.Handler, token string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answerWho(w, r, p.key, token)
 		name := returnCookiePrefix + strings.TrimPrefix(tokenCookieName(r), tokenCookiePrefix)
 		c, err := r.Cookie(name)
 		known := err == nil && p.valid(c.Value)

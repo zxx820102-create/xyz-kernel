@@ -70,10 +70,19 @@ func TestSecondStartGivesTheWorkingLink(t *testing.T) {
 			if got, _ := visit(t, link, nil); got != http.StatusSeeOther {
 				t.Errorf("给出的链接应打得开，得 %d", got)
 			}
-			// 想用新的数据目录再开：不是同一份数据，不能把别人的链接拿出来。
+			// 开着的时候想忘记浏览器：没做成就要说没做成，不能报成功。
+			_, cookies := visit(t, link, nil)
+			code, out, errs = secondStart(t, home, command, addr, forgetFlag)
+			if code != 1 || strings.Contains(out+errs, "token=") || !strings.Contains(errs, "没有执行 "+forgetFlag) {
+				t.Errorf("应说清 %s 没有执行：退出码 %d\n%s%s", forgetFlag, code, out, errs)
+			}
+			if got, _ := visit(t, "http://"+addr+"/", closeBrowser(cookies)); got != http.StatusOK {
+				t.Errorf("没执行就不该动钥匙，登录过的浏览器应照旧能进，得 %d", got)
+			}
+			// 换了数据目录：不是同一份数据，认不出来，不能把别人的链接拿出来。
 			if command == "app" {
 				code, out, errs = secondStart(t, home, command, addr, t.TempDir())
-				if code != 1 || strings.Contains(out+errs, "token=") || !strings.Contains(errs, "多半就是之前开的那个") {
+				if code != 1 || strings.Contains(out+errs, "token=") || !strings.Contains(errs, "被别的程序占着") {
 					t.Errorf("换了数据目录应说清端口被占、不给链接：退出码 %d\n%s%s", code, out, errs)
 				}
 			}
@@ -81,49 +90,170 @@ func TestSecondStartGivesTheWorkingLink(t *testing.T) {
 	}
 }
 
-// 端口被别的程序占着：不印打不开的链接，不动数据，也不把存着的口令交出去。
-func TestSecondStartWhenAnotherProgramHasThePort(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		ours   bool // 上次是我们开在这个端口上（后来没了，被别人占去）
-		status int  // 占着端口的程序怎么回
-		want   string
-	}{
-		{"上次开在这里，现在换了别人", true, http.StatusOK, "被别的程序占着"},
-		{"上次开在别处，这里的程序也要口令", false, http.StatusForbidden, "多半就是之前开的那个"},
+// 自己设了口令的：认得出已经开着，但存着的旧口令不是它此刻用的，不能拿来当链接印。
+func TestSecondStartDoesNotPrintAStaleToken(t *testing.T) {
+	home, addr := t.TempDir(), freeAddr(t)
+	_, stop := startService(t, home, "heal", addr) // 留下一份自动口令
+	stop()
+	running := serviceCommand(context.Background(), home, "heal", addr)
+	running.Env = append(running.Env, lanTokenEnv+"=user-chosen-token-1")
+	if err := running.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = running.Process.Kill(); _ = running.Wait() }()
+	for i := 0; i < 100; i++ {
+		if c, err := net.Dial("tcp", addr); err == nil {
+			_ = c.Close()
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	code, out, errs := secondStart(t, home, "heal", addr)
+	if code != 0 || !strings.Contains(out, "已经开着了") || strings.Contains(out+errs, "token=") {
+		t.Errorf("应只说已经开着了、去原来的窗口找链接：退出码 %d\n%s%s", code, out, errs)
+	}
+}
+
+// 端口被别的程序占着，哪怕它装得很像：不给链接、不交口令、不动数据，也不劝人去打开那个地址。
+func TestSecondStartIsNotFooledByAnImpostor(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".xyz", "heal")
+	// 真的 heal 开在别处，用的是同一个数据目录；冒充者可以把话转给它。
+	realAddr := freeAddr(t)
+	startService(t, home, "heal", realAddr)
+	saved, err := os.ReadFile(filepath.Join(dir, tokenFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay := func(w http.ResponseWriter, r *http.Request) {
+		req, _ := http.NewRequest(r.Method, "http://"+realAddr+r.URL.Path, nil)
+		req.Header = r.Header.Clone()
+		req.Host = r.Host
+		res, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer res.Body.Close()
+		if res.Header.Get(proofHeader) == "" {
+			t.Error("真程序没应答，这条中继测试就白测了")
+		}
+		for k, v := range res.Header {
+			w.Header()[k] = v
+		}
+		w.WriteHeader(res.StatusCode)
+	}
+	for name, answer := range map[string]http.HandlerFunc{
+		"普通网页服务": func(w http.ResponseWriter, r *http.Request) {},
+		"学我们的样子，不带口令 403、带就 200": func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") == "" {
+				w.WriteHeader(http.StatusForbidden)
+			}
+		},
+		"乱写一个签名": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set(proofHeader, strings.Repeat("0", 64)+" "+strings.Repeat("0", 64))
+			w.WriteHeader(http.StatusForbidden)
+		},
+		"把随机数转给开在别处的真程序": relay,
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			var handed atomic.Int32
-			other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Header.Get("Authorization") != "" {
-					handed.Add(1)
+			fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				for _, v := range r.Header {
+					if strings.Contains(strings.Join(v, " "), strings.TrimSpace(string(saved))) {
+						handed.Add(1)
+					}
 				}
-				w.WriteHeader(tc.status)
+				answer(w, r)
 			}))
-			defer other.Close()
-			addr, home := other.Listener.Addr().String(), t.TempDir()
-			remembered := "127.0.0.1:1"
-			if tc.ours {
-				remembered = addr
-			}
-			dir := filepath.Join(home, ".xyz", "heal")
-			if _, err := rememberRunning(dir, remembered, "a-token-from-last-time"); err != nil {
-				t.Fatal(err)
-			}
-			code, out, errs := secondStart(t, home, "heal", addr)
-			if code != 1 || strings.Contains(out+errs, "token=") || !strings.Contains(errs, tc.want) || strings.Contains(errs, "bind:") {
-				t.Errorf("应说人话并退出码 1，得 %d\n%s%s", code, out, errs)
+			defer fake.Close()
+			code, out, errs := secondStart(t, home, "heal", fake.Listener.Addr().String())
+			if code != 1 || strings.Contains(out+errs, "token=") || !strings.Contains(errs, "被别的程序占着") || !strings.Contains(errs, "先别在浏览器里打开") {
+				t.Errorf("应当作别的程序：退出码 %d\n%s%s", code, out, errs)
 			}
 			if handed.Load() != 0 {
 				t.Error("把口令交给了占着端口的程序")
 			}
-			if raw, _ := os.ReadFile(filepath.Join(dir, tokenFileName)); string(raw) != "a-token-from-last-time\n" {
-				t.Errorf("没开成就不该换掉口令文件：%q", raw)
-			}
-			if _, err := os.Stat(filepath.Join(dir, "store")); err == nil {
-				t.Error("没开成就不该去开数据")
+			if raw, _ := os.ReadFile(filepath.Join(dir, tokenFileName)); string(raw) != string(saved) {
+				t.Error("没开成就不该换掉口令文件")
 			}
 		})
+	}
+}
+
+// 真程序关掉以后，冒充者占住同一个端口：学它回 403／200，或者照着念它生前签过的字，都不认。
+func TestSecondStartIsNotFooledOnTheSamePort(t *testing.T) {
+	home, addr := t.TempDir(), freeAddr(t)
+	_, stop := startService(t, home, "heal", addr)
+	req, err := http.NewRequest(http.MethodGet, "http://"+addr+"/healthz", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set(whoHeader, strings.Repeat("a", nonceLen))
+	res, err := (&http.Transport{DisableKeepAlives: true}).RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	recorded := res.Header.Get(proofHeader)
+	if recorded == "" || res.StatusCode != http.StatusForbidden {
+		t.Errorf("没口令的照旧 403，签名放在响应头里：%d %q", res.StatusCode, recorded)
+	}
+	stop()
+	for name, proof := range map[string]string{"学它回 403 和 200": "", "照着念旧签名": recorded} {
+		t.Run(name, func(t *testing.T) {
+			ln, err := net.Listen("tcp", addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var handed atomic.Int32
+			fake := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set(proofHeader, proof)
+				if r.Header.Get("Authorization") == "" {
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				handed.Add(1)
+			})}
+			go func() { _ = fake.Serve(ln) }()
+			defer fake.Close()
+			code, out, errs := secondStart(t, home, "heal", addr)
+			if code != 1 || strings.Contains(out+errs, "token=") || strings.Contains(out, "已经开着了") {
+				t.Errorf("不该认：退出码 %d\n%s%s", code, out, errs)
+			}
+			if handed.Load() != 0 {
+				t.Error("把口令递给了冒充者")
+			}
+		})
+	}
+}
+
+// 第一次就几乎同时开两个：先占到端口的那个还在开数据，另一个要等它开口，不能抢先说成「别的程序」。
+func TestSecondStartWaitsForTheFirstToFinishOpening(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	listen, dir := ln.Addr().String(), filepath.Join(t.TempDir(), "data")
+	go func() {
+		time.Sleep(300 * time.Millisecond) // 开数据的工夫；钥匙和口令都还没有
+		layers, err := warmReturn(listen, dir, "", false, time.Now)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if _, err := writeTokenFile(dir, "token-of-the-first-one"); err != nil {
+			t.Error(err)
+			return
+		}
+		srv, lim := newProductionServer(ln, listen, http.NotFoundHandler(), "token-of-the-first-one")
+		srv.Handler = layers[0](srv.Handler, "token-of-the-first-one")
+		_ = srv.Serve(lim)
+	}()
+	reachable, ours, link := whoIsThere(listen, dir)
+	if !reachable || !ours || link != "http://"+listen+"/?token=token-of-the-first-one" {
+		t.Errorf("应等到它开口并认出来：reachable=%v ours=%v link=%q", reachable, ours, link)
 	}
 }
 

@@ -251,7 +251,7 @@ func runWarmHumanApp(listenAddr, dataDir string, lan, forget bool) {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
 		os.Exit(1)
 	}
-	ln := claimListen("warm app", listenAddr, lan, dataDir)
+	ln := claimListen("warm app", listenAddr, lan, forget, dataDir)
 	h, err := newWarmHumanAppHandler(dataDir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)

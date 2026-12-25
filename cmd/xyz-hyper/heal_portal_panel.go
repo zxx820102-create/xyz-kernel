@@ -11,7 +11,7 @@ async function post(path, body, headers) {
 
 // 写下「只给自己」的愿时，这个浏览器当场拿到那一条的凭据。放本地存储，不放 cookie：cookie 会发给别的端口。
 const PRIVATE_KEY = 'xyz_heal_private_v1';
-let privateText = {};
+let privateWish = {};
 function myPrivate(){ try { return JSON.parse(localStorage.getItem(PRIVATE_KEY)) || []; } catch { return []; } }
 function keepPrivate(list){ try { localStorage.setItem(PRIVATE_KEY, JSON.stringify(list)); return true; } catch { return false; } }
 
@@ -29,11 +29,11 @@ function placedNote(r, wish, pub){
     tr('想回来看：30 天内用这个浏览器再打开 {0} （无痕窗口除外，程序要开着）。', location.origin + '/') : '');
 }
 
-function wishCard(id, text, status, extra, withdraw){
+function wishCard(id, text, status, extra, withdraw, mine){
   return '<div class="card">' +
     (status ? '<div class="card-meta">' + status + '</div>' : '') +
     '<div class="card-text">' + esc(text) + '</div>' + extra +
-    '<div class="card-actions"><button class="btn-mini danger" data-act="withdraw" data-id="' + esc(id) + '" type="button">' + esc(withdraw) + '</button></div>' +
+    '<div class="card-actions"><button class="btn-mini danger" data-act="' + (mine ? 'forget' : 'withdraw') + '" data-id="' + esc(id) + '" type="button">' + esc(withdraw) + '</button></div>' +
   '</div>';
 }
 
@@ -50,7 +50,7 @@ function renderWishes(){
 }
 
 async function renderPrivate(){
-  const cards = [], texts = {};
+  const cards = [], seen = {};
   let gone = 0;
   for (const m of myPrivate()) {
     const r = await post('/api/private', {id: m.id}, {'X-Warm-Self': m.token});
@@ -58,10 +58,11 @@ async function renderPrivate(){
     if (r.status === 404) { gone++; continue; }
     if (!r.ok) { $('privateCards').innerHTML = '<div class="empty">' + esc(await errText(r)) + '</div>'; return; }
     const j = await r.json();
-    texts[j.id] = j.text;
-    cards.push(wishCard(j.id, j.text, '', '', tr('删掉这条')));
+    seen[j.id] = j;
+    const status = j.public ? '<span class="warn">' + esc(tr('这句也放进过星愿海，现在能打开这个页面的人都看得到')) + '</span>' : '';
+    cards.push(wishCard(j.id, j.text, status, '', tr('删掉这条'), true));
   }
-  privateText = texts;
+  privateWish = seen;
   if (gone) cards.push('<div class="empty">' + esc(tr('另有 {0} 条现在读不到：可能已经删掉，或者程序换了数据文件夹。', gone)) + '</div>');
   $('privateCards').innerHTML = cards.join('') || '<div class="empty">' + esc(tr('这个浏览器里还没有只给自己的愿。')) + '</div>';
 }
@@ -111,18 +112,27 @@ document.querySelectorAll('[data-panel]').forEach(tab => tab.onclick = () => {
   if (tab.dataset.panel === 'panelPrivate') renderPrivate();
 });
 
+async function removeWish(ask, body, done){
+  if (!confirm(ask.join('\n\n'))) return;
+  const r = await post('/api/withdraw', body);
+  if (!r) return;
+  if (!r.ok) { say((await errText(r)) || tr('没有撤回成功，请稍后再试。')); return; }
+  if (body.all) keepPrivate(myPrivate().filter(m => m.id !== body.id));
+  say(tr(done));
+  refreshPanel();
+}
 const actions = {
   async withdraw(id){
-    const pub = currentWishes.find(w => w.id === id), text = pub ? pub.description : privateText[id];
-    const ask = [tr(pub ? '要撤回这条愿吗？撤回以后找不回来。' : '要删掉这条愿吗？删掉以后找不回来。'), '「' + text + '」'];
-    if (pub && pub.fulfilled) ask.push(tr('这条已经有人帮到过。'));
-    if (!confirm(ask.join('\n\n'))) return;
-    const r = await post('/api/withdraw', {id});
-    if (!r) return;
-    if (!r.ok) { say((await errText(r)) || tr('没有撤回成功，请稍后再试。')); return; }
-    if (!pub) keepPrivate(myPrivate().filter(m => m.id !== id));
-    say(tr(pub ? '已经撤回。' : '已经删掉。'));
-    refreshPanel();
+    const w = currentWishes.find(w => w.id === id);
+    const ask = [tr('要撤回这条愿吗？撤回以后找不回来。'), '「' + w.description + '」'];
+    if (w.fulfilled) ask.push(tr('这条已经有人帮到过。'));
+    await removeWish(ask, {id}, '已经撤回。');
+  },
+  async forget(id){
+    const w = privateWish[id];
+    const ask = [tr('要删掉这条愿吗？删掉以后找不回来。'), '「' + w.text + '」'];
+    if (w.public) ask.push(tr('这句也放进过星愿海，公开的那份会一起撤回。'));
+    await removeWish(ask, {id, all: true}, '已经删掉。');
   },
   async match(id){
     let r;
