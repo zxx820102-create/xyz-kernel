@@ -255,6 +255,9 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 		was := replacedBy(dir, key, id)
 		same := sameMessage(dir, key, id)
 		n, err := forgetRecord(dir, key, id, opt)
+		if err == nil {
+			_ = forgetAsked(dir, key, id) // the sealed file holds an ID and days only; the next answer clears it too
+		}
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

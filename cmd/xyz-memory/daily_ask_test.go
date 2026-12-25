@@ -171,12 +171,68 @@ func TestDailyQuestionEndsWhereItShould(t *testing.T) {
 	}
 }
 
+// Putting a question off says nothing about the note, and neither does an
+// answer about one that was replaced meanwhile.
+func TestOnlyAConfirmationConfirms(t *testing.T) {
+	const plan = "打算明年三月搬到青岛"
+	dir, key, ids := dailyVault(t, map[string]int{plan: 200})
+	id, now := ids[plan], time.Now()
+	var s askedState
+	s.answer(id, "still", now.AddDate(0, 0, -40))
+	first := s.confirmed(id)
+	s.answer(id, "later", now)
+	if s.confirmed(id) != first || first == now.In(searchLoc).Format(time.DateOnly) {
+		t.Errorf("put off, but shown as confirmed on %s", s.confirmed(id))
+	}
+	if n := s.note(id); n.due(now.AddDate(0, 0, 6)) || !n.due(now.AddDate(0, 0, 8)) {
+		t.Error("put off for a week, also when it had been confirmed before")
+	}
+	s.answer(id, "still", now)
+	s.answer(id, "still", now)
+	if s.Still != 2 || s.note(id).Still != 2 {
+		t.Errorf("a double click counted twice: %+v", s)
+	}
+
+	h := newStudioHandler(dir, key, iconTok)
+	change, err := keepSentence(dir, key, "", "不搬了，留在成都", []string{id}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := iconRequest(h, http.MethodPost, "/api/daily", `{"id":"`+id+`","answer":"still"}`, nil); rec.Code != http.StatusConflict {
+		t.Errorf("an old page confirmed what was replaced: %d", rec.Code)
+	}
+	if n, err := forgetRecord(dir, key, change); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	if res, err := searchVaultContext(dir, key, searchOpts{Query: "青岛"}); err != nil || res.Matches[0].Confirmed != "" {
+		t.Errorf("%+v %v", res.Matches, err)
+	}
+
+	// Forgotten on the page: nothing about it stays in the file.
+	iconRequest(h, http.MethodPost, "/api/daily", `{"id":"`+id+`","answer":"still"}`, nil)
+	if loadAsked(dir, key).note(id).At == "" {
+		t.Fatal("the answer was not kept")
+	}
+	if rec := iconRequest(h, http.MethodPost, "/api/forget", `{"id":"`+id+`","confirm":true}`, nil); rec.Code != 200 {
+		t.Fatal(rec.Code, rec.Body)
+	}
+	if n := loadAsked(dir, key).note(id); n.At != "" {
+		t.Errorf("%+v", n)
+	}
+}
+
 func TestDailyQuestionOnThePage(t *testing.T) {
 	for _, s := range []string{
 		"if (daily.item) return dailyStep(daily.item);",
 		"if (await decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say)) { shut(); await askDaily({ id: m.id, answer: 'changed' }); }",
-		"if (!daily.item) askDaily(); }); // the page may have been open since yesterday",
+		"if (!drafts.has('daily ' + (daily.item || {}).id)) askDaily(); }); // the page may have been open since yesterday",
 		"$('dailyBtn').onclick = () => askDaily({ off: !daily.off });",
+		"await doSearch(); await askDaily();",                                    // forgotten: do not go on asking about it
+		"if (!draft.startsWith('daily ')) await askDaily();",                     // changed elsewhere on the page
+		"((unsaved() && !boxIsKept) || halfDone())) e.preventDefault(); };",      // words in the small form count as well
+		"if (nudgeOff === todayIs() || !total",                                   // a page left open asks again tomorrow
+		"before.filter(p => !waiting.some(w => w.id === p.id)).forEach(rescue);", // decided on another page
+		"if (!asked()) $('note').value = T().sampleText;",
 	} {
 		if !strings.Contains(studioScript, s) {
 			t.Errorf("missing %q", s)

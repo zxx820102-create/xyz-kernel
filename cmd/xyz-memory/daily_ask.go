@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -31,10 +32,14 @@ var soonStale = []string{
 	"plan to", "going to", "right now", "currently", "not yet", "next week", "next month", "tomorrow", "every day", "decided",
 }
 
+// errChangedSince: candidate wording (候选措辞).
+var errChangedSince = errors.New("这条后来改过了，没有记成还算数。 / This one was changed since; it was not marked as still holding.")
+
 type askedNote struct {
 	ID    string `json:"id"` // short
 	At    string `json:"at"`
-	Still int    `json:"still"` // how often it was confirmed
+	Still int    `json:"still"`          // how often it was confirmed
+	Held  string `json:"held,omitempty"` // when it was last confirmed; putting a question off is not an answer
 }
 
 type askedState struct {
@@ -73,8 +78,8 @@ func (s askedState) note(id string) askedNote {
 // confirmed is the day the person last said that the entry still holds, or "".
 func (s askedState) confirmed(id string) string {
 	n := s.note(id)
-	at, err := time.Parse(timeLayout, n.At)
-	if n.Still == 0 || err != nil {
+	at, err := time.Parse(timeLayout, n.Held)
+	if err != nil {
 		return ""
 	}
 	return at.In(searchLoc).Format(time.DateOnly)
@@ -86,7 +91,7 @@ func (n askedNote) due(now time.Time) bool {
 		return true // never asked
 	}
 	wait := dailyLater
-	if n.Still > 0 {
+	if n.Still > 0 && n.Held == n.At {
 		wait = dailyAgain << min(n.Still-1, 6)
 	}
 	return now.Sub(at) >= wait
@@ -127,13 +132,18 @@ func (s askedState) pick(snap *vaultSnapshot, now time.Time) string {
 // answer notes what the person said about id: "still", "changed" or "later".
 func (s *askedState) answer(id, said string, now time.Time) {
 	s.Day = now.In(searchLoc).Format(time.DateOnly)
+	if said == "still" && s.confirmed(id) == s.Day {
+		return // pressed twice, or on two pages
+	}
 	n := s.note(id)
 	n.At = now.UTC().Format(timeLayout)
 	switch said {
 	case "still":
 		n.Still++
+		n.Held = n.At
 		s.Still++
 	case "changed":
+		n.Still, n.Held = 0, ""
 		s.Changed++
 	}
 	s.Notes = slices.DeleteFunc(s.Notes, func(o askedNote) bool { return o.ID == n.ID })
@@ -147,6 +157,16 @@ func (s *askedState) prune(snap *vaultSnapshot) {
 		here[id[:shortIDLen]] = true
 	}
 	s.Notes = slices.DeleteFunc(s.Notes, func(n askedNote) bool { return !here[n.ID] })
+}
+
+// forgetAsked takes what was said about a forgotten entry out of the file.
+func forgetAsked(vault string, key [32]byte, id string) error {
+	s := loadAsked(vault, key)
+	n := len(s.Notes)
+	if s.Notes = slices.DeleteFunc(s.Notes, func(o askedNote) bool { return o.ID == id[:shortIDLen] }); len(s.Notes) == n {
+		return nil
+	}
+	return s.save(vault, key)
 }
 
 // handleStudioDaily: GET gives today's question, if there is one, and how the
@@ -177,6 +197,10 @@ func handleStudioDaily(mu *sync.Mutex, dir string, key [32]byte, token string) h
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req) != nil ||
 				(req.Off == nil && (snap.byID[req.ID] == nil || !slices.Contains([]string{"still", "changed", "later"}, req.Answer))) {
 				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			if req.Off == nil && req.Answer == "still" && snap.current(req.ID) != req.ID {
+				http.Error(w, errChangedSince.Error(), http.StatusConflict)
 				return
 			}
 			if req.Off != nil {

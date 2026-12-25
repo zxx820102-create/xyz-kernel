@@ -16,7 +16,7 @@ const studioScriptUpdates = `const UPDATES = {
     was: '它取代了这条（不对就取消勾选）：', maybe: '它是不是改了这条？是就勾上，以后搜到旧的会先看到新的。', others: '不是这条，看看别的',
     keep: '存下', no: '不要', cancel: '算了',
     kept: '记下了。以后搜到旧的那条，会先看到这一句。', keptNew: '记下了。',
-    dropped: '好，没有存。',
+    dropped: '好，没有存。', elsewhere: '这句在另一页已经处理了。你改到一半的字放在上面的框里，还没存。',
     label: '要记下的这一句', fail: '没存成：',
     change: '改主意了', start: s => '原来：' + s + '。现在：', unfinished: '请把现在的说法写完，再点「存下」。',
     later: '后来改了，现在算数的是：', now: '改过的说法',
@@ -32,7 +32,7 @@ const studioScriptUpdates = `const UPDATES = {
     was: 'It replaces this one (untick if wrong):', maybe: 'Does it change this one? Tick it, and a search that finds the old one will show the new one first.', others: 'Not this one, show others',
     keep: 'Keep', no: 'No', cancel: 'Never mind',
     kept: 'Kept. A search that finds the old entry now shows this one first.', keptNew: 'Kept.',
-    dropped: 'OK, not saved.',
+    dropped: 'OK, not saved.', elsewhere: 'This one was decided on another page. The words you were changing are in the box above, not saved yet.',
     label: 'The sentence to keep', fail: 'Not saved: ',
     change: 'I changed my mind', start: s => 'Before: ' + s + '. Now: ', unfinished: 'Please finish what it is now, then press Keep.',
     later: 'Changed later. What counts now: ', now: 'a later version',
@@ -63,7 +63,7 @@ async function decide(body, draft, done, say, taken) {
   drafts.delete(draft);
   if (taken) takeOut(taken);
   await loadWaiting();
-  await doSearch();
+  await doSearch(); if (!draft.startsWith('daily ')) await askDaily();
   $('msg').textContent = done;
   $('msg').scrollIntoView({ block: 'center' });
   // The button that had the focus is gone: go on with the next sentence, or with the search.
@@ -99,7 +99,7 @@ function renderWaiting(force) {
   $('waitingList').replaceChildren(...waiting.slice(0, 1).map(p => { // one question at a time
     const el = document.createElement('div'); el.className = 'item';
     const body = document.createElement('div'); body.className = 'item-body';
-    if (!drafts.has(p.id)) drafts.set(p.id, { text: p.text, ticked: new Set(p.replaces.map(m => m.id)) });
+    if (!drafts.has(p.id)) drafts.set(p.id, { text: p.text, start: p.text, ticked: new Set(p.replaces.map(m => m.id)) });
     const draft = drafts.get(p.id), ticked = draft.ticked;
     const form = sentenceForm(draft,
       (text, say) => decide({ action: 'save', id: p.id, text, replaces: [...ticked] }, p.id, ticked.size ? U().kept : U().keptNew, say),
@@ -135,11 +135,19 @@ const withoutDate = s => String(s || '').replace(/\n(（\d{4}-\d\d-\d\d (改定|
 const shortDate = t => new Date(t).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium' });
 const brief160 = s => { s = String(s || '').trim(); return s.length > 160 ? s.slice(0, 160) + '…' : s; };
 
+// Decided on another page while words were being changed here: the words move to the box.
+function rescue(p) {
+  const d = drafts.get(p.id); drafts.delete(p.id);
+  if (!d || d.text.trim() === p.text.trim() || asked()) return;
+  $('note').value = d.text; growBox(); $('msg').textContent = U().elsewhere;
+}
 async function loadWaiting() {
   try {
     const r = await fetch('/api/proposals');
     if (!r.ok) return;
+    const before = waiting;
     waiting = (await r.json()).items || [];
+    before.filter(p => !waiting.some(w => w.id === p.id)).forEach(rescue);
   } catch (_) { return; }
   renderWaiting(false);
 }
@@ -185,12 +193,12 @@ function markUpdate(m, el, body, meta, row, q) {
   };
   const whole = sentence(q) && m.text.trim() !== asked();
   const open = button('soft around', U().change, () => {
-    const start = whole ? '' : U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
+    const start = whole ? '' : U().start(brief(nowPart(withoutDate(m.text))).replace(/[。.]$/, ''));
     drafts.set(key, { text: start || asked(), start, box: $('note').value }); show(true);
   });
   (whole ? meta : row).append(open);
   if (drafts.has(key)) show(false);
 }
-window.addEventListener('focus', () => { loadWaiting(); askAI(); if (!daily.item) askDaily(); }); // the page may have been open since yesterday
+window.addEventListener('focus', () => { loadWaiting(); askAI(); if (!drafts.has('daily ' + (daily.item || {}).id)) askDaily(); }); // the page may have been open since yesterday
 
 `

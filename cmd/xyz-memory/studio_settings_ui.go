@@ -110,7 +110,8 @@ const studioScriptSettings = `const SETTINGS = {
   }
 };
 const S = () => SETTINGS[lang];
-let nudgeOff = false; // 以后再说: until the page is opened again
+let nudgeOff = ''; // 以后再说: the day it was pressed; a page left open asks again the next day
+const todayIs = () => new Date().toDateString();
 
 // The browser's Back button leaves the settings, not the program.
 function showSettings(open, back) {
@@ -148,7 +149,7 @@ function renderState() {
 // nextStep: the one thing most worth doing now, first what costs one click and
 // brings the person back, then what a broken computer would take away.
 function nextStep() {
-  if (nudgeOff || !total || studioStopped || waiting.length || asked()) return null; // not while something is going on
+  if (nudgeOff === todayIs() || !total || studioStopped || waiting.length || asked()) return null; // not while something is going on
   if (daily.item) return dailyStep(daily.item);
   if (iconInfo.state === 'absent') return [T().iconAsk, T().iconAdd, () => askIcon('add')];
   if (backup === '') return [S().whyBackup, S().goBackup, () => openSetting('setBackup')];
@@ -166,7 +167,7 @@ function renderNudge() {
   $('nudgeAlt').hidden = !alt; $('nudgeAlt').textContent = alt || ''; $('nudgeAlt').onclick = altGo || null;
   $('nudge').classList.toggle('wide', !!alt);
   $('nudgeLater').textContent = alt ? S().dailyNot : S().later;
-  $('nudgeLater').onclick = () => { nudgeOff = true; if (later) later(); renderNudge(); $('note').focus(); };
+  $('nudgeLater').onclick = () => { nudgeOff = todayIs(); if (later) later(); renderNudge(); $('note').focus(); };
 }
 
 // One old note a day (daily_ask.go).
@@ -178,6 +179,7 @@ async function askDaily(body) {
     daily = await r.json();
   } catch (e) {
     if (e instanceof TypeError) lost();
+    else if (body) askDaily(); // refused: something changed since, so show how things stand
     if (body) $('off' in body ? 'dailyMsg' : 'msg').textContent = S().dailyFail + e.message;
     return false;
   }
@@ -192,7 +194,7 @@ function dailyStep(m) {
     async () => { if (await askDaily({ id: m.id, answer: 'still' })) $('msg').textContent = S().dailyThanks; doSearch(); },
     S().dailyChanged,
     () => {
-      const start = U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
+      const start = U().start(brief(nowPart(withoutDate(m.text))).replace(/[。.]$/, ''));
       if (!drafts.has(key)) drafts.set(key, { text: start, start });
       const shut = () => { drafts.delete(key); shutForm(); };
       const form = sentenceForm(drafts.get(key), async (text, say) => {
@@ -277,7 +279,7 @@ async function askIcon(action) {
 }
 $('iconBtn').onclick = () => askIcon(iconInfo.state === 'absent' ? 'add' : 'remove');
 $('stopStudioBtn').onclick = async () => {
-  if (!await ask((unsaved() && !boxIsKept ? T().stopDraft : '') + (iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm, T().stopBtn, unsaved())) return;
+  if (!await ask(((unsaved() && !boxIsKept) || halfDone() ? T().stopDraft : '') + (iconInfo.state === 'absent' ? T().stopNoIcon : '') + T().stopConfirm, T().stopBtn, unsaved())) return;
   const b = $('stopStudioBtn');
   b.disabled = true;
   const say = s => { showSettings(false, true); $('msg').textContent = s; $('msg').scrollIntoView({ block: 'center' }); };

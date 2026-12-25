@@ -15,7 +15,7 @@ const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, te
     $('msg').textContent = T().forgot(j.forgotten);
     $('list').replaceChildren();
     updateBar();
-    await doSearch();
+    await doSearch(); await askDaily();
     // forgotten:0 (e.g. another tab already deleted it): keep "not found", never say deleted.
     if (!(j.forgotten > 0)) return;
     // Search the deleted sentence again for real, then say what came back.
@@ -49,6 +49,8 @@ function aroundHit(spans) {
 const asked = () => $('note').value.trim();
 // A few characters are a search; from here on it may well be something to keep.
 const sentence = s => s.length >= 8;
+// Words changed in one of the small forms and not decided yet.
+const halfDone = () => [...drafts.values()].some(d => d.text.trim() !== (d.start || d.box || '').trim());
 const unsaved = () => asked().length >= 5;
 let total = 0, searchSeq = 0, listAll = false;
 let boxIsKept = false; // what the box holds is an entry already, word for word
@@ -249,7 +251,7 @@ $('note').onkeydown = async e => {
   if (asked() && !boxIsKept) $('msg').textContent = T().notKeptYet; // in a chat Enter sends; here it only looks
 };
 $('saveBtn').onclick = saveBox;
-$('sampleBtn').onclick = () => { $('note').value = T().sampleText; growBox(); $('note').focus(); };
+$('sampleBtn').onclick = () => { if (!asked()) $('note').value = T().sampleText; growBox(); $('note').focus(); };
 $('olderBtn').onclick = () => { listAll = true; doSearch(); };
 $('filterBtn').onclick = () => { const open = $('searchOpts').hidden; $('searchOpts').hidden = !open; $('filterBtn').setAttribute('aria-expanded', String(open)); };
 ['dateFrom', 'dateTo', 'ctxSel'].forEach(id => { $(id).onchange = () => {
@@ -265,7 +267,7 @@ document.ondragover = e => { if (!carriesFiles(e)) return; e.preventDefault(); $
 document.ondragleave = e => { if (!e.relatedTarget) $('dropHint').hidden = true; };
 document.ondrop = e => { $('dropHint').hidden = true; if (!carriesFiles(e)) return; e.preventDefault(); showSettings(false, true); importFiles(e.dataTransfer.files); };
 // Leaving with a sentence in the box that is kept nowhere: the browser asks first.
-window.onbeforeunload = e => { if (!studioStopped && unsaved() && !boxIsKept) e.preventDefault(); };
+window.onbeforeunload = e => { if (!studioStopped && ((unsaved() && !boxIsKept) || halfDone())) e.preventDefault(); };
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} $('msg').textContent = ''; applyLang(); doSearch(); growBox(); initCosmos(); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制。发给别人之前，请自己再看一遍。', 'Copied. Read it over yourself before sending it to anyone.');
