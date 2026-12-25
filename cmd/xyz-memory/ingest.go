@@ -14,16 +14,24 @@ type ingestHow struct {
 	// from is the vault a backup holds: its records keep the day they were saved
 	// there, and it left out itself what was forgotten there.
 	from *vaultSnapshot
+	was  map[string]record // new ID -> record of the backup, see apart
+}
+
+// original is the record as the backup has it.
+func (h ingestHow) original(r record) record {
+	if was, ok := h.was[r["id"]]; ok {
+		return was
+	}
+	return r
 }
 
 // savedAt is when the vault a backup holds took a record in; zero when that is
 // not known there either.
-func (h ingestHow) savedAt(id string, now time.Time) time.Time {
-	vol, ok := h.from.volOf[id]
-	if !ok {
-		return now
+func (h ingestHow) savedAt(id string) time.Time {
+	if was, ok := h.was[id]; ok {
+		id = was["id"]
 	}
-	t, _ := volumeTime(vol)
+	t, _ := volumeTime(h.from.volOf[id])
 	return t
 }
 
@@ -74,7 +82,7 @@ func (p *ingestPlan) bySavedAt(how ingestHow) []savedRows {
 	for _, r := range p.fresh {
 		at := now
 		if !p.known[r["id"]] {
-			at = how.savedAt(r["id"], now)
+			at = how.savedAt(r["id"])
 		}
 		i, ok := index[at]
 		if !ok {

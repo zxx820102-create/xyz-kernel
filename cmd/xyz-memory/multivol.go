@@ -96,18 +96,25 @@ func loadAllVolumeRecords(dir string, key [32]byte) (map[string]record, map[stri
 // undatedVolume stands where a volume's name has its time, see volumeTime.
 const undatedVolume = "0000"
 
+// formatConflictFreeVolumeName carries the fraction of the second too: a note
+// saved again right after it was forgotten elsewhere is the later of the two.
 func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string {
 	sum := sha256.Sum256(raw)
-	stamp := now.UTC().Format("20060102T150405Z")
+	stamp, whole := now.UTC().Format("20060102T150405Z"), now.Equal(now.Truncate(time.Second))
 	if now.IsZero() {
 		stamp, now = undatedVolume, time.Now()
 	}
-	prefix := fmt.Sprintf("vol-%s-%s", stamp, hex.EncodeToString(sum[:4]))
-	candidate := filepath.Join(dir, prefix+".xyze")
-	if _, err := os.Lstat(candidate); os.IsNotExist(err) {
-		return candidate
+	name := filepath.Join(dir, fmt.Sprintf("vol-%s-%s", stamp, hex.EncodeToString(sum[:4])))
+	free := func(path string) bool { _, err := os.Lstat(path); return os.IsNotExist(err) }
+	if whole && free(name+".xyze") {
+		return name + ".xyze"
 	}
-	return filepath.Join(dir, fmt.Sprintf("%s-%09d.xyze", prefix, now.UTC().UnixNano()%1_000_000_000))
+	name = fmt.Sprintf("%s-%09d", name, now.UnixNano()%1_000_000_000)
+	path := name + ".xyze"
+	for n := 2; !free(path); n++ {
+		path = fmt.Sprintf("%s-%d.xyze", name, n)
+	}
+	return path
 }
 
 // ingestResult: Blocked counts records skipped because they were forgotten

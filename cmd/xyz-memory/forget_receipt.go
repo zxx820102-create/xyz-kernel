@@ -47,11 +47,12 @@ func receiptTag(key [32]byte, purpose, input string) string {
 // depends on the ID alone, not on which volume file the record turns up in.
 type forgottenSet struct {
 	idKey, legacyKey []byte
-	ids, digests     map[string]bool // check values of IDs, and of the digests an old plaintext log kept
+	ids, digests     map[string]string // check value -> time of the receipt; of IDs, and of the digests an old plaintext log kept
 	// tagged: some receipt has a saidTag. plainUntil is the time of the last one
 	// that has none and may need one, a day later for clocks that disagree.
 	tagged     bool
 	plainUntil string
+	named      map[string]bool // check values of the IDs that have a saidTag beside them
 	elsewhere  []*forgottenSet // what came with backups of other computers, see receipt_moved.go
 }
 
@@ -90,15 +91,18 @@ func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
 }
 
 func newReceiptSet(idKey, legacyKey []byte, rows []forgetReceipt) *forgottenSet {
-	s := &forgottenSet{idKey: idKey, legacyKey: legacyKey, ids: map[string]bool{}, digests: map[string]bool{}}
+	s := &forgottenSet{idKey: idKey, legacyKey: legacyKey, ids: map[string]string{}, digests: map[string]string{}, named: map[string]bool{}}
 	for i, r := range rows {
 		if r.IDMAC != "" {
-			s.ids[r.IDMAC] = true
+			s.ids[r.IDMAC] = r.Time
 		} else {
-			s.digests[r.LegacyMAC] = true
+			s.digests[r.LegacyMAC] = r.Time
 		}
 		paired := (i > 0 && rows[i-1].Time == r.Time) || (i+1 < len(rows) && rows[i+1].Time == r.Time)
 		s.tagged = s.tagged || paired
+		if i+1 < len(rows) && rows[i+1].Time == r.Time {
+			s.named[r.IDMAC+r.LegacyMAC] = true
+		}
 		if at, err := time.Parse(time.RFC3339Nano, r.Time); err == nil && !paired && !strings.HasSuffix(r.Time, untraceable) {
 			s.plainUntil = max(s.plainUntil, at.UTC().AddDate(0, 0, 1).Format(timeLayout))
 		}

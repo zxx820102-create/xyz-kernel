@@ -49,7 +49,8 @@ func (m movedReceipts) encode(at string) []forgetReceipt {
 
 // takeReceipts notes in dir what was forgotten in the vault at from, and in
 // those it had taken over itself. It reports whether that vault had forgotten
-// anything. A later backup of the same computer replaces the earlier rows.
+// anything. Backups come in any order, so the rows of one computer add up; when
+// a note was saved again since is seen from its own time, see refuses.
 func takeReceipts(dir string, key [32]byte, from string, old [32]byte) (bool, error) {
 	theirs, err := readForgetReceipts(from, old)
 	if err != nil || len(theirs) == 0 {
@@ -63,14 +64,58 @@ func takeReceipts(dir string, key [32]byte, from string, old [32]byte) (bool, er
 	}
 	return len(bring) > 0, editReceipts(dir, key, func(rows []forgetReceipt) []forgetReceipt {
 		out, before := splitMoved(rows)
-		at := strings.TrimSuffix(time.Now().UTC().Format(time.RFC3339Nano), "Z") + movedMark
-		for _, m := range append(slices.DeleteFunc(before, func(m movedReceipts) bool {
-			return slices.ContainsFunc(bring, func(b movedReceipts) bool { return b.idKey == m.idKey })
-		}), bring...) {
-			out = append(out, m.encode(at)...)
+		for _, b := range bring {
+			i := slices.IndexFunc(before, func(m movedReceipts) bool { return m.idKey == b.idKey })
+			if i < 0 {
+				before = append(before, b)
+				continue
+			}
+			before[i].rows = joinReceipts(before[i].rows, b.rows)
 		}
-		return out
+		return append(out, encodeMoved(before)...)
 	})
+}
+
+func encodeMoved(all []movedReceipts) (out []forgetReceipt) {
+	at := strings.TrimSuffix(time.Now().UTC().Format(time.RFC3339Nano), "Z") + movedMark
+	for _, m := range all {
+		out = append(out, m.encode(at)...)
+	}
+	return out
+}
+
+// receiptUnits: the row of an ID and, with the same time, the one of its saidTag.
+func receiptUnits(rows []forgetReceipt) (out [][]forgetReceipt) {
+	for i, r := range rows {
+		if i > 0 && rows[i-1].Time == r.Time {
+			out[len(out)-1] = append(out[len(out)-1], r)
+		} else {
+			out = append(out, []forgetReceipt{r})
+		}
+	}
+	return out
+}
+
+func (r forgetReceipt) at() time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, r.Time)
+	return t
+}
+
+// joinReceipts keeps one unit for each ID: the later, and of the same time the
+// one that has the saidTag.
+func joinReceipts(a, b []forgetReceipt) []forgetReceipt {
+	units, index := [][]forgetReceipt{}, map[string]int{}
+	for _, u := range append(receiptUnits(a), receiptUnits(b)...) {
+		name := u[0].IDMAC + u[0].LegacyMAC
+		i, seen := index[name]
+		if !seen {
+			index[name] = len(units)
+			units = append(units, u)
+		} else if had := units[i]; u[0].at().After(had[0].at()) || (u[0].Time == had[0].Time && len(u) > len(had)) {
+			units[i] = u
+		}
+	}
+	return slices.Concat(units...)
 }
 
 func (m movedReceipts) set() *forgottenSet {

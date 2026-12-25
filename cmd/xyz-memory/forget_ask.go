@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	stdhash "hash"
 	"slices"
+	"time"
 )
 
 // forgetAsker answers "was this forgotten?" for many records in a row; nobody
@@ -39,31 +40,66 @@ func (s *forgottenSet) hider() *forgetAsker {
 
 // has: forgotten under this ID (or name, see saidTag).
 func (a *forgetAsker) has(id string) bool {
-	if a.set == nil {
-		return false
-	}
-	if slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool { return o.has(id) }) {
-		return true
-	}
-	if tagIn(a.set.ids, a.byID, []byte(id)) {
-		return true
-	}
-	if len(a.set.digests) == 0 {
-		return false
-	}
-	var in [2 * sha256.Size]byte
-	sum := sha256.Sum256([]byte(id))
-	hex.Encode(in[:], sum[:])
-	return tagIn(a.set.digests, a.byDigest, in[:])
+	at, _ := a.when(id)
+	return at != "" || slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool { return o.has(id) })
 }
 
-func tagIn(tags map[string]bool, mac stdhash.Hash, input []byte) bool {
+// when is the time of the receipt for this ID or name; "" without one. named:
+// it also says which message it was.
+func (a *forgetAsker) when(id string) (at string, named bool) {
+	if a.set == nil {
+		return "", false
+	}
+	mac := tagOf(a.byID, []byte(id))
+	if at := a.set.ids[mac]; at != "" || len(a.set.digests) == 0 {
+		return at, a.set.named[mac]
+	}
+	sum := sha256.Sum256([]byte(id))
+	mac = tagOf(a.byDigest, []byte(hex.EncodeToString(sum[:])))
+	return a.set.digests[mac], a.set.named[mac]
+}
+
+func tagOf(mac stdhash.Hash, input []byte) string {
 	var tag [2 * sha256.Size]byte
 	var sum [sha256.Size]byte
 	mac.Reset()
 	mac.Write(input)
 	hex.Encode(tag[:], mac.Sum(sum[:0]))
-	return tags[string(tag[:])]
+	return string(tag[:])
+}
+
+// message is when for a record: by what it says of itself, else by its ID.
+// another: its ID was forgotten, but as the ID of a different message, see apart.
+func (a *forgetAsker) message(r record) (at string, another bool) {
+	at, named := a.when(r["id"])
+	if tag := saidTag(r); tag != "" && a.set != nil && a.set.tagged {
+		if said, _ := a.when(tag); said != "" || named {
+			return said, at != "" && said == ""
+		}
+	}
+	return at, false
+}
+
+// refuses is for what a backup brings, saved there at the given time: forgotten
+// on another computer whose receipt is here, and not taken up again since. Only
+// a note can be: saying a chat message again makes a note of it.
+func (a *forgetAsker) refuses(r record, saved time.Time) bool {
+	return slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool {
+		at, _ := o.message(r)
+		return at != "" && (r["role"] != "note" || !saved.After(forgetReceipt{Time: at}.at()))
+	})
+}
+
+// mayMiss: r is a chat message that some receipt may mean without saying so:
+// one of the two does not tell which message it is about.
+func (a *forgetAsker) mayMiss(r record) bool {
+	if r["role"] == "note" || a.set == nil {
+		return false
+	}
+	if undated(r) && a.set.tagged || a.untraced(r) {
+		return true
+	}
+	return slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool { return o.mayMiss(r) })
 }
 
 // said: forgotten under any ID, by what the message says of itself.

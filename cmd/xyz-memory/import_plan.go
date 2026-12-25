@@ -11,13 +11,16 @@ type ingestPlan struct {
 	changed  map[string]bool       // short IDs that a change names, stored or coming in
 	fresh    []record
 	known    map[string]bool // IDs in fresh that are not a new record for the person
+	// Only for a backup: what it brings that was forgotten on another computer,
+	// and what cannot be told.
+	refused, doubtful func(r record) bool
 }
 
 // planIngest decides which incoming records are new, which only add a time,
 // title or conversation to a stored one (the merged record is what is written),
 // and which are skipped. It fills the counters in res.
 func planIngest(snap *vaultSnapshot, incoming []record, how ingestHow, res *ingestResult) (*ingestPlan, error) {
-	forgot := snap.forgotten.asker()
+	all, forgot := snap.forgotten.asker(), snap.forgotten.asker()
 	if how.byHand || how.from != nil { // the person's own doing, not what an old file happens to hold
 		forgot = snap.forgotten.hider()
 	}
@@ -26,8 +29,11 @@ func planIngest(snap *vaultSnapshot, incoming []record, how ingestHow, res *inge
 			return nil, errFormat
 		}
 	}
+	incoming = how.apart(snap, incoming)
 	p := &ingestPlan{recogniser: recognise(snap, incoming, forgot, how.seats), res: res, existing: maps.Clone(snap.byID),
-		firstOf: map[messageKey]string{}, changed: maps.Clone(snap.named), known: map[string]bool{}}
+		firstOf: map[messageKey]string{}, changed: maps.Clone(snap.named), known: map[string]bool{},
+		refused:  func(r record) bool { return how.from != nil && all.refuses(how.original(r), how.savedAt(r["id"])) },
+		doubtful: func(r record) bool { return how.from != nil && all.mayMiss(r) }}
 	res.Unsure = p.unsure
 	nameUpdates(p.changed, incoming)
 	for _, r := range incoming {
@@ -36,7 +42,7 @@ func planIngest(snap *vaultSnapshot, incoming []record, how ingestHow, res *inge
 			res.Skipped++
 			continue
 		}
-		forgotten := p.forgot.has(id)
+		forgotten := p.forgot.has(id) && !snap.holds(id) // elsewhere, but still here
 		if p.gone[id] || (forgotten && !how.byHand) {
 			res.Skipped++
 			res.Blocked++
@@ -121,6 +127,16 @@ func (p *ingestPlan) add(own record) error {
 			p.keepNamed(own, p.existing[first])
 			return nil
 		}
+	}
+	if p.refused(r) {
+		p.res.Skipped++
+		p.res.Blocked++
+		return nil
+	}
+	if p.doubtful(r) {
+		p.res.Unsure++
+	}
+	if key, ok := r.messageKey(); ok {
 		p.firstOf[key] = r["id"]
 	}
 	p.existing[r["id"]] = r

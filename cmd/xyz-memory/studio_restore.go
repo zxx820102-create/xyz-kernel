@@ -49,7 +49,7 @@ func restoreInto(dir string, key [32]byte, file, shareA, shareB string) (res res
 		return res, err
 	}
 	res.sameKey = old == key
-	if res.ingestResult, err = ingest(dir, key, snap.records(), ingestHow{from: snap}); err != nil {
+	if res.ingestResult, err = ingest(dir, key, snap.records(), ingestHow{from: snap, was: map[string]record{}}); err != nil {
 		return res, err
 	}
 	forgot, err := takeReceipts(dir, key, from, old)

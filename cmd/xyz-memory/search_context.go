@@ -3,6 +3,7 @@ package main
 import (
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -14,7 +15,7 @@ import (
 // vol-20261220T182336Z-<hash>.xyze, i.e. when it entered the vault. alpha.2/3
 // volumes (vol-0001.xyze) have no time at all; they are reported as such, never
 // given a guessed one.
-var volTimeRe = regexp.MustCompile("^vol-(\\d{8}T\\d{6}Z)-")
+var volTimeRe = regexp.MustCompile("^vol-(\\d{8}T\\d{6}Z)-(?:[0-9a-f]{8}-(\\d{9})[.-])?")
 
 func volumeTime(base string) (time.Time, bool) {
 	m := volTimeRe.FindStringSubmatch(base)
@@ -22,7 +23,8 @@ func volumeTime(base string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	t, err := time.Parse("20060102T150405Z", m[1])
-	return t, err == nil
+	nanos, _ := strconv.Atoi(m[2]) // names from before had whole seconds only
+	return t.Add(time.Duration(nanos)), err == nil
 }
 
 // timeOf is the time the record was written when it says so, else the sealing
