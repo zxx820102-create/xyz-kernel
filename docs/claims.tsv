@@ -114,3 +114,10 @@ nanosecond	cmd/xyz-hyper/multispectrum.go:39	-	无出处·待维护者定措辞	
 20000	cmd/xyz-memory/records.go:17	-	常量·非主张	maxRecords = 20000
 10048	cmd/xyz-memory/cmd_quote.go:36	TestExplicitPortBusyRefuses	有出处	return errors.As(err, &en) && en == 10048
 65001	cmd/xyz-memory/launcher_icon.go:39	代码常量，定义处自证	常量·非主张	chcp 65001 >nul
+
+3000	cmd/xyz-memory/long_notes.go:13	代码常量，定义处自证	常量·非主张	splitOver = 3000 // characters; a shorter file stays one entry
+1500	cmd/xyz-memory/long_notes.go:14	代码常量，定义处自证	常量·非主张	partAim   = 1500 // a part is closed at the next break once it is this long
+3000	cmd/xyz-memory/long_notes.go:16	代码常量，定义处自证	常量·非主张	partMax   = 3000 // a paragraph longer than this is cut at the end of a sentence
+1200	cmd/xyz-memory/mcp_read.go:16	代码常量，定义处自证	常量·非主张	mcpEntryWhole  = 1200 // an entry up to this long is given whole in a search
+6000	cmd/xyz-memory/mcp_read.go:18	代码常量，定义处自证	常量·非主张	mcpReadPerCall = 6000
+6000	cmd/xyz-memory/mcp_read.go:23	代码常量，定义处自证	常量·非主张	const mcpReadDescription = "Read in full an entry that a search in this conversation showed as PART, by its id. At most 6000 characters at a time; pass offset t

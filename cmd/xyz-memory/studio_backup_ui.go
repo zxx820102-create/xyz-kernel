@@ -1,0 +1,97 @@
+package main
+
+// Backing up and bringing a backup in. Candidate wording (候选措辞).
+const studioBackupRows = `<div class="sub" id="tBackupNote">钥匙和记忆要分开备份，两样都有才找得回来：</div>
+    <div class="row"><button class="primary" id="backupFileBtn">存一份记忆备份（下载一个文件）</button></div>
+    <div class="msg" id="backupMsg" role="status" aria-live="polite"></div>
+    <div class="list" id="sharesOut"></div>
+    <div class="row">
+      <input type="text" id="shA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
+      <input type="text" id="shB" aria-label="恢复份额 B" placeholder="份额 B (如 2-...)" />
+      <button class="soft" id="verifySharesBtn">验证能否恢复钥匙</button>
+      <button class="soft" id="restoreBtn">用这两份打开一个备份，合进这里</button>
+      <input type="file" id="restoreFile" accept=".zip" hidden />
+    </div>
+    <div class="sub" id="tRestoreNote">换了新电脑，或想把另一台电脑的记忆合过来：在上面填那台电脑抄下的任意两份，再选它的备份文件。只会加进来，这里原有的不动。</div>
+    <div class="msg" id="keyWizMsg" style="white-space:pre-wrap"></div>
+`
+
+const studioScriptBackup = `const BACKUP = {
+  zh: {
+    btn: '备份', never: '备份（还没备份过）', last: d => '备份（上次 ' + d + '）',
+    file: '存一份记忆备份（下载一个文件）', note: '钥匙和记忆要分开备份，两样都有才找得回来：',
+    done: (n, cmd) => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。\n换新电脑时：打开这个程序，点「备份」，填任意两张纸上的整行，再选这个文件，就都回来了。\n会用终端、又想沿用原来那把钥匙的，先别打开程序，运行（程序不叫 xyz-memory 的，换成它的完整位置）：\n' + cmd,
+    fail: '没备份成：',
+    restore: '用这两份打开一个备份，合进这里',
+    restoreNote: '换了新电脑，或想把另一台电脑的记忆合过来：在上面填那台电脑抄下的任意两份，再选它的备份文件。只会加进来，这里原有的不动。',
+    needShares: '先在上面填两份恢复份额，再选备份文件。', working: '正在打开备份…',
+    restored: j => '合进来了 ' + j.added + ' 条，本来就有的 ' + j.skipped + ' 条没有重复存。' +
+      (j.forgotten_here ? '有 ' + j.forgotten_here + ' 条是你在这里忘掉过的，没有带回来。' : '') +
+      (j.same_key ? '' : '\n这台电脑用的是另一把钥匙：请点「生成 3 份恢复份额」，给这把钥匙也抄一套，旧的那套打不开这里。\n那台电脑上忘掉过的不会过来；但以后在这里重新导入那时的聊天导出，它们可能会再出现，看到就再忘一次。'),
+    restoreFail: '没合进来：'
+  },
+  en: {
+    btn: 'Back up', never: 'Back up (never done yet)', last: d => 'Back up (last ' + d + ')',
+    file: 'Save a copy of my memory (downloads one file)', note: 'Back up the key and the memory separately; you need both to get everything back:',
+    done: (n, cmd) => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.\nOn a new computer: open this program, press "Back up", fill in the full lines from any two sheets and pick this file; everything comes back.\nIf you use a terminal and want to keep the same key, do not open the program first and run this (if the program has another name, use its full path):\n' + cmd,
+    fail: 'Not backed up: ',
+    restore: 'Open a backup with these two and add it here',
+    restoreNote: 'On a new computer, or to bring in the memories of another one: fill in any two shares written down for that computer above, then pick its backup file. It only adds; what is here stays as it is.',
+    needShares: 'First fill in two recovery shares above, then pick the backup file.', working: 'Opening the backup…',
+    restored: j => 'Added ' + j.added + '; ' + j.skipped + ' were here already and were not stored twice.' +
+      (j.forgotten_here ? ' ' + j.forgotten_here + ' had been forgotten here and were left out.' : '') +
+      (j.same_key ? '' : '\nThis computer has a key of its own: press "Generate 3 Shares" and write down a set for it too; the old set does not open this one.\nWhat was forgotten on the other computer does not come over, but importing an old chat export here later may bring it back; if you see it, forget it again.'),
+    restoreFail: 'Nothing was added: '
+  }
+};
+const B = () => BACKUP[lang];
+let backup = null; // the day of the last backup, '' for never, null while unknown
+function renderBackup() {
+  $('backupBtn').textContent = backup === null ? B().btn : backup ? B().last(backup) : B().never;
+  $('backupFileBtn').textContent = B().file;
+  $('tBackupNote').textContent = B().note;
+  $('restoreBtn').textContent = B().restore;
+  $('tRestoreNote').textContent = B().restoreNote;
+}
+async function askBackup() {
+  try { const r = await fetch('/api/backup'); if (r.ok) backup = (await r.json()).last; } catch (_) {}
+  // The notice is there because this could be the only copy. Once there is a backup it stays to read, but no longer stands in the way.
+  if (backup) { betaAck = true; $('betaAckBtn').hidden = true; }
+  renderBackup();
+}
+$('backupBtn').onclick = () => { const c = $('keyWizCard'); c.hidden = false; c.style.display = 'block'; c.scrollIntoView({ block: 'start' }); };
+$('backupFileBtn').onclick = async () => {
+  $('backupFileBtn').disabled = true;
+  try {
+    const r = await fetch('/api/backup', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+    if (!r.ok) throw new Error(await r.text());
+    const name = (r.headers.get('Content-Disposition').match(/filename="([^"]+)"/) || [])[1] || 'xyz-memory-backup.zip';
+    let cmd = decodeURIComponent(r.headers.get('X-Restore-Command'));
+    if (lang === 'zh') cmd = cmd.replace('BACKUP_FILE', '备份文件').replace('SHEET_A', '第一张').replace('SHEET_B', '第二张');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+    $('backupMsg').textContent = B().done(name, cmd);
+    askBackup();
+  } catch (e) { $('backupMsg').textContent = B().fail + e.message; }
+  finally { $('backupFileBtn').disabled = false; }
+};
+$('restoreBtn').onclick = () => {
+  if (!$('shA').value.trim() || !$('shB').value.trim()) { $('keyWizMsg').textContent = B().needShares; $('shA').focus(); return; }
+  $('restoreFile').click();
+};
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  $('keyWizMsg').textContent = B().working; $('restoreBtn').disabled = true;
+  try {
+    const r = await fetch('/api/restore', { method: 'POST', body: f, headers: {
+      'Content-Type': 'application/zip', 'X-Share-A': encodeURIComponent($('shA').value), 'X-Share-B': encodeURIComponent($('shB').value) } });
+    if (!r.ok) throw new Error(await r.text());
+    $('keyWizMsg').textContent = B().restored(await r.json());
+    $('shA').value = $('shB').value = '';
+    doSearch();
+  } catch (e) { $('keyWizMsg').textContent = B().restoreFail + e.message; }
+  finally { $('restoreBtn').disabled = false; }
+};
+
+`

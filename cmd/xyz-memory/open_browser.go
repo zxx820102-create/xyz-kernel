@@ -4,6 +4,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // openBrowserFn is overridden in unit tests to verify auto-open behavior without spawning a browser.
@@ -28,5 +29,19 @@ func launchLocalBrowser(url string) error {
 	if err != nil {
 		return err
 	}
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	// The opener ends at once, and says whether it found a browser. One that runs
+	// on is the browser itself.
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(browserWait):
+		return nil
+	}
 }
+
+const browserWait = time.Second // the page waits this long at most: serving starts right after

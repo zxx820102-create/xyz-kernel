@@ -8,12 +8,21 @@ import (
 	"time"
 )
 
+const lastBackupFile = ".xyz-last-backup" // the day of the last backup made on the page
+
 // handleStudioBackup hands the page one file with every volume and receipt, the
 // same suitcase the command line packs: sealed, checked against its hashes, and
 // without the key. The line that opens it on a new computer comes along in a
 // header; the capital words are for the person to fill in.
 func handleStudioBackup(dir string, key [32]byte, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			if requireStudioAuth(w, r, http.MethodGet, token) {
+				last, _ := os.ReadFile(filepath.Join(dir, lastBackupFile))
+				writeStudioJSON(w, map[string]string{"last": string(last)})
+			}
+			return
+		}
 		if !requireStudioAuth(w, r, http.MethodPost, token) || !studioSameOriginJSON(w, r) {
 			return
 		}
@@ -33,6 +42,8 @@ func handleStudioBackup(dir string, key [32]byte, token string) http.HandlerFunc
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 		w.Header().Set("X-Restore-Command", url.PathEscape(restoreCommand(dir)))
 		http.ServeFile(w, r, file)
+		// Only a reminder: the page asks for a backup until there is one.
+		_ = writePrivateBytes(filepath.Join(dir, lastBackupFile), []byte(time.Now().In(searchLoc).Format(time.DateOnly)))
 	}
 }
 

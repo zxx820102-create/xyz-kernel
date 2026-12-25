@@ -101,6 +101,7 @@ func runSuitcase(o options, out io.Writer) error {
 	}
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false) // people read this
 	return enc.Encode(res)
 }
 

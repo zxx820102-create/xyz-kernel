@@ -53,7 +53,7 @@ func TestStudioTakesSeveralFilesAndOldEncodings(t *testing.T) {
 			t.Errorf("missing %q", s)
 		}
 	}
-	for _, k := range []string{"importing", "emptyFile", "aiCfgCopied", "aiCfgManual", "notOffice", "empty", "backup", "backupBtn", "backupNote", "aiCfgNext", "claudeCodeCopied"} {
+	for _, k := range []string{"importing", "emptyFile", "aiCfgCopied", "aiCfgManual", "notOffice", "empty", "aiCfgNext", "claudeCodeCopied"} {
 		for _, lang := range []string{"zh", "en"} {
 			i18nLine(t, lang, k)
 		}

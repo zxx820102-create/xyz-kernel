@@ -117,17 +117,7 @@ const studioMarkup = `<!doctype html>
       <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）</strong>
       <button class="primary" id="genSharesBtn">生成 3 份恢复份额</button>
     </div>
-    <div class="sub" id="tBackupNote">钥匙和记忆要分开备份，两样都有才找得回来：</div>
-    <div class="row"><button class="primary" id="backupFileBtn">存一份记忆备份（下载一个文件）</button></div>
-    <div class="msg" id="backupMsg" role="status" aria-live="polite"></div>
-    <div class="list" id="sharesOut"></div>
-    <div class="row">
-      <input type="text" id="shA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
-      <input type="text" id="shB" aria-label="恢复份额 B" placeholder="份额 B (如 2-...)" />
-      <button class="soft" id="verifySharesBtn">验证能否恢复钥匙</button>
-    </div>
-    <div class="msg" id="keyWizMsg" style="white-space:pre-wrap"></div>
-  </section>
+    ` + studioBackupRows + `  </section>
 
   ` + studioWaitingCard + `
   <section class="card">

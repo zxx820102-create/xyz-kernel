@@ -1,9 +1,9 @@
 package main
 
 // studioScript is the Studio page script, assembled from studioScriptI18N (strings, language, state helpers),
-// studioScriptUpdates (sentences to keep, studio_updates_ui.go), studioScriptImport (files and notes) and
+// studioScriptUpdates (sentences to keep, studio_updates_ui.go), studioScriptBackup, studioScriptImport (files and notes) and
 // studioScriptLogic (rendering and actions, studio_ui_script_logic.go).
-const studioScript = studioScriptI18N + studioScriptUpdates + studioScriptImport + studioScriptLogic
+const studioScript = studioScriptI18N + studioScriptUpdates + studioScriptBackup + studioScriptImport + studioScriptLogic
 
 // 候选措辞：本次新增或改过的页面用字（hits、stats、shown、tooBig、dateNote，
 // 以及导入后「补上了时间或标题」的提示）都待项目负责人定。
@@ -45,11 +45,6 @@ const I18N = {
     aiCfgNext: '接下来，Claude 桌面版这样贴：\n1. 打开 Claude 桌面版的「设置 → 开发者（Developer）→ 编辑配置（Edit Config）」。\n2. 先把那个文件复制一份留着，再打开它，把上面这段贴进去保存。里面已经有 mcpServers 的，只加 "xyz-memory" 那一段。\n3. 退出 Claude 桌面版再打开，对它说「搜一下我的记忆」。\nCursor 等别的工具，贴进它们自己的 MCP 配置文件，步骤一样。',
     aiCfgCopied: '已复制。',
     aiCfgManual: '没能自动复制，请手动全选上面这段复制。',
-    backup: '备份',
-    backupBtn: '存一份记忆备份（下载一个文件）',
-    backupNote: '钥匙和记忆要分开备份，两样都有才找得回来：',
-    backupDone: (n, cmd) => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。\n换新电脑时：装好程序先别打开，在终端运行下面这一行，把「备份文件」换成它的位置，「第一张」「第二张」换成任意两张纸上的整行（提示找不到 xyz-memory 时，换成程序的完整位置，macOS 双击包里是 XYZ.app/Contents/MacOS/xyz-memory）：\n' + cmd,
-    backupFail: '没备份成：',
     who: { user: '我', assistant: 'AI', note: '笔记' },
     claudeCodeCopied: '已复制。粘贴到你自己的终端，按回车，再新开一个 Claude Code 窗口，对它说「搜一下我的记忆」。',
     claudeCodeManual: '没能自动复制，请手动选中上面这一行复制，粘贴到你自己的终端。',
@@ -137,13 +132,13 @@ const I18N = {
     stats: (v, t) => '库里共 ' + t + ' 条',
     hits: n => '命中 ' + n + ' 条。',
     // 候选措辞，待项目负责人定：hiddenCopy、receiptsUnreadable 两句（中英各一）。
-    hiddenCopy: names => '旧卷 ' + names + ' 里还留着已忘记的内容，不显示。要清掉，请在终端运行 forget：这会永久删除、没法撤销；想找回这句，请在笔记框里亲手再写一遍。',
+    hiddenCopy: names => '旧卷 ' + names + ' 里还留着已忘记的内容，不显示。要彻底清掉：在终端运行一次 xyz-memory search 加上那句里的一个词，它会给出整条 forget 命令，照着运行；这会永久删除、没法撤销；想找回这句，请在笔记框里亲手再写一遍。',
     receiptsUnreadable: '删除回执（forget-receipts.xyze）读不出来，没能核对有没有已忘记的内容。',
     noReceiptNote: '\n\n不留回执的提醒：没有回执，库就认不出这条。以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，而且不会有提示。',
     resaved: '这句之前忘掉过，现在按你的意思重新记下。',
     blockedForgotten: n => n + ' 条之前忘掉过，这次拖进来的没有带回；想记回哪一句，请在笔记框里亲手写一遍。',
     sel: n => '已勾选 ' + n + ' 条',
-    // 候选措辞：importing、notOffice、savedCopy、backup 开头的几句（中英各一）。
+    // 候选措辞：importing、notOffice、savedCopy 几句（中英各一）。
     importing: '正在存…',
     emptyFile: '这个文件是空的，没有东西可存。',
     unsureForgotten: n => '有 ' + n + ' 条没能和以前的删除记录全部核对完；看到忘掉过的，请再忘一次。',
@@ -187,11 +182,6 @@ const I18N = {
     aiCfgNext: 'Next, for Claude Desktop:\n1. Open Settings, Developer, Edit Config in Claude Desktop.\n2. Keep a copy of that file, then open it, paste the text above and save. If it already has mcpServers, add only the "xyz-memory" part.\n3. Quit and reopen Claude Desktop and say "search my memory".\nFor Cursor and other tools, paste it into their own MCP config file in the same way.',
     aiCfgCopied: 'Copied.',
     aiCfgManual: 'Could not copy by itself: select all of the text above and copy it.',
-    backup: 'Back up',
-    backupBtn: 'Save a copy of my memory (downloads one file)',
-    backupNote: 'Back up the key and the memory separately; you need both to get everything back:',
-    backupDone: (n, cmd) => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.\nOn a new computer: install the program but do not open it yet, and run the line below in a terminal, with BACKUP_FILE replaced by where the file is and SHEET_A and SHEET_B by the full lines from any two sheets (if xyz-memory is not found, use the full path of the program; in the macOS bundle it is XYZ.app/Contents/MacOS/xyz-memory):\n' + cmd,
-    backupFail: 'Not backed up: ',
     who: { user: 'me', assistant: 'AI', note: 'note' },
     claudeCodeCopied: 'Copied. Paste it into your own terminal, press Enter, then open a new Claude Code window and say "search my memory".',
     claudeCodeManual: 'Could not copy by itself: select the line above, copy it and paste it into your own terminal.',
@@ -279,7 +269,7 @@ const I18N = {
     stats: (v, t) => t + ' items in the library',
     hits: n => n + ' matches.',
     // Candidate wording (待项目负责人定): hiddenCopy, receiptsUnreadable.
-    hiddenCopy: names => 'Old volume ' + names + ' still holds forgotten content; it is not shown. To clear it, run forget in a terminal: this deletes permanently and cannot be undone. To get the sentence back, write it again by hand in the note box.',
+    hiddenCopy: names => 'Old volume ' + names + ' still holds forgotten content; it is not shown. To clear it for good, run xyz-memory search with a word from it in a terminal; it prints the whole forget command to run. This deletes permanently and cannot be undone. To get the sentence back, write it again by hand in the note box.',
     receiptsUnreadable: 'The deletion receipt (forget-receipts.xyze) could not be read, so forgotten content was not checked.',
     noReceiptNote: '\n\nNo-receipt note: with no receipt the vault cannot recognise this memory. If an earlier copy of this volume (a backup or a folder copy) is put back later, it comes back, with no warning.',
     resaved: 'You had forgotten this one before; it is saved again now, as you asked.',
@@ -324,9 +314,7 @@ function applyLang() {
   $('tConnectAI').textContent = t.connectAITitle;
   $('copyAICfgBtn').textContent = t.copyAICfg;
   $('claudeCodeBtn').textContent = t.claudeCode;
-  $('backupBtn').textContent = t.backup;
-  $('backupFileBtn').textContent = t.backupBtn;
-  $('tBackupNote').textContent = t.backupNote;
+  renderBackup();
   $('tKeyTip').innerHTML = t.tip;
   $('keyWizBtn').textContent = t.keyWiz;
   $('tKeyWiz').textContent = t.keyWizTitle;

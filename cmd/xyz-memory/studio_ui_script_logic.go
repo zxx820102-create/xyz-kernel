@@ -1,7 +1,7 @@
 package main
 
 const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, text) {
-  if (!confirm(T().forgetAsk(brief(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `') + (noReceipt ? T().noReceiptNote : ''))) return;
+  if (!confirm(T().forgetAsk(brief160(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `') + (noReceipt ? T().noReceiptNote : ''))) return;
   button.disabled = true;
   try {
     const r = await fetch('/api/forget', {
@@ -243,28 +243,13 @@ async function traceCosmos() {
     body.append(meta, txt); el.append(body); out.appendChild(el);
   });
 }
-$('backupBtn').onclick = () => { const c = $('keyWizCard'); c.hidden = false; c.style.display = 'block'; c.scrollIntoView({ block: 'start' }); };
-$('backupFileBtn').onclick = async () => {
-  $('backupFileBtn').disabled = true;
-  try {
-    const r = await fetch('/api/backup', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
-    if (!r.ok) throw new Error(await r.text());
-    const name = (r.headers.get('Content-Disposition').match(/filename="([^"]+)"/) || [])[1] || 'xyz-memory-backup.zip';
-    let cmd = decodeURIComponent(r.headers.get('X-Restore-Command'));
-    if (lang === 'zh') cmd = cmd.replace('BACKUP_FILE', '备份文件').replace('SHEET_A', '第一张').replace('SHEET_B', '第二张');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
-    $('backupMsg').textContent = T().backupDone(name, cmd);
-  } catch (e) { $('backupMsg').textContent = T().backupFail + e.message; }
-  finally { $('backupFileBtn').disabled = false; }
-};
 $('keyWizBtn').onclick = () => { const c = $('keyWizCard'); c.style.display = c.style.display === 'none' ? 'block' : 'none'; };
 $('genSharesBtn').onclick = async () => {
   const r = await fetch('/api/key/split', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
   if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
   (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.tabIndex = 0; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
-  $('keyWizMsg').textContent = lang === 'zh' ? '这是钥匙的 3 份备份：钥匙丢了，任意 2 份能找回来，只有 1 份不行。\n' + d.guide_zh : 'These are 3 backup shares of your key: any 2 bring a lost key back; 1 alone cannot.\n' + d.guide_en;
+  $('keyWizMsg').textContent = lang === 'zh' ? '这是钥匙的 3 份备份：钥匙丢了，任意 2 份能找回来，只有 1 份不行。这一套 3 份要一起用，别和以前抄的混：不是同一套拼不回来。\n' + d.guide_zh : 'These are 3 backup shares of your key: any 2 bring a lost key back; 1 alone cannot. Use these 3 as a set; shares from different sets do not fit together.\n' + d.guide_en;
 };
 $('verifySharesBtn').onclick = async () => {
   const r = await fetch('/api/key/verify-recovery', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({share_a: $('shA').value, share_b: $('shB').value}) });
@@ -379,6 +364,7 @@ applyLang();
 askIcon();
 loadWaiting();
 askAI();
+askBackup();
 doSearch();
 initCosmos();
 </script>
