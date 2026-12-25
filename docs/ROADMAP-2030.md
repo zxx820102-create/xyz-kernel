@@ -5,11 +5,14 @@ A grounded, falsifiable, multi-year engineering roadmap toward a universal, love
 > **先说明**：这一页写的是长期想法，不是已发布的功能，也不是承诺；哪些做成了，以 [README](../README.zh-CN.md)、[CHANGELOG.md](../CHANGELOG.md) 和各自的测试为准。下面「第 1 阶段」里标 Completed 的，指的是代码已经合进仓库，不表示都已经有现成程序或经过外部审计。
 > This page holds longer-term ideas, not shipped features and not promises. What exists is whatever the README, the CHANGELOG and the tests say; "Completed" under Phase 1 means the code is merged, not that every part is in a ready-made program or has been externally audited.
 
+> **每一级凭什么算到了**：见 [LADDER.md](LADDER.md)。那一页是眼下的先后次序；这一页是更早写的功能设想，留作参考。
+> For what counts as reaching each stage, see [LADDER.md](LADDER.md); this page is an older list of feature ideas.
+
 ## Phase 1 (2026 Q4 — Completed: `v0.1.0` → `v1.0.0-alpha.3` Public Open-Source)
 - **Local Sovereign Memory (`xyz-memory`)**: Zero-flag `start` & `mcp`, auto multi-volume AES-256-GCM `.xyze` vaults with conflict-free sync naming, in-process cached BM25 bilingual recall, 2-of-3 GF(256) offline key recovery, and direct ChatGPT/Claude import.
 - **Zero-Dependency Universal Core**: Pure Go stdlib (`kernel/` + standalone `kernel/trispiral`, `kernel/gf256`, `kernel/chain`, `kernel/healing`) + zero-crate Rust + Python 3 + Browser JS `.xyz` v2.0 container parity.
 - **Nanosecond Storage & Security**: 16-shard WAL + zero-copy `mmap`, Predictive Hebbian Cache, AES-256-GCM Golden Encryption Boundary, X25519 PFS, Ed25519 UCAN, GF(256) RS FEC.
-- **Planetary Collaboration & Love Economy**: Commutative CRDT Spiral Merge, CALM `2f+1` BFT Consensus + Equivocation Fraud Proofs, Calibrated Love & Healing Index (LHI) K-Line, Quadratic Care Flow, Multi-Winner Bounty Escrow, 0%-Cut Humane Commons Exchange, E2EE Burn-After-Read/TTL Messaging, and Human+AI Exploration Guilds.
+- **Planetary Collaboration & Love Economy**: Commutative CRDT Spiral Merge, Calibrated Love & Healing Index (LHI) K-Line, Quadratic Care Flow, Multi-Winner Bounty Escrow, 0%-Cut Humane Commons Exchange, E2EE Burn-After-Read/TTL Messaging, and Human+AI Exploration Guilds.
 - **Engineering Discipline**: 3-OS real-machine CI (Ubuntu/macOS/Windows), 6 security fuzz targets, `govulncheck`, `doctor` 0-warning gate, `make evidence`, `make bench`, and automated multi-platform releases.
 
 ## Phase 2 (2027 — Real Global P2P Overlay & Warm Native Apps)

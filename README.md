@@ -94,7 +94,7 @@ The percentage only measures connectivity, not how much is understood or proven.
 
 ## Ideas for later
 
-Longer-term ideas (the three-spiral outline, the collaboration model, hardware and network plans) are in [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md). They are ideas, not promises; what works today is what the install steps and commands above describe.
+What we grow into, stage by stage, and what counts as getting there: [docs/LADDER.md](docs/LADDER.md). Longer-term ideas (the three-spiral outline, the collaboration model, hardware and network plans) are in [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md). They are ideas, not promises; what works today is what the install steps and commands above describe.
 
 ---
 

@@ -80,7 +80,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 ## 以后想做的事
 
-长期想法（三圈演进、协作方式、硬件与网络设想）写在 [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md)。那些是想法，不是承诺；今天能用的，以上面的安装和命令为准。
+从零点几到几万，每一级会长成什么、凭什么算到了：[docs/LADDER.md](docs/LADDER.md)。长期想法（三圈演进、协作方式、硬件与网络设想）写在 [docs/ROADMAP-2030.md](docs/ROADMAP-2030.md)。那些是想法，不是承诺；今天能用的，以上面的安装和命令为准。
 
 ---
 
