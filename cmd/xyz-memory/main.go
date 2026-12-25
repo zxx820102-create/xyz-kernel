@@ -361,11 +361,7 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		return initialize(o.key)
 	}
 	if o.command == "key-recover" {
-		if err := runKeyRecover(o); err != nil {
-			return err
-		}
-		_, err := io.WriteString(out, keyBackText(o.key))
-		return err
+		return runKeyRecover(o, out)
 	}
 	if handled, err := runNoKeyCommand(o, stdin, out); handled {
 		return err

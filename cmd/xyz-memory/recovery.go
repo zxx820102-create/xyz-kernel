@@ -144,7 +144,7 @@ func verifyKeyOpensVault(vaultDir string, key [32]byte) error {
 }
 
 // runKeyRecover never overwrites an existing key and writes only a verified key.
-func runKeyRecover(o options) error {
+func runKeyRecover(o options, out io.Writer) error {
 	if _, err := os.Lstat(o.key); !os.IsNotExist(err) {
 		return fmt.Errorf("%s 已经存在（或无法确认它不存在），不会覆盖。如果它是刚装好程序时生成的新钥匙，先把它改个名字，再运行一次这条命令。 / %s already exists (or cannot be checked); it will not be overwritten. If it is the new key made when you first opened the program here, rename it and run this again.", o.key, o.key)
 	}
@@ -159,7 +159,11 @@ func runKeyRecover(o options) error {
 	if err := verifyKeyOpensVault(vaultDir, key); err != nil {
 		return err
 	}
-	return writeRecoveredKey(o.key, key)
+	if err := writeRecoveredKey(o.key, key); err != nil {
+		return err
+	}
+	_, err = io.WriteString(out, keyBackText(o.key))
+	return err
 }
 
 // keyBackText (候选措辞): a bare start opens the default vault, so it is only
