@@ -42,6 +42,7 @@ const studioStyle = `<style>
   .list { display:grid; gap:0; }
   .item { display:flex; gap:10px; align-items:flex-start; padding:14px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; word-break:break-word; }
   .item-body { flex:1; min-width:0; }
+  #waitingList .item { border-top:none; padding:4px 0 0; }
   .text { white-space:pre-wrap; word-break:break-word; font-size:15px; }
   .text mark { background:#ffe58a; color:var(--ink); border-radius:3px; padding:0 1px; }
   .meta { font-size:13px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:2px; }
@@ -61,16 +62,17 @@ const studioStyle = `<style>
   .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fdf4e7; border:1px solid #ead4b7; border-radius:14px; padding:12px 16px; margin-top:18px; font-size:14px; color:#5e3f24; }
   .lost { position:sticky; top:8px; z-index:50; background:#7c2d12; color:#fff; border-color:#7c2d12; font-size:15px; margin-bottom:18px; }
   .fold { margin-top:22px; }
+  .fold.small { margin-top:6px; }
   .fold summary { cursor:pointer; font-size:14px; }
   .fold .text { margin:10px 0 0 16px; font-size:14px; color:var(--muted); }
 
   .set { border-top:1px solid var(--line); }
   .set:last-child { border-bottom:1px solid var(--line); }
-  .set summary { display:flex; justify-content:space-between; gap:12px; align-items:center; cursor:pointer; padding:16px 4px; list-style:none; }
-  .set summary::-webkit-details-marker { display:none; }
-  .set summary::after { content:"›"; color:var(--muted); font-size:20px; line-height:1; transition:transform .15s; }
-  .set[open] summary::after { transform:rotate(90deg); }
-  .set summary .sub { margin-left:auto; text-align:right; }
+  .set > summary { display:flex; justify-content:space-between; gap:12px; align-items:center; cursor:pointer; padding:16px 4px; list-style:none; }
+  .set > summary::-webkit-details-marker { display:none; }
+  .set > summary::after { content:"›"; color:var(--muted); font-size:20px; line-height:1; transition:transform .15s; }
+  .set[open] > summary::after { transform:rotate(90deg); }
+  .set > summary .sub { margin-left:auto; text-align:right; }
   .set .in { padding:0 4px 22px; }
   .set h3 { font-size:14px; margin:20px 0 2px; font-weight:600; }
   .set h3:first-child { margin-top:0; }

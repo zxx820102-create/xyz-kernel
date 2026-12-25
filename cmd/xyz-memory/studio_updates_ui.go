@@ -11,9 +11,9 @@ const studioWaitingCard = `<section class="card" id="waitingCard" aria-labelledb
 
 const studioScriptUpdates = `const UPDATES = {
   zh: {
-    title: n => 'AI 想请你记下 ' + n + ' 句',
+    title: n => n > 1 ? 'AI 想请你记下这句（后面还有 ' + (n - 1) + ' 句）' : 'AI 想请你记下这句',
     sub: '你点「存下」才会进你的记忆，点「不要」就删掉。字可以改。',
-    was: '它取代了这条（不对就取消勾选）：', maybe: '它是不是取代了下面哪条？是就勾上，以后搜到旧的会先看到新的。',
+    was: '它取代了这条（不对就取消勾选）：', maybe: '它是不是改了这条？是就勾上，以后搜到旧的会先看到新的。', others: '不是这条，看看别的',
     keep: '存下', no: '不要', cancel: '算了',
     kept: '记下了。以后搜到旧的那条，会先看到这一句。', keptNew: '记下了。',
     dropped: '好，没有存。',
@@ -27,9 +27,9 @@ const studioScriptUpdates = `const UPDATES = {
     again: s => ' 它原来取代的这条又算数了：「' + s + '」。'
   },
   en: {
-    title: n => 'Your AI asks you to keep ' + n + (n === 1 ? ' sentence' : ' sentences'),
+    title: n => 'Your AI asks you to keep this' + (n > 1 ? ' (' + (n - 1) + ' more after it)' : ''),
     sub: 'Nothing enters your memory until you press Keep. No deletes it. You can edit the words.',
-    was: 'It replaces this one (untick if wrong):', maybe: 'Does it replace one of these? Tick it, and a search that finds the old one will show the new one first.',
+    was: 'It replaces this one (untick if wrong):', maybe: 'Does it change this one? Tick it, and a search that finds the old one will show the new one first.', others: 'Not this one, show others',
     keep: 'Keep', no: 'No', cancel: 'Never mind',
     kept: 'Kept. A search that finds the old entry now shows this one first.', keptNew: 'Kept.',
     dropped: 'OK, not saved.',
@@ -89,13 +89,13 @@ function sentenceForm(draft, onKeep, noText, onNo) {
 
 function renderWaiting(force) {
   $('waitingCard').hidden = waiting.length === 0;
-  const now = waiting.map(p => p.id).join();
+  $('tWaiting').textContent = U().title(waiting.length);
+  $('tWaitingSub').textContent = U().sub;
+  const now = waiting.length ? waiting[0].id : '';
   if (now === waitingShown && !force) return; // keep what the person is typing
   waitingShown = now;
   renderState();
-  $('tWaiting').textContent = U().title(waiting.length);
-  $('tWaitingSub').textContent = U().sub;
-  $('waitingList').replaceChildren(...waiting.map(p => {
+  $('waitingList').replaceChildren(...waiting.slice(0, 1).map(p => { // one question at a time
     const el = document.createElement('div'); el.className = 'item';
     const body = document.createElement('div'); body.className = 'item-body';
     if (!drafts.has(p.id)) drafts.set(p.id, { text: p.text, ticked: new Set(p.replaces.map(m => m.id)) });
@@ -104,10 +104,21 @@ function renderWaiting(force) {
       (text, say) => decide({ action: 'save', id: p.id, text, replaces: [...ticked] }, p.id, ticked.size ? U().kept : U().keptNew, say),
       U().no, say => decide({ action: 'drop', id: p.id }, p.id, U().dropped, say));
     const old = p.replaces.length ? p.replaces : p.maybe || [];
-    if (old.length) form.area.after(line('sub', p.replaces.length ? U().was : U().maybe), ...old.map(m => tickOld(m, ticked)));
+    if (old.length) {
+      // Of what the program guesses, the first is nearly always the one; the others wait behind a line.
+      const sure = p.replaces.length || old.some(m => ticked.has(m.id)) ? old.length : 1;
+      form.area.after(line('sub', p.replaces.length ? U().was : U().maybe), ...old.slice(0, sure).map(m => tickOld(m, ticked)), ...moreOld(old.slice(sure), ticked));
+    }
     body.append(form.box); el.append(body);
     return el;
   }));
+}
+function moreOld(rest, ticked) {
+  if (!rest.length) return [];
+  const fold = document.createElement('details'); fold.className = 'fold small';
+  const head = document.createElement('summary'); head.textContent = U().others;
+  fold.append(head, ...rest.map(m => tickOld(m, ticked)));
+  return [fold];
 }
 function tickOld(m, ticked) {
   const label = document.createElement('label'); label.className = 'tick';

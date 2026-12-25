@@ -33,6 +33,9 @@ func TestFirstPageStaysQuiet(t *testing.T) {
 	if !strings.Contains(studioScript, "waiting.length || asked()) return null;") {
 		t.Error("the reminder talks into what the person is doing")
 	}
+	if !strings.Contains(studioScript, "waiting.slice(0, 1).map(p =>") {
+		t.Error("the AI's sentences must be asked about one at a time")
+	}
 	// An entry shows its words; what can be done with it opens on request.
 	entry := studioScript[strings.Index(studioScript, "function entry(m, q) {"):strings.Index(studioScript, "function fillActs(")]
 	if !strings.Contains(entry, "row.hidden = true;") || strings.Contains(entry, "forgetBtn") {
