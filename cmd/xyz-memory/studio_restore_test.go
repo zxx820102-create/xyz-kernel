@@ -103,13 +103,17 @@ func TestStudioRemindsOfTheLastBackup(t *testing.T) {
 		t.Fatal(got)
 	}
 	iconRequest(h, http.MethodPost, "/api/backup", "{}", nil)
-	if got := last(); !strings.Contains(got, `"last":"20`) {
+	if got := last(); !strings.Contains(got, `"last":"20`) || !strings.Contains(got, `"shares":""`) {
+		t.Fatalf("a backup without the key written down is only half of it: %s", got)
+	}
+	iconRequest(h, http.MethodPost, "/api/key/split", "", nil)
+	if got := last(); !strings.Contains(got, `"shares":"20`) {
 		t.Fatal(got)
 	}
 	if rec := iconRequest(h, http.MethodGet, "/api/backup", "", func(r *http.Request) { r.Header.Del("X-XYZ-Memory-Token") }); rec.Code != 401 {
 		t.Error("needs the token", rec.Code)
 	}
-	for _, s := range []string{"backup === null ? B().btn : backup ? B().last(backup) : B().never", "fetch('/api/restore', { method: 'POST', body: f,", "$('keyWizMsg').textContent = B().restored(await r.json());"} {
+	for _, s := range []string{"!backup ? B().never : sharesMade ? B().last(backup) : B().half", "fetch('/api/restore', { method: 'POST', body: f,", "$('keyWizMsg').textContent = B().restored(await r.json());"} {
 		if !strings.Contains(studioHTML, s) {
 			t.Errorf("missing %q", s)
 		}

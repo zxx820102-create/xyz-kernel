@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -60,13 +61,26 @@ func tryReuseRunningStudio(dir string, out io.Writer, autoOpen bool) bool {
 		_ = os.Remove(p)
 		return false
 	}
-	probe := (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/api/efficiency"}).String()
+	if s.Build != buildID() {
+		c, err := net.DialTimeout("tcp", u.Host, time.Second)
+		if err != nil {
+			_ = os.Remove(p)
+			return false
+		}
+		_ = c.Close()
+		// Opening it would show the person the version they have just replaced.
+		fmt.Fprintln(out, otherVersionOpen)
+		return false
+	}
+	// An address that answers without reading the vault: a big one takes seconds,
+	// and a second double-click must not open a second room meanwhile.
+	probe := (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/api/backup"}).String()
 	req, err := http.NewRequest(http.MethodGet, probe, nil)
 	if err != nil {
 		return false
 	}
 	req.Header.Set("X-XYZ-Memory-Token", s.Token)
-	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req) // a big vault takes a moment; a dead port refuses at once
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
 	if err != nil {
 		_ = os.Remove(p)
 		return false
@@ -76,13 +90,19 @@ func tryReuseRunningStudio(dir string, out io.Writer, autoOpen bool) bool {
 		_ = os.Remove(p)
 		return false
 	}
-	if s.Build != buildID() {
-		// Opening it would show the person the version they have just replaced.
-		fmt.Fprintln(out, otherVersionOpen)
-		return false
+	return announceStudio(out, s.URL, "XYZ 主权记忆室已在运行（复用现有实例）：%s\n", launcherReused, autoOpen) || !openedByAI()
+}
+
+// reuseJustStarted is for two double-clicks in the same moment: the usual port
+// is taken, by a room that has not written down yet that it is open.
+func reuseJustStarted(dir string, out io.Writer, autoOpen bool) bool {
+	for range 10 {
+		if _, err := os.Stat(filepath.Join(dir, studioSessionFile)); err == nil {
+			return tryReuseRunningStudio(dir, out, autoOpen)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
-	announceStudio(out, s.URL, "XYZ 主权记忆室已在运行（复用现有实例）：%s\n", launcherReused, autoOpen)
-	return true
+	return false
 }
 
 // otherVersionOpen is candidate wording (候选措辞).

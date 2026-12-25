@@ -48,8 +48,9 @@ type vaultSearchResult struct {
 	Total    int               `json:"total"`
 	BySource map[string]int    `json:"by_source"`
 	Matches  []vaultSearchItem `json:"matches"`
-	Matched  int               `json:"matched,omitempty"` // matches before the limit cut
-	Undated  int               `json:"undated,omitempty"` // matches left out of a date window: volume has no time
+	Matched  int               `json:"matched,omitempty"`  // matches before the limit cut
+	Undated  int               `json:"undated,omitempty"`  // matches left out of a date window: volume has no time
+	Repeated int               `json:"repeated,omitempty"` // entries that repeat a shown one, see twins.go
 	// Old volumes holding forgotten records (never shown), and whether the
 	// receipt could not be read, which skips the check.
 	Hidden             []hiddenVol `json:"hidden_volumes,omitempty"`

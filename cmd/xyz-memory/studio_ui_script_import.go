@@ -5,10 +5,13 @@ const studioScriptImport = `const MAX_IMPORT_MB = 64;
 async function importPayload(filename, content, b64, byHand) {
   if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
   $('msg').textContent = T().importing;
-  const r = await fetch('/api/import', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(b64 ? {filename, content_b64: b64} : {filename, content, by_hand: !!byHand})
-  });
+  let r;
+  try {
+    r = await fetch('/api/import', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(b64 ? {filename, content_b64: b64} : {filename, content, by_hand: !!byHand})
+    });
+  } catch (_) { lost(); $('msg').textContent = T().notSaved; return; }
   if (r.status === 415) { $('msg').textContent = T().notText; return; }
   if (r.status === 413) { $('msg').textContent = await r.text(); return; }
   if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }

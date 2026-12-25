@@ -1,8 +1,8 @@
 package main
 
 const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, text) {
-  if (!confirm(T().forgetAsk(brief160(text)) + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `') + (noReceipt ? T().noReceiptNote : ''))) return;
-  button.disabled = true;
+  if (!confirm(T().forgetAsk(brief160(passages.get(id) || text)) + (text.length > 160 ? T().allOfIt(text.length) : '') + (lang === 'zh' ? '` + forgetWarning + `' : '` + forgetWarningEN + `') + (noReceipt ? T().noReceiptNote : ''))) return;
+  button.disabled = true; button.textContent = T().forgetting; // a big vault takes seconds
   try {
     const r = await fetch('/api/forget', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -26,17 +26,34 @@ const studioScriptLogic = `async function forgetMemory(id, button, noReceipt, te
     const hits = (d.matches || []).filter(m => m.id === id || m.text === text).length;
     $('msg').textContent = T().forgotten(d.total, hits);
     if (j.retold) $('msg').textContent += j.retold.map(U().retold).join('');
-  } catch (e) { $('msg').textContent = e.message; }
-  finally { button.disabled = false; }
+    if (j.again) $('msg').textContent += j.again.map(U().again).join('');
+    if ($('q').value.trim() && lastMatched) $('msg').textContent += T().stillFound($('q').value.trim(), lastMatched);
+  } catch (e) { lost(); $('msg').textContent = T().notDone; }
+  finally { button.disabled = false; button.textContent = T().forgetBtn; }
+}
+
+// The program behind the page is gone (its window was closed). Nothing on the
+// page works any more, and what is typed here is only here.
+function lost() { $('lostBar').textContent = T().lost; $('lostBar').hidden = false; }
+const passages = new Map(); // entry id -> the part of it a search shows
+let lastMatched = 0;
+// What to ask about before forgetting is the sentence that was searched for, not
+// whatever the entry starts with.
+function aroundHit(spans) {
+  const hit = spans.findIndex(s => s.h);
+  if (hit < 0) return spans.map(s => s.t).join('');
+  const before = spans.slice(0, hit).map(s => s.t).join('');
+  return (before.length > 40 ? '…' + before.slice(-40) : before) + spans.slice(hit).map(s => s.t).join('');
 }
 
 async function doSearch() {
   const version = forgetVersion;
-  let url = '/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc) + '&context=' + encodeURIComponent($('ctxSel').value);
+  let url = '/api/search?q=' + encodeURIComponent($('q').value) + '&source=' + encodeURIComponent(activeSrc) + '&context=' + encodeURIComponent($('q').value.trim() ? $('ctxSel').value : 60);
   if ($('dateFrom').value) url += '&from=' + encodeURIComponent($('dateFrom').value);
   if ($('dateTo').value) url += '&to=' + encodeURIComponent($('dateTo').value);
   if (aroundId) url = '/api/search?context=' + encodeURIComponent($('ctxSel').value) + '&around=' + encodeURIComponent(aroundId) + '&k=5';
-  const r = await fetch(url);
+  let r;
+  try { r = await fetch(url); } catch (_) { lost(); return; }
   const note = $('searchNote');
   if (!r.ok) {
     if (aroundId) { aroundId = ''; return doSearch(); }
@@ -60,6 +77,7 @@ async function doSearch() {
   }
   $('stats').textContent = T().stats(d.volumes, d.total) +
     (d.receipts_unreadable ? ' · ' + T().receiptsUnreadable : '') +
+    (d.repeated ? T().repeated(d.repeated) : '') +
     (d.hidden_volumes ? ' · ' + T().hiddenCopy(d.hidden_volumes.map(h => h.volume).join(', ')) : '');
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
@@ -71,7 +89,7 @@ async function doSearch() {
     b.onclick = () => { activeSrc = k; aroundId = ''; doSearch(); };
     f.appendChild(b);
   });
-  const l = $('list'); l.replaceChildren();
+  const l = $('list'); l.replaceChildren(); passages.clear(); lastMatched = d.matched || 0;
   if (!d.matches || d.matches.length === 0) {
     const empty = document.createElement('div'); empty.className = 'sub'; empty.textContent = d.total === 0 ? T().emptyFirst : T().empty; l.appendChild(empty);
     if (d.total === 0) {
@@ -83,6 +101,7 @@ async function doSearch() {
     return;
   }
   d.matches.forEach(m => {
+    if (m.snippet && $('q').value.trim()) passages.set(m.id, aroundHit(m.snippet));
     const el = document.createElement('div'); el.className = 'item';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(m.id);
     cb.setAttribute('aria-label', T().pick(brief(m.text)));
@@ -101,7 +120,7 @@ async function doSearch() {
     near.onclick = () => { aroundId = m.id; doSearch(); };
     const forget = document.createElement('button');
     forget.type = 'button'; forget.className = 'soft forget';
-    forget.textContent = lang === 'zh' ? '忘记' : 'Forget';
+    forget.textContent = T().forgetBtn;
     forget.setAttribute('aria-label', T().forgetOne(brief(m.text)));
     const omit = document.createElement('input'); omit.type = 'checkbox';
     const label = document.createElement('label');
@@ -173,6 +192,7 @@ $('moreBtn').onclick = () => {
   const open = $('moreBtn').getAttribute('aria-expanded') !== 'true';
   $('moreBtn').setAttribute('aria-expanded', String(open));
   ['connectAIBtn', 'keyTip', 'cosmosCard', 'connectAICard', 'keyWizCard'].forEach(id => { $(id).hidden = !open; });
+  renderIcon();
 };
 $('dismissTip').onclick = () => { $('keyTip').hidden = true; }; // 更多 brings it back: it is the page's only way to the key backup
 
@@ -249,6 +269,7 @@ $('genSharesBtn').onclick = async () => {
   if (!r.ok) { $('keyWizMsg').textContent = await r.text(); return; }
   const d = await r.json(); const box = $('sharesOut'); box.replaceChildren();
   (d.shares || []).forEach((s, i) => { const el = document.createElement('div'); el.className = 'item'; el.tabIndex = 0; el.textContent = 'Share #' + (i + 1) + ': ' + s; box.appendChild(el); });
+  askBackup();
   $('keyWizMsg').textContent = lang === 'zh' ? '这是钥匙的 3 份备份：钥匙丢了，任意 2 份能找回来，只有 1 份不行。这一套 3 份要一起用，别和以前抄的混：不是同一套拼不回来。\n' + d.guide_zh : 'These are 3 backup shares of your key: any 2 bring a lost key back; 1 alone cannot. Use these 3 as a set; shares from different sets do not fit together.\n' + d.guide_en;
 };
 $('verifySharesBtn').onclick = async () => {
@@ -289,7 +310,7 @@ $('connectAIBtn').onclick = async () => {
   $('connectAIBtn').disabled = true;
   try {
     const r = await fetch('/api/mcp-config');
-    if (!r.ok) throw new Error('MCP config unavailable');
+    if (!r.ok) { $('aiCfgMsg').textContent = await r.text(); return; }
     $('aiCfgOut').value = await r.text();
     $('copyAICfgBtn').disabled = false;
     $('aiCfgMsg').textContent = T().aiCfgNext;
@@ -319,13 +340,16 @@ function renderIcon() {
     absent: t.iconAsk, old: t.iconOld, temp: t.iconTemp, taken: t.iconTaken(iconInfo.name),
     ready: t.iconReady(iconInfo.name) + (iconInfo.os === 'linux' ? t.iconLinux : '')
   }[s];
-  $('returnTip').hidden = !text;
+  // Once it is there, the reminder makes room; 更多 brings it back, with the button that takes the icon away.
+  $('returnTip').hidden = !text || (s === 'ready' && !iconJust && $('moreBtn').getAttribute('aria-expanded') !== 'true');
   $('tReturn').textContent = text || '';
   $('iconBtn').hidden = !['absent', 'ready', 'old'].includes(s);
   $('iconBtn').className = s === 'absent' ? 'primary' : 'soft';
   $('iconBtn').textContent = s === 'absent' ? t.iconAdd : t.iconRemove;
 }
+let iconJust = false; // placed a moment ago: leave the words on the page
 async function askIcon(action) {
+  iconJust = action === 'add';
   const b = $('iconBtn');
   b.disabled = true;
   if (action) $('tReturn').textContent = T().iconWait;
@@ -355,7 +379,7 @@ $('stopStudioBtn').onclick = async () => {
   applyLang();
   document.querySelectorAll('button, input, textarea, select').forEach(e => { e.disabled = true; });
   // From here on the page has one job: say how to come back. The saved text goes out of sight too.
-  document.querySelectorAll('.wrap > section, .wrap > .tip, .hdr-right, #bar, #xyzTrustDock, #xyzTrustCard').forEach(e => { e.hidden = true; });
+  document.querySelectorAll('.wrap > section, .wrap > .tip, .hdr-right, #bar, #waitingMsg, #xyzTrustDock, #xyzTrustCard').forEach(e => { e.hidden = true; });
   $('stoppedCard').hidden = false;
   $('stoppedMsg').textContent = (lang === 'en' ? j.message_en : j.message_zh) || T().stopped;
   scrollTo(0, 0);

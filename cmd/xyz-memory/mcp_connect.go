@@ -170,7 +170,9 @@ func buildMCPConnectGuide(exePath, vaultDir string) map[string]any {
 		"privacy_note": mcpGuidePrivacyNote,
 		"codex":        codexGuideForConfig(server),
 		// --scope user: every project on this computer, not only the current folder.
-		"claude_code": map[string]any{"add_command": addCommand("claude mcp add xyz-memory --scope user", "--env", server)},
+		// An entry of an older version keeps its name and its old program, and "add"
+		// refuses to replace it: take it away first (nothing there is only a message).
+		"claude_code": map[string]any{"add_command": "claude mcp remove xyz-memory --scope user; " + addCommand("claude mcp add xyz-memory --scope user", "--env", server)},
 		"clients": []mcpClientGuide{
 			{
 				Client: "Claude Code",
@@ -230,6 +232,9 @@ func buildMCPConnectGuide(exePath, vaultDir string) map[string]any {
 	}
 }
 
+// connectFromTemp is candidate wording (候选措辞).
+const connectFromTemp = "这个程序现在在一个临时位置运行，接上了明天也会断，所以先不给配置。请把程序挪到固定的文件夹（macOS：拖进「应用程序」），从那里打开，再来接。接好以后，程序别再挪动。\nThis program is running from a temporary place, so a connection made now would break tomorrow. Move it to a folder of its own (macOS: drag it into Applications), open it from there and connect then. Do not move it afterwards."
+
 func handleStudioMCPConfig(dir, token string, executable func() (string, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		writeStudioSecurityHeaders(w)
@@ -240,6 +245,10 @@ func handleStudioMCPConfig(dir, token string, executable func() (string, error))
 		exe, err := executable()
 		if err != nil || !filepath.IsAbs(exe) {
 			http.Error(w, "cannot locate the running Studio executable", http.StatusInternalServerError)
+			return
+		}
+		if temporaryProgram(exe) {
+			http.Error(w, connectFromTemp, http.StatusConflict)
 			return
 		}
 		var out any = buildMCPClientConfig(exe, dir)

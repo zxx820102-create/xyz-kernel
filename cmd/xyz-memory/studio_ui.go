@@ -46,7 +46,7 @@ const studioMarkup = `<!doctype html>
   .meta .forget { margin-left:auto; padding:4px 10px; font-size:12px; }
   .badge { background:var(--soft); padding:1px 8px; border-radius:999px; color:var(--ink); }
   .text { white-space:pre-wrap; word-break:break-word; font-size:14px; }
-  .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:999px; display:none; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; max-width:94vw; }
+  .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:20px; display:none; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; max-width:94vw; }
   .bar.show { display:flex; }
   .bar.show ~ #xyzTrustDock { display:none; }
   .msg { white-space:pre-wrap; font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; overflow-wrap:anywhere; }
@@ -60,6 +60,7 @@ const studioMarkup = `<!doctype html>
   .item.old > .item-body > .text { color:var(--muted); }
   .later { margin-top:6px; padding-left:10px; border-left:3px solid var(--accent); font-size:14px; white-space:pre-wrap; }
   .tick { display:block; font-size:13px; padding:4px 0; cursor:pointer; }
+  .lost { position:sticky; top:8px; z-index:50; background:#7c2d12; color:#fff; border-color:#7c2d12; font-size:15px; }
   .badge.now { background:var(--accent); color:#fff; }
   #sharesOut .item { filter:blur(5px); transition:filter .15s ease; user-select:none; }
   #sharesOut .item:hover, #sharesOut .item:focus-within { filter:none; user-select:text; }
@@ -82,6 +83,8 @@ const studioMarkup = `<!doctype html>
       <button class="soft" id="stopStudioBtn">安全关闭</button>
     </div>
   </header>
+
+  <div class="tip lost" id="lostBar" role="alert" hidden></div>
 
   <section class="card" id="stoppedCard" hidden>
     <div class="text" id="stoppedMsg" role="status" style="font-size:17px"></div>
@@ -174,7 +177,7 @@ const studioMarkup = `<!doctype html>
     <div class="sub" id="dateNote"></div>
     <div class="msg" id="searchNote"></div>
     <div class="row" id="filters"></div>
-    <div class="list" id="list"></div>
+    <div class="list" id="list"><div class="sub">正在打开你的记忆… / Opening your memories…</div></div>
   </section>
 </div>
 

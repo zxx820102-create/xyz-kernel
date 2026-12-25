@@ -13,7 +13,7 @@ import (
 
 func TestHandleStudioMCPConfigGuideModeAndBackwardCompat(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vault")
-	fakeExe := filepath.Join(t.TempDir(), "xyz-memory")
+	fakeExe := testExe("my tools", "xyz-memory")
 	tok := "mcp-guide-tok"
 	h := handleStudioMCPConfig(dir, tok, func() (string, error) { return fakeExe, nil })
 	auditPath := filepath.Join(filepath.Dir(dir), "mcp_audit.jsonl")
@@ -176,7 +176,7 @@ func TestHandleStudioMCPConfigGuideModeAndBackwardCompat(t *testing.T) {
 
 	// Claude Code gets one line for every project of this person, naming this
 	// program and this vault, with the visit log on.
-	if got := guide.ClaudeCode.AddCommand; !strings.HasPrefix(got, "claude mcp add xyz-memory --scope user --env ") ||
+	if got := guide.ClaudeCode.AddCommand; !strings.HasPrefix(got, "claude mcp remove xyz-memory --scope user; claude mcp add xyz-memory --scope user --env ") ||
 		!strings.Contains(got, "XYZ_MCP_AUDIT_LOG="+auditPath) || !strings.Contains(got, " -- "+codexAddArg(fakeExe)+" mcp --key ") {
 		t.Errorf("claude_code.add_command incomplete: %q", got)
 	}

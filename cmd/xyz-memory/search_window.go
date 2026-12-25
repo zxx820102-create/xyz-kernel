@@ -98,7 +98,7 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 	if err != nil {
 		return vaultSearchResult{}, err
 	}
-	res := vaultSearchResult{Volumes: snap.volCount, Total: len(snap.byID), BySource: map[string]int{}, Matches: []vaultSearchItem{}}
+	res := vaultSearchResult{Volumes: snap.volCount, Total: len(snap.byID), Repeated: len(snap.twinOf), BySource: map[string]int{}, Matches: []vaultSearchItem{}}
 	for k, v := range snap.bySource {
 		res.BySource[k] = v
 	}

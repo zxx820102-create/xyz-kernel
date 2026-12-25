@@ -29,7 +29,7 @@ func newMCPSession() *mcpSession {
 const mcpShortQueryText = "搜索词太短：请至少输入 2 个字。空的或只有 1 个字的搜索会把库里的记忆成批交给 AI，所以这里不接受，什么都没返回。 / Query too short: use at least 2 characters. Empty or 1-character searches would hand memories to the AI in bulk, so they are refused. Nothing was returned."
 
 func mcpBudgetText(seen, limit int) string {
-	return fmt.Sprintf("这次连接里 AI 已经读到 %d 条不同的记忆，上限是 %d 条，这次什么都没返回。要看更多，请你本人在这台电脑上打开 Studio（运行 xyz-memory start）查看。 / In this connection the AI has already read %d different memories; the limit is %d, so nothing was returned. To see more, open Studio on this computer yourself (run xyz-memory start).", seen, limit, seen, limit)
+	return fmt.Sprintf("这次连接里 AI 已经读到 %d 条不同的记忆，上限是 %d 条，这次什么都没返回。新开一个对话窗口就能接着搜；要自己看全部，请打开记忆室（Studio）。 / In this connection the AI has already read %d different memories; the limit is %d, so nothing was returned. A new chat window can search again; to see everything yourself, open the memory room (Studio).", seen, limit, seen, limit)
 }
 
 // mcpQueryTooShort counts characters, not bytes, so 「妈妈」 passes and "0" does not.

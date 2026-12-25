@@ -10,6 +10,7 @@ const studioWaitingCard = `<section class="card" id="waitingCard" aria-labelledb
   <div class="msg" id="waitingMsg" role="status" aria-live="polite" hidden></div>
   <div class="tip" id="aiTip" hidden>
     <span id="tAI" role="status" aria-live="polite" style="flex:1;min-width:200px"></span>
+    <button class="soft" id="aiConnectBtn">连接我的 AI</button>
     <button class="soft" id="aiPauseBtn">暂停 AI 读取</button>
   </div>
 `
@@ -28,7 +29,9 @@ const studioScriptUpdates = `const UPDATES = {
     aiToday: (n, t) => (t ? 'AI 今天来查过 ' + n + ' 次，最近一次来是 ' + t + '。只记次数，不记内容。' : '还没有 AI 来过的记录。只有用「连接我的 AI」里的配置接上的，才会记在这里。'),
     aiPaused: '已暂停：AI 读不到这里，也不能递话过来。如果某个 AI 接的是旧版程序（v1.0.0-alpha.6 或更早），它不认这个开关，要去那个 AI 的设置里关掉。', aiUnusable: 'AI 来访的记录读不出来，不知道查过几次。',
     aiPause: '暂停 AI 读取', aiResume: '恢复 AI 读取', aiFail: '没改成：',
-    retold: s => ' 还有一条改主意的话里也写着它：「' + s + '」。想一起忘掉，搜到它再点「忘记」。'
+    retold: s => ' 还有一条改主意的话里也写着它：「' + s + '」。想一起忘掉，搜到它再点「忘记」。',
+    again: s => ' 它原来取代的这条又算数了：「' + s + '」。',
+    connect: '连接我的 AI'
   },
   en: {
     title: n => 'Your AI asks you to keep ' + n + (n === 1 ? ' sentence' : ' sentences'),
@@ -43,7 +46,9 @@ const studioScriptUpdates = `const UPDATES = {
     aiToday: (n, t) => (t ? 'An AI searched here ' + n + (n === 1 ? ' time' : ' times') + ' today; the last visit was ' + t + '. Only the count is kept, never the content.' : 'No AI visit on record. Only AIs connected with the config under "Connect my AI" are recorded here.'),
     aiPaused: 'Paused: no AI can read here or hand anything over. An AI connected to an older program (v1.0.0-alpha.6 or earlier) does not know this switch; turn it off in that AI\'s settings.', aiUnusable: 'The record of AI visits cannot be read, so the count is unknown.',
     aiPause: 'Pause AI access', aiResume: 'Let AI read again', aiFail: 'Not changed: ',
-    retold: s => ' A later change still mentions it: "' + s + '". To forget that too, find it and press Forget.'
+    retold: s => ' A later change still mentions it: "' + s + '". To forget that too, find it and press Forget.',
+    again: s => ' What it had replaced counts again: "' + s + '".',
+    connect: 'Connect my AI'
   }
 };
 const U = () => UPDATES[lang];
@@ -62,7 +67,7 @@ async function decide(body, draft, done, say) {
   if (body.action === 'save' && !betaAck) { say(T().betaFirst); $('betaAckBtn').focus(); return; }
   let r;
   try { r = await fetch('/api/proposals', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }); }
-  catch (e) { say(U().fail + e.message); return; }
+  catch (_) { lost(); say(T().notSaved); return; }
   if (!r.ok) { say(U().fail + await r.text()); if (r.status === 409) loadWaiting(); return; }
   drafts.delete(draft);
   sayWaiting(done);
@@ -138,14 +143,24 @@ function renderAI() {
   const when = ai.last ? new Date(ai.last).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   $('tAI').textContent = ai.paused ? U().aiPaused : ai.unusable ? U().aiUnusable : U().aiToday(ai.today, when);
   $('aiPauseBtn').textContent = ai.paused ? U().aiResume : U().aiPause;
+  $('aiConnectBtn').textContent = U().connect;
+  $('aiConnectBtn').hidden = !!ai.last; // connected already
 }
 async function askAI(change) {
   try {
     const r = await fetch('/api/ai-access', change ? { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(change) } : undefined);
     if (!r.ok) throw new Error(await r.text());
     ai = await r.json(); renderAI();
-  } catch (e) { if (change) $('tAI').textContent = U().aiFail + e.message; }
+  } catch (e) {
+    if (e instanceof TypeError) lost(); // no answer at all, as opposed to a refusal
+    if (change) $('tAI').textContent = U().aiFail + e.message;
+  }
 }
+$('aiConnectBtn').onclick = () => {
+  if ($('moreBtn').getAttribute('aria-expanded') !== 'true') $('moreBtn').click();
+  if ($('connectAICard').style.display === 'none') $('connectAIBtn').click();
+  $('connectAICard').scrollIntoView({ block: 'start' });
+};
 $('aiPauseBtn').onclick = () => askAI({ paused: !ai.paused });
 
 // Under a search result: say when it was replaced, else offer to replace it.

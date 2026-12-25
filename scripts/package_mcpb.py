@@ -57,7 +57,9 @@ DESCRIPTION = (
     "让 Claude 搜索你存在这台电脑上的加密记忆；想记的话它只能递给你，你点了才存。 / "
     "Lets Claude search the encrypted memory you keep on this computer. It can hand you a sentence to keep; only you can save it."
 )
-LONG_DESCRIPTION = f"""**先放点东西进去。** 新的记忆库是空的，这个扩展能搜，但自己存不了东西：它拟好的话会等在记忆室里，你点「存下」才算。到[下载页]({REPO}/releases)的同一个版本里，再下载一个你电脑用的压缩包（名字以 XYZ-macOS、XYZ-Windows 或 XYZ-Linux 开头），解压后双击 Start-XYZ，浏览器会打开你的记忆室。在那里写一条，或把聊天记录的导出文件拖进去。系统拦下它时，照压缩包里的 README-OPEN 做。两边是同一个库，存完直接回来问 Claude，不用重启。
+LONG_DESCRIPTION = f"""**先放点东西进去。** 新的记忆库是空的，这个扩展能搜，但自己存不了东西：它拟好的话会等在记忆室里，你点「存下」才算。对 Claude 说「打开我的记忆室」，浏览器会打开它。在那里写一条，或把聊天记录的导出文件拖进去，存完直接回来问 Claude，不用重启。
+
+想不经过 Claude、自己双击就打开的：在记忆室里点「在桌面放一个图标」；或到[下载页]({REPO}/releases)的同一个版本里下载你电脑用的压缩包（名字以 XYZ-macOS、XYZ-Windows 或 XYZ-Linux 开头），解压后双击 Start-XYZ，系统拦下它时照压缩包里的 README-OPEN 做。两边是同一个库。
 
 **备份钥匙。** 第一次运行会在这台电脑上生成一把钥匙，丢了谁也打不开这些记忆。在记忆室里点「生成 3 份恢复份额」，抄下来，放在 3 个不同的地方。
 
@@ -65,7 +67,9 @@ LONG_DESCRIPTION = f"""**先放点东西进去。** 新的记忆库是空的，�
 
 ---
 
-**Put something in first.** A new memory is empty, and this extension can search but cannot save anything itself: a sentence it hands you waits in your memory room until you press Keep. From the same version on the [download page]({REPO}/releases), also get the zip for your computer (its name starts with XYZ-macOS, XYZ-Windows or XYZ-Linux), unzip it and double-click Start-XYZ. Your memory room opens in the browser. Write a note there, or drop in a chat export. If your system blocks it, follow README-OPEN in the zip. Both use the same memory, so you can go straight back and ask Claude; no restart needed.
+**Put something in first.** A new memory is empty, and this extension can search but cannot save anything itself: a sentence it hands you waits in your memory room until you press Keep. Tell Claude "open my memory room" and it opens in the browser. Write a note there, or drop in a chat export, then go straight back and ask Claude; no restart needed.
+
+To open it yourself without Claude, press "Put an icon on my desktop" in the memory room, or get the zip for your computer from the same version on the [download page]({REPO}/releases) (its name starts with XYZ-macOS, XYZ-Windows or XYZ-Linux), unzip it and double-click Start-XYZ; if your system blocks it, follow README-OPEN in the zip. Both use the same memory.
 
 **Back up your key.** The first run creates a key on this computer. If it is lost, nobody can open these memories. In the memory room, click "Generate 3 Shares", copy them down and keep them in 3 different places.
 
@@ -77,12 +81,20 @@ TOOLS = [
         "description": "按词搜索你的记忆 / Search your memory by words",
     },
     {
+        "name": "xyz_memory_read",
+        "description": "接着读刚搜到的一条长记忆 / Read on in a long entry it has just found",
+    },
+    {
         "name": "xyz_memory_stats",
         "description": "数一数存了多少条，不含内容 / Count what is saved, without its text",
     },
     {
         "name": "xyz_memory_propose",
         "description": "拟一句话递给你，你在记忆室点「存下」才存 / Hand you a sentence; saved only when you press Keep",
+    },
+    {
+        "name": "xyz_memory_open",
+        "description": "替你在浏览器里打开记忆室 / Open your memory room in the browser",
     },
 ]
 

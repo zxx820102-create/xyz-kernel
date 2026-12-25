@@ -37,7 +37,7 @@ func TestStartDoesNotReuseAnotherVersion(t *testing.T) {
 			t.Errorf("%s: %s", name, out.String())
 		}
 	}
-	if calls != 3 {
-		t.Errorf("%d requests; the running one must only be asked whether it is there", calls)
+	if calls != 1 {
+		t.Errorf("%d requests; another version is left alone", calls)
 	}
 }

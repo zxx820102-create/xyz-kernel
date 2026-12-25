@@ -20,7 +20,8 @@ const studioBackupRows = `<div class="sub" id="tBackupNote">第 1 步，存记�
 
 const studioScriptBackup = `const BACKUP = {
   zh: {
-    btn: '备份', never: '备份（还没备份过）', last: d => '备份（上次 ' + d + '）',
+    btn: '备份', never: '备份（还没备份过）', last: d => '备份（上次 ' + d + '）', half: '备份（钥匙还没抄）',
+    next: '\n还差一步：点下面的「生成 3 份恢复份额」，把钥匙抄下来。没有钥匙，这个备份谁也打不开，你也一样。', packing: '正在打包…',
     file: '存一份记忆备份（下载一个文件）', note: '第 1 步，存记忆。钥匙和记忆要分开备份，两样都有才找得回来。',
     keyNote: '第 2 步，抄钥匙。抄一次就够，除非换了钥匙。',
     done: (n, cmd) => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。\n换新电脑时：打开这个程序，点「备份」，填任意两张纸上的整行，再选这个文件，就都回来了。\n会用终端、又想沿用原来那把钥匙的，先别打开程序，运行（程序不叫 xyz-memory 的，换成它的完整位置）：\n' + cmd,
@@ -34,7 +35,8 @@ const studioScriptBackup = `const BACKUP = {
     restoreFail: '没合进来：'
   },
   en: {
-    btn: 'Back up', never: 'Back up (never done yet)', last: d => 'Back up (last ' + d + ')',
+    btn: 'Back up', never: 'Back up (never done yet)', last: d => 'Back up (last ' + d + ')', half: 'Back up (key not written down yet)',
+    next: '\nOne step left: press "Generate 3 Shares" below and write the key down. Without the key nobody can open this backup, you included.', packing: 'Packing…',
     file: 'Save a copy of my memory (downloads one file)', note: 'Step 1, the memory. Back up the key and the memory separately; you need both to get everything back.',
     keyNote: 'Step 2, the key. Writing it down once is enough, unless the key changes.',
     done: (n, cmd) => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.\nOn a new computer: open this program, press "Back up", fill in the full lines from any two sheets and pick this file; everything comes back.\nIf you use a terminal and want to keep the same key, do not open the program first and run this (if the program has another name, use its full path):\n' + cmd,
@@ -49,9 +51,9 @@ const studioScriptBackup = `const BACKUP = {
   }
 };
 const B = () => BACKUP[lang];
-let backup = null; // the day of the last backup, '' for never, null while unknown
+let backup = null, sharesMade = ''; // the days of the last backup and of the shares; '' for never, null while unknown
 function renderBackup() {
-  $('backupBtn').textContent = backup === null ? B().btn : backup ? B().last(backup) : B().never;
+  $('backupBtn').textContent = backup === null ? B().btn : !backup ? B().never : sharesMade ? B().last(backup) : B().half;
   $('backupFileBtn').textContent = B().file;
   $('tBackupNote').textContent = B().note;
   $('tKeyNote').textContent = B().keyNote;
@@ -59,14 +61,14 @@ function renderBackup() {
   $('tRestoreNote').textContent = B().restoreNote;
 }
 async function askBackup() {
-  try { const r = await fetch('/api/backup'); if (r.ok) backup = (await r.json()).last; } catch (_) {}
-  // The notice is there because this could be the only copy. Once there is a backup it stays to read, but no longer stands in the way.
-  if (backup) { betaAck = true; $('betaAckBtn').hidden = true; }
+  try { const r = await fetch('/api/backup'); if (r.ok) { const j = await r.json(); backup = j.last; sharesMade = j.shares; } } catch (_) {}
+  // The notice is there because this could be the only copy. Once memory and key are both backed up it no longer stands in the way.
+  if (backup && sharesMade) { betaAck = true; $('betaAckBtn').hidden = $('tBeta').hidden = true; }
   renderBackup();
 }
 $('backupBtn').onclick = () => { const c = $('keyWizCard'); c.hidden = false; c.style.display = 'block'; c.scrollIntoView({ block: 'start' }); };
 $('backupFileBtn').onclick = async () => {
-  $('backupFileBtn').disabled = true;
+  $('backupFileBtn').disabled = true; $('backupMsg').textContent = B().packing;
   try {
     const r = await fetch('/api/backup', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
     if (!r.ok) throw new Error(await r.text());
@@ -75,8 +77,8 @@ $('backupFileBtn').onclick = async () => {
     if (lang === 'zh') cmd = cmd.replace('BACKUP_FILE', '备份文件').replace('SHEET_A', '第一张').replace('SHEET_B', '第二张');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
-    $('backupMsg').textContent = B().done(name, cmd);
-    askBackup();
+    await askBackup();
+    $('backupMsg').textContent = B().done(name, cmd) + (sharesMade ? '' : B().next);
   } catch (e) { $('backupMsg').textContent = B().fail + e.message; }
   finally { $('backupFileBtn').disabled = false; }
 };

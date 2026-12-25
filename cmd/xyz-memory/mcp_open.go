@@ -52,7 +52,7 @@ func openRoom(vaultDir string, key [32]byte) error {
 		args = []string{"studio", "--key", keyPath, "--dir", vaultDir}
 	}
 	cmd := exec.Command(exe, args...)
-	cmd.Env = append(os.Environ(), launcherEnv+"=1")
+	cmd.Env = append(os.Environ(), launcherEnv+"=1", aiOpenedEnv+"=1")
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
@@ -62,7 +62,7 @@ func openRoom(vaultDir string, key [32]byte) error {
 	select {
 	case err := <-ended: // at once: it failed, or found the room open and showed it
 		return err
-	case <-time.After(browserWait):
+	case <-time.After(2 * browserWait): // long enough to learn that no browser came up
 		return nil
 	}
 }

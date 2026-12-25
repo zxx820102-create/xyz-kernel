@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -251,6 +252,7 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
+		was := replacedBy(dir, key, id)
 		n, err := forgetRecord(dir, key, id, opt)
 		mu.Unlock()
 		if err != nil {
@@ -260,6 +262,9 @@ func handleStudioForget(mu *sync.Mutex, dir string, key [32]byte, token string) 
 		out := map[string]any{"forgotten": n}
 		if retold := retoldAfterForget(dir, key, id); n > 0 && len(retold) > 0 {
 			out["retold"] = retold
+		}
+		if again := countsAgain(dir, key, was); n > 0 && len(again) > 0 {
+			out["again"] = again
 		}
 		writeStudioJSON(w, out)
 	}
@@ -327,7 +332,7 @@ func newStudioHandler(dir string, key [32]byte, token string, onStop ...func()) 
 	mux.HandleFunc("/api/restore", handleStudioRestore(&mu, dir, key, token))
 	mux.HandleFunc("/api/key/split", handleStudioKeySplit(dir, key, token))
 	mux.HandleFunc("/api/key/verify-recovery", handleStudioKeyVerifyRecovery(key, token))
-	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token, resolvedExecutable(os.Executable)))
+	mux.HandleFunc("/api/mcp-config", handleStudioMCPConfig(dir, token, resolvedExecutable(executablePathFn)))
 	mux.HandleFunc("/api/efficiency", handleStudioEfficiency(dir, key, token))
 	mux.HandleFunc("/api/trust", handleStudioTrust(&mu, dir, key, token))
 	mux.HandleFunc("/api/desktop-icon", handleStudioIcon(dir, token))
@@ -374,6 +379,9 @@ func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out
 	}
 	tok := hex.EncodeToString(raw[:])
 	ln, err := net.Listen("tcp", listen)
+	if err != nil && defaultPort && reuseJustStarted(dir, out, autoOpen) {
+		return nil, nil, errReused
+	}
 	if err != nil && defaultPort {
 		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err == nil {
 			notePortBusy(out, ln.Addr().String())
@@ -389,7 +397,11 @@ func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out
 	if defaultPort || fixedPort {
 		writeStudioSession(dir, url, tok)
 	}
-	announceStudio(out, url, "XYZ 主权记忆室已就绪（仅本机）：%s\n", launcherReady, autoOpen)
+	if !announceStudio(out, url, "XYZ 主权记忆室已就绪（仅本机）：%s\n", launcherReady, autoOpen) && openedByAI() {
+		_ = ln.Close() // nobody would see this room; the AI is told, and can say so
+		_ = os.Remove(filepath.Join(dir, studioSessionFile))
+		return nil, nil, errNoBrowser
+	}
 	srv := &http.Server{
 		ReadHeaderTimeout:            10 * time.Second,
 		DisableGeneralOptionsHandler: true, // route OPTIONS * through the Host check
@@ -400,25 +412,11 @@ func listenStudioAt(dir string, key [32]byte, listen string, fixedPort bool, out
 	return srv, ln, nil
 }
 
-// announceStudio keeps the token URL off the screen in launch mode (RED P1-4).
-// In launch mode it opens first, then prints exactly one line that matches the result.
-func announceStudio(out io.Writer, url, cliLine, launchLine string, autoOpen bool) {
-	if !launchMode() {
-		fmt.Fprintf(out, cliLine, url)
-		if autoOpen {
-			_ = openBrowserFn(url)
-		}
-		return
-	}
-	if autoOpen && openBrowserFn(url) == nil {
-		fmt.Fprintln(out, launchLine)
-	} else {
-		fmt.Fprintln(out, launcherOpenFailed)
-	}
-}
-
 func serveStudio(dir string, key [32]byte, listen string, out io.Writer, autoOpen bool) error {
 	srv, ln, err := listenStudio(dir, key, listen, out, autoOpen)
+	if errors.Is(err, errReused) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

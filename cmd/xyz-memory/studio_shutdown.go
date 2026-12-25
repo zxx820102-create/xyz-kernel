@@ -28,6 +28,10 @@ func studioStoppedText(vaultDir string) (zh, en string) {
 		return "已安全关闭，已经在写的东西都写完了。\n下次回来：用这次打开它的同一条命令（这个库不在默认位置，只写 start 会打开另一个库）。",
 			"Stopped safely; anything already being written was finished first.\nTo come back: use the same command you opened it with (this vault is not in the default place; a bare start would open another one)."
 	}
+	if openedByAI() {
+		return "已安全关闭，已经在写的东西都写完了。\n下次回来：对 AI 说「打开我的记忆室」。想自己双击就回来，下次打开后点「在桌面放一个图标」。",
+			"Stopped safely; anything already being written was finished first.\nTo come back: tell your AI \"open my memory room\". To open it yourself with a double-click, press \"Put an icon on my desktop\" next time."
+	}
 	if launchMode() && !iconRemoved.Load() {
 		return "已安全关闭，已经在写的东西都写完了。\n下次回来：再双击一次刚才打开它的那个图标。",
 			"Stopped safely; anything already being written was finished first.\nTo come back: double-click the icon you opened it with again."

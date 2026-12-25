@@ -108,6 +108,32 @@ func retoldAfterForget(dir string, key [32]byte, id string) (heads []string) {
 	return heads
 }
 
+// replacedBy lists the entries that id, a change of mind, had replaced.
+func replacedBy(dir string, key [32]byte, id string) (ids []string) {
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil || snap.byID[id] == nil {
+		return nil
+	}
+	_, short := parseUpdate(snap.byID[id])
+	ids, _ = resolveIDs(snap, short)
+	return ids
+}
+
+// countsAgain returns the start of those that nothing replaces any more, now
+// that the change is forgotten.
+func countsAgain(dir string, key [32]byte, ids []string) (heads []string) {
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil {
+		return nil
+	}
+	for _, id := range ids {
+		if snap.byID[id] != nil && snap.current(id) == id {
+			heads = append(heads, textHead(sentenceOf(snap.byID[id]), laterHead))
+		}
+	}
+	return heads
+}
+
 // handleStudioProposals: GET lists what waits; POST {"action":"save"|"drop"} is
 // the person's decision, behind the same token and same-origin gate as every
 // other write.

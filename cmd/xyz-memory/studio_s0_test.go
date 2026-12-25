@@ -112,7 +112,7 @@ func TestStudioLauncherStdoutNoToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	ln2.Close()
-	if s := out.String(); strings.Contains(s, "token=") || !strings.Contains(s, launcherOpenFailed) || strings.Contains(s, launcherReady) {
+	if s := out.String(); strings.Contains(s, "token=") || !strings.Contains(s, launcherOpenFailed()) || strings.Contains(s, launcherReady) {
 		t.Fatalf("browser failure must not fall back to the token: %q", s)
 	}
 }
@@ -124,7 +124,7 @@ var overclaimWords = []string{"加密", "aes-", "永不", "永远", "绝对", "�
 
 // RED P1-5: no overclaims anywhere in Studio copy (PLAN: no "encrypted" before audit).
 func TestStudioCopyNoOverclaim(t *testing.T) {
-	all := strings.ToLower(studioHTML + studioUnauthorizedText() + launcherReady + launcherReused + launcherOpenFailed + launcherNeedBeta)
+	all := strings.ToLower(studioHTML + studioUnauthorizedText() + launcherReady + launcherReused + launcherOpenFailed() + launcherNeedBeta)
 	for _, w := range overclaimWords {
 		if strings.Contains(all, w) {
 			t.Errorf("overclaim %q still in Studio copy", w)

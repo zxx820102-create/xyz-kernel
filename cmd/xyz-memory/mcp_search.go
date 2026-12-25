@@ -24,7 +24,7 @@ const (
 
 	mcpStudio    = "Studio (opened the way they usually open this memory; for the default one, \"xyz-memory start\" or a double-click on Start-XYZ)"
 	mcpZeroHint  = "0 matches means these words were not found, not that it was never said. Search again with synonyms and everyday wordings before you say so.\n"
-	mcpEmptyHint = "This memory has no entries right now, so do not search again. The person can add something in " + mcpStudio + ".\n"
+	mcpEmptyHint = "This memory has no entries right now, so do not search again. Offer to open the memory room for the person with " + mcpOpenTool + ", where they can add something or drop in a chat export.\n"
 	mcpLimitHint = "(limit reached; more entries may match)\n"
 	mcpNewerHint = "If the person has just told you something newer than these entries, hand it over now with " + mcpProposeTool + " and the id it replaces.\n"
 )

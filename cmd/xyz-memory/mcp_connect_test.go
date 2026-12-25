@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -53,6 +53,8 @@ func TestStudioOneClickMCPConfigEndpoint(t *testing.T) {
 
 func checkMCPConfig(t *testing.T, keyPath, vaultDir string) {
 	t.Helper()
+	exe := testExe("my tools", "xyz-memory") // where a program stays; from a temp folder there is no config, see below
+	fakeExecutable(t, exe)
 	h := newStudioHandler(vaultDir, [32]byte{}, "tok123")
 
 	// Unauthenticated request must fail closed.
@@ -81,14 +83,25 @@ func checkMCPConfig(t *testing.T, keyPath, vaultDir string) {
 		t.Fatalf("invalid json: %v", err)
 	}
 	server := parsed.Servers["xyz-memory"]
-	exe, err := os.Executable()
-	if err != nil || !filepath.IsAbs(server.Command) || server.Command != exe {
-		t.Errorf("MCP command = %q, want running executable %q (err=%v)", server.Command, exe, err)
+	if server.Command != exe {
+		t.Errorf("MCP command = %q, want running executable %q", server.Command, exe)
 	}
 	if want := []string{"mcp", "--key", keyPath, "--dir", vaultDir}; !slices.Equal(server.Args, want) {
 		t.Errorf("MCP args = %q, want %q", server.Args, want)
 	}
 	if got := server.Env["XYZ_MCP_AUDIT_LOG"]; got != filepath.Join(filepath.Dir(vaultDir), "mcp_audit.jsonl") {
 		t.Errorf("unexpected audit log path %q", got)
+	}
+}
+
+// A program in a temp folder is gone tomorrow, and so would be the connection.
+func TestNoConnectionFromATemporaryPlace(t *testing.T) {
+	h := handleStudioMCPConfig(filepath.Join(t.TempDir(), "vault"), "tok", func() (string, error) { return filepath.Join(t.TempDir(), "xyz-memory"), nil })
+	req := studioTestRequest(http.MethodGet, "/api/mcp-config?format=guide", nil)
+	req.Header.Set("X-XYZ-Memory-Token", "tok")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "挪到固定的文件夹") || strings.Contains(rec.Body.String(), "mcp add") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }

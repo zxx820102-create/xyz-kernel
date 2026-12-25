@@ -8,7 +8,15 @@ import (
 	"time"
 )
 
-const lastBackupFile = ".xyz-last-backup" // the day of the last backup made on the page
+// A backup is of use only together with shares of the key, so both are noted.
+const (
+	lastBackupFile = ".xyz-last-backup" // the day of the last backup made on the page
+	sharesMadeFile = ".xyz-shares-made" // the day shares of this key were last shown
+)
+
+func noteToday(vaultDir, name string) {
+	_ = writePrivateBytes(filepath.Join(vaultDir, name), []byte(time.Now().In(searchLoc).Format(time.DateOnly)))
+}
 
 // handleStudioBackup hands the page one file with every volume and receipt, the
 // same suitcase the command line packs: sealed, checked against its hashes, and
@@ -19,7 +27,8 @@ func handleStudioBackup(dir string, key [32]byte, token string) http.HandlerFunc
 		if r.Method == http.MethodGet {
 			if requireStudioAuth(w, r, http.MethodGet, token) {
 				last, _ := os.ReadFile(filepath.Join(dir, lastBackupFile))
-				writeStudioJSON(w, map[string]string{"last": string(last)})
+				shares, _ := os.ReadFile(filepath.Join(dir, sharesMadeFile))
+				writeStudioJSON(w, map[string]string{"last": string(last), "shares": string(shares)})
 			}
 			return
 		}
@@ -43,7 +52,7 @@ func handleStudioBackup(dir string, key [32]byte, token string) http.HandlerFunc
 		w.Header().Set("X-Restore-Command", url.PathEscape(restoreCommand(dir)))
 		http.ServeFile(w, r, file)
 		// Only a reminder: the page asks for a backup until there is one.
-		_ = writePrivateBytes(filepath.Join(dir, lastBackupFile), []byte(time.Now().In(searchLoc).Format(time.DateOnly)))
+		noteToday(dir, lastBackupFile)
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
-	"path/filepath"
 )
 
 type heirloomCard struct {
@@ -60,7 +59,8 @@ func handleStudioKeySplit(dir string, key [32]byte, token string) http.HandlerFu
 			http.Error(w, "key recovery self-drill failed", http.StatusInternalServerError)
 			return
 		}
-		_, guideZH, guideEN := keySplitGuide(filepath.Join(filepath.Dir(dir), "owner.key"), dir)
+		noteToday(dir, sharesMadeFile)
+		guideZH, guideEN := keySheetGuide()
 		writeStudioJSON(w, map[string]any{
 			"scheme":             "gf256-shamir-2of3",
 			"guide_zh":           guideZH,
