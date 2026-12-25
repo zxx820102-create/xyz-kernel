@@ -61,10 +61,10 @@ func TestRememberBackRefusesWhenOldCopiesDisagree(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, _ := decode(raw)
-	// A different hash alone is no disagreement (the merge rule keeps the first);
-	// two different write times for the same sentence are.
+	// A different hash or saved time alone is no disagreement (the merge rule
+	// keeps the first hash and the earlier time); two different conversations are.
 	first, other := maps.Clone(rows[0]), maps.Clone(rows[0])
-	first["time"], other["time"] = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
+	first["conv"], other["conv"] = strings.Repeat("a", 16), strings.Repeat("b", 16)
 	f.forgetID(t, id)
 	f.extraVolume(t, "restored-a", first)
 	f.extraVolume(t, "restored-b", other)

@@ -28,7 +28,6 @@ const mcpForgetDescription = "不会删除任何东西：只把删除这条记�
 func mcpForgetDefinition() map[string]any {
 	return map[string]any{
 		"name": mcpForgetTool, "description": mcpForgetDescription,
-		"annotations": map[string]bool{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
 		"inputSchema": map[string]any{
 			"type": "object", "required": []string{"id"}, "additionalProperties": false,
 			"properties": map[string]any{

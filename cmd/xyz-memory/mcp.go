@@ -82,6 +82,7 @@ func handleMCPRequest(sess *mcpSession, dir string, key [32]byte, cosmosPath str
 				"protocolVersion": "2024-11-05",
 				"capabilities":    map[string]any{"tools": map[string]any{}},
 				"serverInfo":      map[string]string{"name": "xyz-memory", "version": "1.0.0"},
+				"instructions":    mcpInstructions,
 			},
 		}
 	case "tools/list":
@@ -93,7 +94,7 @@ func handleMCPRequest(sess *mcpSession, dir string, key [32]byte, cosmosPath str
 			},
 			{
 				"name":        "xyz_memory_search",
-				"description": "Search the local encrypted memory vault by keyword (at least 2 characters), optional source filter, and optional limit (1-10). Every entry returned is passed to your AI client, and from there to the AI service it uses. One connection can read at most 100 different entries; for more, the person opens Studio on this computer.",
+				"description": "Search the local encrypted memory vault by keyword (at least 2 characters), optional source filter, and optional limit (1-10). " + mcpQueryHow + " " + mcpDatesHow + " Every entry returned is passed to your AI client, and from there to the AI service it uses. One connection can read at most 100 different entries; for more, the person opens Studio on this computer.",
 				"inputSchema": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -128,6 +129,9 @@ func handleMCPRequest(sess *mcpSession, dir string, key [32]byte, cosmosPath str
 					},
 				},
 			)
+		}
+		for _, tool := range tools {
+			tool["annotations"] = mcpReadOnly
 		}
 		return mcpResponse{
 			JSONRPC: "2.0", ID: req.ID,
@@ -188,32 +192,7 @@ func dispatchMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath 
 		summary, _ := json.Marshal(stats)
 		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": string(summary)}}}}
 	case "xyz_memory_search":
-		if mcpQueryTooShort(query) {
-			return mcpToolRefusal(id, mcpShortQueryText)
-		}
-		res, err := searchVaultDir(dir, key, query, source, mcpClampLimit(limit))
-		if err != nil {
-			return mcpErrorResp(id, mcpErrServer, err.Error())
-		}
-		ids := make([]string, len(res.Matches))
-		for i, m := range res.Matches {
-			ids[i] = m.ID
-		}
-		if !sess.admit(ids) {
-			return mcpToolRefusal(id, mcpBudgetText(len(sess.seen), sess.maxDistinct))
-		}
-		var b strings.Builder
-		showFullID := mcpForgetEnabled()
-		fmt.Fprintf(&b, "Found %d match(es) across %d encrypted volume(s):\n", len(res.Matches), res.Volumes)
-		for _, m := range res.Matches {
-			recordID := m.ID
-			if !showFullID {
-				recordID = recordID[:12]
-			}
-			fmt.Fprintf(&b, "- [%s | %s | %s] %s\n", m.Source, m.Role, recordID, m.Text)
-		}
-		b.WriteString(res.aiNotice())
-		return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": b.String()}}}}
+		return handleMCPSearch(sess, dir, key, id, query, source, limit)
 	case "xyz_cosmos_reach":
 		if cosmosPath == "" {
 			return mcpErrorResp(id, mcpErrInvalidParams, "no cosmos.xyz capsule attached")

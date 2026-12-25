@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"regexp"
 	"sort"
 	"strings"
@@ -32,6 +33,19 @@ func (s *vaultSnapshot) timeOf(id string) (time.Time, bool) {
 		return t, true
 	}
 	return volumeTime(s.volOf[id])
+}
+
+// withSavedTime is record id as compact rewrites it. The only trace of when a
+// note was saved is the name of its volume, and compacting replaces that volume,
+// so the time moves into the record. An export message without a time is left
+// alone: importing the same export again can still supply the real one.
+func (s *vaultSnapshot) withSavedTime(id string) record {
+	r := s.byID[id]
+	t, ok := volumeTime(s.volOf[id])
+	if r["role"] != "note" || r["time"] != "" || !ok {
+		return r
+	}
+	return withMeta(maps.Clone(r), t, "", "")
 }
 
 // searchSpan is one run of a snippet; H marks text that matched the query.

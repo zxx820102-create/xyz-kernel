@@ -260,7 +260,7 @@ func TestOldVaultWithoutTimeIsReportedNotGuessed(t *testing.T) {
 	}
 }
 
-// 具名回归：MCP 那条路不变——单次上限仍是主线的 10 条（不是搜索新加的 50/100）、空查询仍被拦、输出里没有片段标记，
+// 具名回归：MCP 那条路的边界不变（每条只多带一个时间，见 mcp_search_test.go）——单次上限仍是主线的 10 条（不是搜索新加的 50/100）、空查询仍被拦、输出里没有片段标记，
 // 工具说明里也没有新参数（日期窗、前后相邻只给命令行和 Studio）。
 func TestMCPSearchStaysAsItWas(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vault")

@@ -29,7 +29,7 @@ type vaultSearchItem struct {
 	Text   string `json:"text"`
 	Volume string `json:"volume"`
 	// Set only by searchVaultContext (Studio and the search command); the
-	// MCP search keeps its old shape. Text stays whole: Snippet is a view of it.
+	// MCP search looks up each entry's time itself (mcpWhen). Text stays whole: Snippet is a view of it.
 	Snippet []searchSpan `json:"snippet,omitempty"`
 	Cut     bool         `json:"cut,omitempty"`
 	Time    string       `json:"time,omitempty"`  // when the record was written if the export said so, else when its volume was sealed (UTC); empty = unknown
