@@ -56,6 +56,8 @@ jobs:
           ./dist/xyz-hyper-linux-amd64 verify dist/xyz-kernel-source-v2.xyz
           python3 -B verifiers/python/verify_xyz_v2.py dist/xyz-kernel-source-v2.xyz
           python3 -I -S scripts/package_desktop.py dist
+          # Claude Desktop extension: double-click to connect, no JSON to edit
+          python3 -I -S -B scripts/package_mcpb.py dist "$GITHUB_REF_NAME"
           (cd dist && sha256sum * > SHA256SUMS.txt)
 
       - name: Gate - README commands run on the built binaries
@@ -73,6 +75,8 @@ jobs:
           "$RUNNER_TEMP/xyz" help | head -n 1 | grep -q '^usage: xyz COMMAND' || { echo "GATE FAIL: started as xyz, usage does not say xyz"; fail=1; }
           ./dist/xyz-hyper-linux-amd64 help >/dev/null 2>&1 || { echo "GATE FAIL: xyz-hyper help"; fail=1; }
           ./dist/xyz-hyper-linux-amd64 chain human-reach kernel/chain/testdata/human.tsv --links kernel/chain/testdata/human-links.tsv >/dev/null || { echo "GATE FAIL: chain human-reach"; fail=1; }
+          # Unpack the extension we are about to publish, start it with its own manifest command, search once.
+          XYZ_MCPB_BUNDLE=dist/XYZ-Memory.mcpb python3 -I -S -B scripts/test_package_mcpb.py || { echo "GATE FAIL: Claude extension"; fail=1; }
           [ "$fail" -eq 0 ] || exit 1
           echo "README commands gate: PASS"
 
