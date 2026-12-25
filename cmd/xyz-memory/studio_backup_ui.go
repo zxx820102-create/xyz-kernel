@@ -31,7 +31,10 @@ const studioScriptBackup = `const BACKUP = {
     needShares: '先填两份恢复份额，再选备份文件。', working: '正在打开备份…',
     restored: j => '合进来了 ' + j.added + ' 条，本来就有的 ' + j.skipped + ' 条没有重复存。' +
       (j.forgotten_here ? '有 ' + j.forgotten_here + ' 条是你在这里忘掉过的，没有带回来。' : '') +
-      (j.same_key ? '' : '\n这台电脑用的是另一把钥匙：请点「生成 3 份恢复份额」，给这把钥匙也抄一套，旧的那套打不开这里。\n那台电脑上忘掉过的不会过来；但以后在这里重新导入那时的聊天导出，它们可能会再出现，看到就再忘一次。'),
+      (j.unsure_forgotten ? T().unsureForgotten(j.unsure_forgotten) : '') +
+      (j.same_key ? '' : '\n这台电脑用的是另一把钥匙：请点「生成 3 份恢复份额」，给这把钥匙也抄一套，旧的那套打不开这里。') +
+      (j.forgotten_there ? '\n那台电脑上忘掉过的没有带过来；以后在这里导入聊天导出，也会照样挡住。' : '') +
+      (j.may_return ? '\n那台电脑上忘掉过的没有带过来；但它的删除记录没能一起搬来，以后在这里重新导入那时的聊天导出，它们可能会再出现，看到就再忘一次。' : ''),
     restoreFail: '没合进来：'
   },
   en: {
@@ -46,7 +49,10 @@ const studioScriptBackup = `const BACKUP = {
     needShares: 'First fill in two recovery shares, then pick the backup file.', working: 'Opening the backup…',
     restored: j => 'Added ' + j.added + '; ' + j.skipped + ' were here already and were not stored twice.' +
       (j.forgotten_here ? ' ' + j.forgotten_here + ' had been forgotten here and were left out.' : '') +
-      (j.same_key ? '' : '\nThis computer has a key of its own: press "Generate 3 Shares" and write down a set for it too; the old set does not open this one.\nWhat was forgotten on the other computer does not come over, but importing an old chat export here later may bring it back; if you see it, forget it again.'),
+      (j.unsure_forgotten ? ' ' + T().unsureForgotten(j.unsure_forgotten) : '') +
+      (j.same_key ? '' : '\nThis computer has a key of its own: press "Generate 3 Shares" and write down a set for it too; the old set does not open this one.') +
+      (j.forgotten_there ? '\nWhat was forgotten on the other computer was left out, and importing a chat export here later will not bring it back.' : '') +
+      (j.may_return ? '\nWhat was forgotten on the other computer was left out, but its deletion record could not be taken along: importing an old chat export here later may bring it back; if you see it, forget it again.' : ''),
     restoreFail: 'Nothing was added: '
   }
 };
@@ -79,7 +85,7 @@ $('backupFileBtn').onclick = async () => {
     setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
     await askBackup();
     $('backupMsg').textContent = B().done(name, cmd) + (sharesMade ? '' : B().next);
-  } catch (e) { $('backupMsg').textContent = B().fail + e.message; }
+  } catch (e) { if (e instanceof TypeError) lost(); $('backupMsg').textContent = B().fail + e.message; }
   finally { $('backupFileBtn').disabled = false; }
 };
 $('restoreBtn').onclick = () => {
@@ -97,7 +103,7 @@ $('restoreFile').onchange = async e => {
     $('keyWizMsg').textContent = B().restored(await r.json());
     $('shA').value = $('shB').value = '';
     doSearch();
-  } catch (e) { $('keyWizMsg').textContent = B().restoreFail + e.message; }
+  } catch (e) { if (e instanceof TypeError) lost(); $('keyWizMsg').textContent = B().restoreFail + e.message; }
   finally { $('restoreBtn').disabled = false; }
 };
 

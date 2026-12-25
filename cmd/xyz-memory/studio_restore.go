@@ -25,29 +25,42 @@ var (
 // that each have a key of their own. Nothing here is replaced or removed.
 // What was forgotten in the backup's vault stays out, and so does what was
 // forgotten here.
-func restoreInto(dir string, key [32]byte, file, shareA, shareB string) (res ingestResult, sameKey bool, err error) {
+func restoreInto(dir string, key [32]byte, file, shareA, shareB string) (res restored, err error) {
 	old, err := recoverKey2Of3(shareA, shareB)
 	if err != nil {
-		return res, false, err
+		return res, err
 	}
 	tmp, err := os.MkdirTemp(filepath.Dir(file), "vault-*")
 	if err != nil {
-		return res, false, err
+		return res, err
 	}
 	from := filepath.Join(tmp, "vault")
 	if _, err := restoreSuitcase(file, old, from); err != nil {
 		if strings.Contains(err.Error(), "failed decryption") {
-			return res, false, errBackupLocked
+			return res, errBackupLocked
 		}
-		return res, false, errors.Join(errNotABackup, err)
+		return res, errors.Join(errNotABackup, err)
 	}
 	snap, err := defaultVaultCache.snapshot(from, old)
 	defaultVaultCache.invalidate(from, old)
 	if err != nil {
-		return res, false, err
+		return res, err
 	}
-	res, err = ingestRecords(dir, key, snap.records(), maxRecords, false)
-	return res, old == key, err
+	res.sameKey = old == key
+	if res.ingestResult, err = ingest(dir, key, snap.records(), ingestHow{from: snap}); err != nil {
+		return res, err
+	}
+	forgot, err := takeReceipts(dir, key, from, old)
+	res.staysOut, res.mayReturn = forgot && err == nil, err != nil
+	return res, nil // the memories are in; what could not be taken along is said
+}
+
+type restored struct {
+	ingestResult
+	sameKey bool
+	// What was forgotten on the other computer: staysOut also when an old export
+	// is imported here later; mayReturn when its receipt could not be taken over.
+	staysOut, mayReturn bool
 }
 
 // handleStudioRestore takes the backup file as the body. A page of another
@@ -73,13 +86,14 @@ func handleStudioRestore(mu *sync.Mutex, dir string, key [32]byte, token string)
 			return
 		}
 		mu.Lock()
-		res, sameKey, err := restoreInto(dir, key, file, shareHeader(r, "X-Share-A"), shareHeader(r, "X-Share-B"))
+		res, err := restoreInto(dir, key, file, shareHeader(r, "X-Share-A"), shareHeader(r, "X-Share-B"))
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeStudioJSON(w, map[string]any{"added": res.Added, "skipped": res.Skipped - res.Blocked, "forgotten_here": res.Blocked, "same_key": sameKey})
+		writeStudioJSON(w, map[string]any{"added": res.Added, "skipped": res.Skipped - res.Blocked, "forgotten_here": res.Blocked, "same_key": res.sameKey,
+			"forgotten_there": res.staysOut, "may_return": res.mayReturn, "unsure_forgotten": res.Unsure})
 	}
 }
 

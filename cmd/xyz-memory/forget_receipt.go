@@ -52,6 +52,7 @@ type forgottenSet struct {
 	// that has none and may need one, a day later for clocks that disagree.
 	tagged     bool
 	plainUntil string
+	elsewhere  []*forgottenSet // what came with backups of other computers, see receipt_moved.go
 }
 
 // saidTag names a message by what does not depend on any file: conversation,
@@ -78,7 +79,18 @@ func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 }
 
 func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
-	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), ids: map[string]bool{}, digests: map[string]bool{}}
+	own, moved := splitMoved(rows)
+	s := newReceiptSet(receiptChild(key, "id"), receiptChild(key, "legacy"), own)
+	for _, m := range moved {
+		if other := m.set(); other != nil {
+			s.elsewhere = append(s.elsewhere, other)
+		}
+	}
+	return s
+}
+
+func newReceiptSet(idKey, legacyKey []byte, rows []forgetReceipt) *forgottenSet {
+	s := &forgottenSet{idKey: idKey, legacyKey: legacyKey, ids: map[string]bool{}, digests: map[string]bool{}}
 	for i, r := range rows {
 		if r.IDMAC != "" {
 			s.ids[r.IDMAC] = true
@@ -93,8 +105,6 @@ func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
 	}
 	return s
 }
-
-func (s *forgottenSet) has(id string) bool { return s.asker().has(id) }
 
 func decodeReceipt(line []byte, key [32]byte, legacy bool) (forgetReceipt, error) {
 	var row forgetReceipt
@@ -196,7 +206,7 @@ func stageForgetReceipt(dir, stage string, key [32]byte, id string, gone ...reco
 		return errReceiptUnreadable
 	}
 	// Clearing a hidden copy of an ID already forgotten keeps its one row.
-	if !newForgottenSet(key, rows).has(id) {
+	if !newForgottenSet(key, rows).hider().has(id) {
 		rows = append(rows, receiptRows(key, id, gone)...)
 	}
 	var buf bytes.Buffer

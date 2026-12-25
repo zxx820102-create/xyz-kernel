@@ -89,7 +89,7 @@ func resolveIDs(snap *vaultSnapshot, refs []string) ([]string, error) {
 		if len(normalizeIDRef(ref)) < shortIDLen {
 			return nil, errUnknown
 		}
-		id, err := resolveIDPrefix(snap.order, ref)
+		id, err := snap.resolveID(snap.order, ref)
 		if err != nil {
 			return nil, err
 		}

@@ -58,8 +58,8 @@ func agree(a, b record) bool {
 	return true
 }
 
-func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recogniser {
-	k := &recogniser{snap: snap, forgot: snap.forgotten.asker(), named: map[string]string{}, shared: map[seat]bool{}, copies: map[copyKey][]string{},
+func recognise(snap *vaultSnapshot, incoming []record, forgot *forgetAsker, seats []seatIndex) *recogniser {
+	k := &recogniser{snap: snap, forgot: forgot, named: map[string]string{}, shared: map[seat]bool{}, copies: map[copyKey][]string{},
 		done: map[string]bool{}, taken: map[string]bool{}, as: map[string]string{}, gone: map[string]bool{}, have: map[string]bool{}, also: map[string][]string{}, label: map[string]string{}, numbered: map[string]bool{}, placed: map[seat]int{},
 		find: placeFinder{left: searchBudget, spare: spareSearches, size: map[string]int{}, shift: map[string][]int{}}}
 	for _, m := range seats {

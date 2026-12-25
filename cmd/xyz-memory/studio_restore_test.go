@@ -72,7 +72,7 @@ func TestStudioBringsInAnotherComputersBackup(t *testing.T) {
 	}
 	// Whole lines, as people copy them, with a full-width colon.
 	code, out := send(backup, "Share #3："+shares[2], " share-1: "+shares[0], nil)
-	if code != 200 || !strings.Contains(out, `"added":3,"forgotten_here":1,"same_key":false,"skipped":1`) {
+	if code != 200 || !strings.Contains(out, `"added":3,"forgotten_here":1,"forgotten_there":true,"may_return":false,"same_key":false,"skipped":1,"unsure_forgotten":0`) {
 		t.Fatalf("%d %s", code, out)
 	}
 	all, err := searchVaultContext(dir, key, searchOpts{Limit: 100})

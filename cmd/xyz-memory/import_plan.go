@@ -16,13 +16,17 @@ type ingestPlan struct {
 // planIngest decides which incoming records are new, which only add a time,
 // title or conversation to a stored one (the merged record is what is written),
 // and which are skipped. It fills the counters in res.
-func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult, seats []seatIndex) (*ingestPlan, error) {
+func planIngest(snap *vaultSnapshot, incoming []record, how ingestHow, res *ingestResult) (*ingestPlan, error) {
+	forgot := snap.forgotten.asker()
+	if how.byHand || how.from != nil { // the person's own doing, not what an old file happens to hold
+		forgot = snap.forgotten.hider()
+	}
 	for _, r := range incoming {
 		if !r.valid() {
 			return nil, errFormat
 		}
 	}
-	p := &ingestPlan{recogniser: recognise(snap, incoming, seats), res: res, existing: maps.Clone(snap.byID),
+	p := &ingestPlan{recogniser: recognise(snap, incoming, forgot, how.seats), res: res, existing: maps.Clone(snap.byID),
 		firstOf: map[messageKey]string{}, changed: maps.Clone(snap.named), known: map[string]bool{}}
 	res.Unsure = p.unsure
 	nameUpdates(p.changed, incoming)
@@ -33,7 +37,7 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 			continue
 		}
 		forgotten := p.forgot.has(id)
-		if p.gone[id] || (forgotten && !byHand) {
+		if p.gone[id] || (forgotten && !how.byHand) {
 			res.Skipped++
 			res.Blocked++
 			continue

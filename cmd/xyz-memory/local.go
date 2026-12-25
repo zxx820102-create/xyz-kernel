@@ -54,7 +54,7 @@ func onlyNew(a, b []record, forgotten *forgottenSet) ([]record, []record) {
 		snap.byID[r["id"]], at[r["id"]] = r, i
 		snap.order = append(snap.order, r["id"])
 	}
-	known, named := recognise(snap, b, nil), map[string]bool{}
+	known, named := recognise(snap, b, snap.forgotten.asker(), nil), map[string]bool{}
 	nameUpdates(named, a)
 	nameUpdates(named, b)
 	a = slices.Clone(a)

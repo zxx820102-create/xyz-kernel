@@ -210,7 +210,7 @@ func TestReceiptOlderThanTheMessageIsNotTried(t *testing.T) {
 		row(id, "2026-01-02T03:04:05.1Z"),
 		row("x", "2026-03-01T00:00:00.5Z"), row("said:x", "2026-03-01T00:00:00.5Z"),
 	})
-	if set.plainUntil != "2026-01-03T03:04:05Z" || !set.has(id) || !set.has("said:x") || set.has("y") {
+	if set.plainUntil != "2026-01-03T03:04:05Z" || !set.hider().has(id) || !set.hider().has("said:x") || set.hider().has("y") {
 		t.Fatalf("plainUntil=%q", set.plainUntil)
 	}
 }

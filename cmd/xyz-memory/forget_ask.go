@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	stdhash "hash"
+	"slices"
 )
 
 // forgetAsker answers "was this forgotten?" for many records in a row; nobody
@@ -12,23 +13,37 @@ import (
 type forgetAsker struct {
 	set            *forgottenSet
 	byID, byDigest stdhash.Hash
+	elsewhere      []*forgetAsker
 }
 
-// asker is for what comes in: what it knows is not taken into the vault.
+// asker is for files that come in: what it knows is not taken into the vault,
+// whether it was forgotten here or on a computer a backup came from.
 func (s *forgottenSet) asker() *forgetAsker {
+	a := s.hider()
+	if s != nil {
+		for _, other := range s.elsewhere {
+			a.elsewhere = append(a.elsewhere, other.hider())
+		}
+	}
+	return a
+}
+
+// hider is for what is in the vault already, and for what the person brings in
+// knowing it: only what was forgotten here counts.
+func (s *forgottenSet) hider() *forgetAsker {
 	if s == nil {
 		return &forgetAsker{}
 	}
-	return &forgetAsker{s, hmac.New(sha256.New, s.idKey), hmac.New(sha256.New, s.legacyKey)}
+	return &forgetAsker{set: s, byID: hmac.New(sha256.New, s.idKey), byDigest: hmac.New(sha256.New, s.legacyKey)}
 }
-
-// hider is for what is in the vault already: what it knows is not shown.
-func (s *forgottenSet) hider() *forgetAsker { return s.asker() }
 
 // has: forgotten under this ID (or name, see saidTag).
 func (a *forgetAsker) has(id string) bool {
 	if a.set == nil {
 		return false
+	}
+	if slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool { return o.has(id) }) {
+		return true
 	}
 	if tagIn(a.set.ids, a.byID, []byte(id)) {
 		return true
@@ -53,6 +68,9 @@ func tagIn(tags map[string]bool, mac stdhash.Hash, input []byte) bool {
 
 // said: forgotten under any ID, by what the message says of itself.
 func (a *forgetAsker) said(r record) bool {
+	if slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool { return o.said(r) }) {
+		return true
+	}
 	return a.set != nil && a.set.tagged && saidTag(r) != "" && a.has(saidTag(r))
 }
 
@@ -66,5 +84,8 @@ func (a *forgetAsker) record(r record) bool {
 // untraced: some receipt names an old ID only, and was not written before this
 // message: the message may be the one, under a number of its chat not known.
 func (a *forgetAsker) untraced(r record) bool {
+	if slices.ContainsFunc(a.elsewhere, func(o *forgetAsker) bool { return o.untraced(r) }) {
+		return true
+	}
 	return a.set != nil && a.set.plainUntil != "" && r["time"] <= a.set.plainUntil
 }

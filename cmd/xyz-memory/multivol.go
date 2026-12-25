@@ -12,8 +12,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
 var (
@@ -95,9 +93,16 @@ func loadAllVolumeRecords(dir string, key [32]byte) (map[string]record, map[stri
 	return byID, volOf, snap.volCount, nil
 }
 
+// undatedVolume stands where a volume's name has its time, see volumeTime.
+const undatedVolume = "0000"
+
 func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string {
 	sum := sha256.Sum256(raw)
-	prefix := fmt.Sprintf("vol-%s-%s", now.UTC().Format("20060102T150405Z"), hex.EncodeToString(sum[:4]))
+	stamp := now.UTC().Format("20060102T150405Z")
+	if now.IsZero() {
+		stamp, now = undatedVolume, time.Now()
+	}
+	prefix := fmt.Sprintf("vol-%s-%s", stamp, hex.EncodeToString(sum[:4]))
 	candidate := filepath.Join(dir, prefix+".xyze")
 	if _, err := os.Lstat(candidate); os.IsNotExist(err) {
 		return candidate
@@ -124,52 +129,8 @@ var errRetract = errors.New("这句之前忘掉过，想记回需要先撤掉它
 // Studio file drop and note box, remember). A forgotten ID is skipped unless
 // byHand: the owner typing the sentence again is a new, explicit choice, so it
 // is saved and its deletion receipt row is taken back first.
-func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool, seats ...seatIndex) (res ingestResult, err error) {
-	if perVol <= 0 || perVol > maxRecords {
-		perVol = maxRecords
-	}
-	if err = core.MkdirPrivate(dir); err != nil {
-		return res, errPublish
-	}
-	snap, err := defaultVaultCache.snapshot(dir, key)
-	if err != nil {
-		return res, err
-	}
-	plan, err := planIngest(snap, incoming, byHand, &res, seats)
-	if err != nil {
-		return res, err
-	}
-	fresh := plan.fresh
-	// Retract before writing: if it fails nothing was saved and nothing changed.
-	if len(res.Resaved) > 0 && retractForget(dir, key, res.Resaved) != nil {
-		return ingestResult{}, errRetract
-	}
-	for start := 0; start < len(fresh); {
-		end := min(start+perVol, len(fresh))
-		raw, eErr := encodeRows(fresh[start:end])
-		for eErr != nil && end-start > 1 {
-			end = start + (end-start)/2
-			raw, eErr = encodeRows(fresh[start:end])
-		}
-		if eErr != nil {
-			return res, eErr
-		}
-		volPath := formatConflictFreeVolumeName(dir, raw, time.Now().UTC())
-		if err = seal(volPath, key, raw); err != nil {
-			return res, err
-		}
-		for _, r := range fresh[start:end] {
-			if !plan.known[r["id"]] {
-				res.Added++
-			}
-		}
-		res.Written++
-		start = end
-	}
-	if len(plan.named) > 0 {
-		_ = nameReceipts(dir, key, plan.named) // for later; this import did not need it
-	}
-	return res, nil
+func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool, seats ...seatIndex) (ingestResult, error) {
+	return ingest(dir, key, incoming, ingestHow{perVol: perVol, byHand: byHand, seats: seats})
 }
 
 func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {

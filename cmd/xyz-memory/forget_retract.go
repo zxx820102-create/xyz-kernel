@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 
 	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
@@ -35,6 +36,26 @@ func retractForget(dir string, key [32]byte, ids []string) error {
 // (saidTag), the way a new receipt has it: from then on the message is known
 // under any ID, also where nothing tells its old number. named: old ID -> name.
 func nameReceipts(dir string, key [32]byte, named map[string]string) error {
+	names := map[string]string{}
+	for id, name := range named {
+		sum := sha256.Sum256([]byte(id))
+		names[receiptTag(key, "id", id)] = name
+		names[receiptTag(key, "legacy", hex.EncodeToString(sum[:]))] = name
+	}
+	return editReceipts(dir, key, func(rows []forgetReceipt) (out []forgetReceipt) {
+		for _, row := range rows {
+			out = append(out, row)
+			if name := names[row.IDMAC+row.LegacyMAC]; name != "" {
+				out = append(out, forgetReceipt{IDMAC: receiptTag(key, "id", name), Time: row.Time})
+			}
+		}
+		return out
+	})
+}
+
+// editReceipts rewrites the receipt under the lock a forget takes. The plain log
+// of a much older version is left alone: the next forget moves it.
+func editReceipts(dir string, key [32]byte, edit func([]forgetReceipt) []forgetReceipt) error {
 	forgetMu.Lock()
 	defer forgetMu.Unlock()
 	lock, err := lockForget(dir)
@@ -45,34 +66,25 @@ func nameReceipts(dir string, key [32]byte, named map[string]string) error {
 	if err := recoverForget(dir, filepath.Join(dir, ".xyz-forget"), key); err != nil {
 		return err
 	}
-	target := filepath.Join(dir, forgetReceiptFile)
-	if _, err := os.Lstat(target); err != nil {
-		return err // only the plain log of a much older version: the next forget moves it
+	if _, err := os.Lstat(filepath.Join(dir, legacyReceiptFile)); err == nil {
+		return errPrivate
 	}
 	rows, err := readForgetReceipts(dir, key)
 	if err != nil {
 		return err
 	}
-	names := map[string]string{}
-	for id, name := range named {
-		sum := sha256.Sum256([]byte(id))
-		names[receiptTag(key, "id", id)] = name
-		names[receiptTag(key, "legacy", hex.EncodeToString(sum[:]))] = name
+	next := edit(rows)
+	if len(next) == len(rows) && slices.Equal(next, rows) {
+		return nil
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
-	for _, row := range rows {
-		add := []forgetReceipt{row}
-		if name := names[row.IDMAC+row.LegacyMAC]; name != "" {
-			add = append(add, forgetReceipt{IDMAC: receiptTag(key, "id", name), Time: row.Time})
-		}
-		for _, r := range add {
-			if enc.Encode(r) != nil || b.Len() > maxJSON {
-				return errPublish
-			}
+	for _, r := range next {
+		if enc.Encode(r) != nil || b.Len() > maxJSON {
+			return errPublish
 		}
 	}
-	return replaceReceipt(dir, key, target, b.Bytes(), false)
+	return replaceReceipt(dir, key, filepath.Join(dir, forgetReceiptFile), b.Bytes(), false)
 }
 
 func dropReceiptRows(dir string, key [32]byte, ids []string) error {
