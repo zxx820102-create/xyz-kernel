@@ -183,7 +183,7 @@ func handleMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath st
 	case mcpReadTool:
 		resp = handleMCPRead(sess, dir, key, id, raw)
 	case mcpOpenTool:
-		resp = handleMCPOpen(sess, dir, id, time.Now())
+		resp = handleMCPOpen(dir, key, id, time.Now())
 	default:
 		resp = dispatchMCPToolCall(sess, dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
 	}

@@ -51,13 +51,84 @@ func TestLongFileBecomesManyEntries(t *testing.T) {
 	if err != nil || len(res.Matches) != 1 || !strings.Contains(res.Matches[0].Text, "放在外婆那里") {
 		t.Fatalf("want the one part that says it: %d, %v", len(res.Matches), err)
 	}
-	edited, err := parseDirectInput("", "日记.md", []byte(diary(400, "保险箱的钥匙拿回来了")))
-	if err != nil {
-		t.Fatal(err)
+	// Changed in the middle, or with a new day on top: only the parts around it are new.
+	for name, text := range map[string]string{
+		"middle": diary(400, "保险箱的钥匙拿回来了"),
+		"top":    "## 新的一天\n" + strings.Repeat("今天写在最前面。", 60) + "\n\n" + text,
+	} {
+		edited, err := parseDirectInput("", "日记.md", []byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		added, skipped, _, err := ingestRecordsToDir(dir, key, edited, maxRecords)
+		if err != nil || added == 0 || added > 4 || skipped < len(edited)-4 {
+			t.Errorf("%s: added %d and skipped %d of %d", name, added, skipped, len(edited))
+		}
 	}
-	added, skipped, _, err := ingestRecordsToDir(dir, key, edited, maxRecords)
-	if err != nil || added > 2 || skipped < len(edited)-2 {
-		t.Errorf("an edited copy added %d and skipped %d of %d", added, skipped, len(edited))
+}
+
+// Without headings and blank lines at regular places the cuts still find each
+// other again after an insertion, and a part is neither tiny nor huge.
+func TestCutsDependOnTheTextAroundThem(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 300; i++ {
+		b.WriteString(strings.Repeat("第"+string(rune('甲'+i))+"段说的事。", 5+i*7%40) + "\n\n")
+	}
+	before, after := splitText(b.String()), splitText("今天新加的一小段。\n\n"+b.String())
+	same := map[string]bool{}
+	total := 0
+	for i, p := range before {
+		same[p] = true
+		n := utf8.RuneCountInString(p)
+		total += n
+		if n > partMax || (n < partMin && i < len(before)-1) {
+			t.Errorf("a part of %d characters", n)
+		}
+	}
+	fresh := 0
+	for _, p := range after {
+		if !same[p] {
+			fresh++
+		}
+	}
+	if fresh > 3 || total/len(before) < 600 {
+		t.Errorf("%d of %d parts are new after one line on top; %d characters on average", fresh, len(after), total/len(before))
+	}
+}
+
+func TestSplitKeepsIndentation(t *testing.T) {
+	code := "```python\n" + strings.Repeat("def f(x):\n    if x:\n        return 1\n\n    return 0\n\n", 200) + "```"
+	want := strings.ReplaceAll(code, "\r\n", "\n")
+	if got := strings.Join(splitText(code), "\n\n"); got != want {
+		t.Fatalf("the code changed: %d characters became %d", len(want), len(got))
+	}
+}
+
+// An older version kept a long file (up to 512 KB) as one entry. Dropping it in
+// again must not store it a second time in parts, and once forgotten it must
+// not come back in parts.
+func TestLongFileAnOlderVersionKeptWhole(t *testing.T) {
+	text := diary(40, "保险箱的钥匙放在外婆那里")
+	whole := makeRecord("text", zeroSHA, "file:日记.md", "note", strings.TrimSpace(text))
+	for name, forgotten := range map[string]bool{"kept": false, "forgotten": true} {
+		dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{3}
+		if _, _, _, err := ingestRecordsToDir(dir, key, []record{whole}, 100); err != nil {
+			t.Fatal(err)
+		}
+		if forgotten {
+			if n, err := forgetRecord(dir, key, whole["id"]); n != 1 || err != nil {
+				t.Fatal(n, err)
+			}
+		}
+		seats := seatIndex{}
+		rows, err := parseDirectInput("", "日记.md", []byte(text), seats)
+		if err != nil || len(rows) < 3 {
+			t.Fatal(len(rows), err)
+		}
+		res, err := ingestRecords(dir, key, rows, maxRecords, false, seats)
+		if err != nil || res.Added != 0 || res.Skipped != len(rows) || (res.Blocked == len(rows)) != forgotten {
+			t.Errorf("%s: %+v %v", name, res, err)
+		}
 	}
 }
 

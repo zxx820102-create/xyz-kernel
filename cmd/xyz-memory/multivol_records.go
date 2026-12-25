@@ -121,7 +121,7 @@ func parseDirectInput(source, filename string, raw []byte, seats ...seatIndex) (
 	if text == "" {
 		return nil, errFormat
 	}
-	return noteRows(source, srcSHA, filename, text), nil
+	return noteRows(source, srcSHA, filename, text, seats), nil
 }
 
 // mergeRecords is the one conflict rule for two copies of the same id: the

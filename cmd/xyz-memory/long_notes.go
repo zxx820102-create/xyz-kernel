@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
 	"path"
 	"strings"
 	"time"
@@ -11,41 +13,48 @@ import (
 // whole, a diary of a year would match every search and would go to an AI whole.
 const (
 	splitOver = 3000 // characters; a shorter file stays one entry
-	partAim   = 1500 // a part is closed at the next break once it is this long
-	partMin   = 300  // a heading starts a new part once the current one is this long
-	partMax   = 3000 // a paragraph longer than this is cut at the end of a sentence
+	partAim   = 1200 // how long a part is on average
+	partMin   = 300  // no part ends before this, except the last one
+	partMax   = 3000 // no part is longer, and a longer paragraph is cut
 )
 
-func noteRows(source, srcSHA, filename, text string) []record {
+func noteRows(source, srcSHA, filename, text string, seats []seatIndex) []record {
+	whole := makeRecord(source, srcSHA, "file:"+filename, "note", text)
 	if utf8.RuneCountInString(text) <= splitOver {
-		return []record{makeRecord(source, srcSHA, "file:"+filename, "note", text)}
+		return []record{whole}
 	}
 	var rows []record
 	title := path.Base(strings.ReplaceAll(filename, `\`, "/"))
 	for _, part := range splitText(text) {
 		// The position has no number in it: after an edit, the parts that did not
 		// change are the same entries as before.
-		rows = append(rows, withMeta(makeRecord(source, srcSHA, "part:"+filename, "note", part), time.Time{}, title, ""))
+		r := withMeta(makeRecord(source, srcSHA, "part:"+filename, "note", part), time.Time{}, title, "")
+		for _, m := range seats {
+			m[r["id"]] = seat{whole: whole["id"]} // an older version kept, or was told to forget, the file as one
+		}
+		rows = append(rows, r)
 	}
 	return rows
 }
 
 // splitText cuts at blank lines and before headings. Joined with blank lines the
-// parts give the text back, apart from the number of blank lines.
+// parts give the text back, apart from the number of blank lines. Where it cuts
+// depends on the paragraph at the cut, not on how much text came before, so
+// something added at the top changes the parts around it and no others.
 func splitText(text string) []string {
 	var parts []string
 	var cur strings.Builder
 	n := 0
 	flush := func() {
-		if s := strings.TrimSpace(cur.String()); s != "" {
-			parts = append(parts, s)
+		if cur.Len() > 0 {
+			parts = append(parts, cur.String())
 		}
 		cur.Reset()
 		n = 0
 	}
 	for _, para := range paragraphs(text) {
 		size := utf8.RuneCountInString(para)
-		if n > 0 && (n+size > partMax || n >= partAim || (n >= partMin && strings.HasPrefix(para, "#"))) {
+		if n > 0 && (n+size > partMax || (n >= partMin && strings.HasPrefix(para, "#"))) {
 			flush()
 		}
 		if n > 0 {
@@ -53,9 +62,19 @@ func splitText(text string) []string {
 		}
 		cur.WriteString(para)
 		n += size
+		if n >= partMin && endsPart(para, size) {
+			flush()
+		}
 	}
 	flush()
 	return parts
+}
+
+// endsPart picks the paragraphs a part may end with, by their own text: the
+// longer one is, the likelier, which gives parts of partAim on average.
+func endsPart(para string, size int) bool {
+	sum := sha256.Sum256([]byte(para))
+	return int(binary.BigEndian.Uint32(sum[:4])%partAim) < size
 }
 
 // paragraphs splits at blank lines; one longer than partMax is cut further, at
@@ -64,8 +83,8 @@ func paragraphs(text string) []string {
 	var out []string
 	var cur []string
 	flush := func() {
-		if p := strings.TrimSpace(strings.Join(cur, "\n")); p != "" {
-			out = append(out, cutLong([]rune(p))...)
+		if len(cur) > 0 { // the spaces a line starts with stay: in code they mean something
+			out = append(out, cutLong([]rune(strings.TrimRight(strings.Join(cur, "\n"), " \t\n")))...)
 		}
 		cur = cur[:0]
 	}
@@ -90,8 +109,8 @@ func cutLong(p []rune) []string {
 				break
 			}
 		}
-		out = append(out, strings.TrimSpace(string(p[:at])))
+		out = append(out, string(p[:at]))
 		p = p[at:]
 	}
-	return append(out, strings.TrimSpace(string(p)))
+	return append(out, string(p))
 }

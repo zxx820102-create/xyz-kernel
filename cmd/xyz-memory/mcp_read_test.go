@@ -42,6 +42,10 @@ func TestLongEntriesComeInPartsAndCanBeReadToTheEnd(t *testing.T) {
 	if n := utf8.RuneCountInString(out); n > 10*(mcpEntryWhole+300) {
 		t.Fatalf("one search gives %d characters", n)
 	}
+	// Hits all over a long entry must not stretch the passage past its limit.
+	if p, note := mcpPassage(strings.Repeat("保险箱 ", 5000), "保险箱"); utf8.RuneCountInString(p) > mcpEntryWhole+1 || note == "" {
+		t.Errorf("a passage of %d characters", utf8.RuneCountInString(p))
+	}
 	if !strings.Contains(out, "钥匙在书架后面") || !strings.Contains(out, "| PART of ") || !strings.Contains(out, "] 保险箱是去年买的\n") || strings.Contains(out, "\n- [chatgpt | user | 000000000000") {
 		t.Fatalf("the matching place of the long one, the short one whole, nothing forged:\n%.1500s", out)
 	}
@@ -73,16 +77,16 @@ func TestMCPOpensTheRoomButNotAgainAndAgain(t *testing.T) {
 	old := openRoomFn
 	defer func() { openRoomFn = old }()
 	opened, fail := 0, error(nil)
-	openRoomFn = func(vault string) error {
-		if vault != dir {
+	openRoomFn = func(vault string, k [32]byte) error {
+		if vault != dir || k != key {
 			t.Errorf("opened %s", vault)
 		}
 		opened++
 		return fail
 	}
-	sess, now := newMCPSession(), time.Now()
+	now := time.Now().Truncate(time.Second)
 	say := func(at time.Time) string {
-		resp := handleMCPOpen(sess, dir, 1, at)
+		resp := handleMCPOpen(dir, key, 1, at)
 		return resp.Result.(map[string]any)["content"].([]map[string]string)[0]["text"]
 	}
 	if a, b, c := say(now), say(now.Add(time.Second)), say(now.Add(time.Minute)); a != mcpOpenedText || b != mcpOpenAgainText || c != mcpOpenedText || opened != 2 {
@@ -91,6 +95,10 @@ func TestMCPOpensTheRoomButNotAgainAndAgain(t *testing.T) {
 	fail = errors.New("no display")
 	if text := say(now.Add(time.Hour)); text != mcpOpenFailText {
 		t.Errorf("a failure must be said: %s", text)
+	}
+	// The key is not beside this vault: nothing may be claimed.
+	if err := openRoom(dir, key); err == nil {
+		t.Error("claims to have opened a room without its key")
 	}
 	if err := setAIPaused(dir, true); err != nil {
 		t.Fatal(err)

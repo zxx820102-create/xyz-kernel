@@ -23,6 +23,7 @@ type recogniser struct {
 	taken    map[string]bool      // stored IDs that have their incoming row
 	as       map[string]string    // incoming ID -> stored ID of the same sentence
 	gone     map[string]bool      // incoming ID -> forgotten under another ID
+	have     map[string]bool      // incoming ID -> part of a file already stored as one entry
 	numbered map[string]bool      // stored files whose IDs hold numbers that were worked out
 	placed   map[seat]int         // old number of a conversation, by its seat in this import
 	forgot   func(id string) bool
@@ -52,13 +53,16 @@ func agree(a, b record) bool {
 
 func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recogniser {
 	k := &recogniser{snap: snap, forgot: snap.forgotten.asker(), shared: map[seat]bool{}, copies: map[copyKey][]string{},
-		done: map[string]bool{}, taken: map[string]bool{}, as: map[string]string{}, gone: map[string]bool{}, numbered: map[string]bool{}, placed: map[seat]int{},
+		done: map[string]bool{}, taken: map[string]bool{}, as: map[string]string{}, gone: map[string]bool{}, have: map[string]bool{}, numbered: map[string]bool{}, placed: map[seat]int{},
 		find: placeFinder{left: searchBudget, size: map[string]int{}, shift: map[string][]int{}}}
 	for _, m := range seats {
 		k.seats = m
 	}
 	for _, r := range incoming {
 		id := r["id"]
+		if whole := k.seats[id].whole; whole != "" && k.settleWhole(id, whole) {
+			continue
+		}
 		if snap.holds(id) {
 			k.taken[id], k.done[id] = true, true
 		} else if k.forgot(id) {
@@ -82,6 +86,21 @@ func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recog
 	}
 	k.searchReceipts(chats)
 	return k
+}
+
+// settleWhole: a long file that an older version stored as one entry is not
+// stored a second time in parts, and one that was forgotten does not come back
+// in parts. The person can forget the old entry and drop the file in by hand.
+func (k *recogniser) settleWhole(id, whole string) bool {
+	switch {
+	case k.forgot(whole):
+		k.forget(id)
+	case k.snap.holds(whole):
+		k.done[id], k.have[id] = true, true
+	default:
+		return false
+	}
+	return true
 }
 
 func (k *recogniser) open(r record) bool { return !k.done[r["id"]] }
@@ -180,7 +199,7 @@ func (k *recogniser) chats(incoming []record) []chat {
 	at, node, seen := map[seat]int{}, map[seat]int{}, map[string]bool{}
 	for _, r := range incoming {
 		s, ok := k.seats[r["id"]]
-		if !ok || seen[r["id"]] { // two exports in one import hold the same rows
+		if !ok || s.whole != "" || seen[r["id"]] { // two exports in one import hold the same rows
 			continue
 		}
 		seen[r["id"]] = true

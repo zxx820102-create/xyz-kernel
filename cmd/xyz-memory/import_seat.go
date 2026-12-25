@@ -22,6 +22,9 @@ type seat struct {
 	conv int    // number of the conversation in that file, from 0
 	kind string // "cg" (ChatGPT) or "cl" (Claude)
 	node string // ChatGPT: the message's own node ID; Claude: its number in the conversation
+	// whole is set for a part of a long file, and nothing else is: the ID an older
+	// version gave the file as one entry (long_notes.go).
+	whole string
 }
 
 // seatIndex holds the seat of every parsed chat message, by record ID. Parsers

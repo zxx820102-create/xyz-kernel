@@ -17,8 +17,12 @@ const (
 	mcpOpenFailText    = "The memory room could not be opened from here. The person can open " + mcpStudio + "."
 )
 
-// mcpOpenEvery keeps a program from filling the screen with windows.
-const mcpOpenEvery = 30 * time.Second
+// mcpOpenEvery keeps a program from filling the screen with windows, also one
+// that connects again each time: the last opening is noted next to the vault.
+const (
+	mcpOpenEvery = 30 * time.Second
+	roomOpenFile = ".xyz-opened"
+)
 
 func mcpOpenDefinition() map[string]any {
 	return map[string]any{
@@ -32,14 +36,20 @@ var openRoomFn = openRoom
 
 // openRoom starts this same program as the person would. It outlives the AI
 // program, and in launch mode it prints no link, so the AI never sees the token.
-func openRoom(vaultDir string) error {
+func openRoom(vaultDir string, key [32]byte) error {
 	exe, err := resolvedExecutable(os.Executable)()
 	if err != nil {
 		return err
 	}
+	// The key file is only known by its usual place. Elsewhere, say so instead of
+	// opening a window that ends at once, or another memory.
+	keyPath := filepath.Join(filepath.Dir(vaultDir), "owner.key")
+	if got, err := loadKey(keyPath); err != nil || got != key {
+		return errPrivate
+	}
 	args := []string{"start"}
 	if !mcpDefaultVault(vaultDir) {
-		args = []string{"studio", "--key", filepath.Join(filepath.Dir(vaultDir), "owner.key"), "--dir", vaultDir}
+		args = []string{"studio", "--key", keyPath, "--dir", vaultDir}
 	}
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(os.Environ(), launcherEnv+"=1")
@@ -47,18 +57,27 @@ func openRoom(vaultDir string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	return cmd.Process.Release()
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	select {
+	case err := <-ended: // at once: it failed, or found the room open and showed it
+		return err
+	case <-time.After(browserWait):
+		return nil
+	}
 }
 
-func handleMCPOpen(sess *mcpSession, dir string, id any, now time.Time) mcpResponse {
-	text := mcpOpenedText
+func handleMCPOpen(dir string, key [32]byte, id any, now time.Time) mcpResponse {
+	text, noted := mcpOpenedText, filepath.Join(dir, roomOpenFile)
+	last, _ := os.ReadFile(noted)
+	at, err := time.Parse(time.RFC3339, string(last))
 	switch {
-	case !sess.opened.IsZero() && now.Sub(sess.opened) < mcpOpenEvery:
+	case err == nil && now.Sub(at).Abs() < mcpOpenEvery:
 		text = mcpOpenAgainText
-	case openRoomFn(dir) != nil:
+	case openRoomFn(dir, key) != nil:
 		return mcpToolRefusal(id, mcpOpenFailText)
 	default:
-		sess.opened = now
+		_ = writePrivateBytes(noted, []byte(now.UTC().Format(time.RFC3339)))
 	}
 	return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": text}}}}
 }
