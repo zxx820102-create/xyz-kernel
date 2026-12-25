@@ -236,12 +236,16 @@ func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
 }
 
 func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit int) (vaultSearchResult, error) {
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
 	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		return vaultSearchResult{}, err
+	}
+	return snap.search(query, sourceFilter, limit), nil
+}
+
+func (snap *vaultSnapshot) search(query, sourceFilter string, limit int) vaultSearchResult {
+	if limit <= 0 || limit > 100 {
+		limit = 50
 	}
 	bySource := make(map[string]int, len(snap.bySource))
 	maps.Copy(bySource, snap.bySource)
@@ -290,7 +294,7 @@ func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit 
 	for _, s := range scored {
 		res.Matches = append(res.Matches, s.item)
 	}
-	return res, nil
+	return res
 }
 
 func runImportDir(ref vaultRef, key [32]byte, stdin io.Reader, out io.Writer) error {

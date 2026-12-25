@@ -291,7 +291,7 @@ func compactVaultDir(dir string, key [32]byte, archiveDir string, apply bool, pe
 	sort.Strings(ids)
 	merged := make([]record, 0, len(ids))
 	for _, id := range ids {
-		merged = append(merged, snap.withSavedTime(id))
+		merged = append(merged, snap.byID[id])
 	}
 	chunks := (len(merged) + perVol - 1) / perVol
 	rep := compactReport{

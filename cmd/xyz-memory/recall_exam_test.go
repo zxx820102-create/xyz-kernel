@@ -61,7 +61,7 @@ func TestRecallExam(t *testing.T) {
 	}{
 		{"one keyword", func(it item) string { return it.Keyword }, 12},
 		{"the question as asked", func(it item) string { return it.Question }, 17},
-		{"several synonyms", func(it item) string { return it.Synonyms }, 26},
+		{"several synonyms", func(it item) string { return it.Synonyms }, 27},
 	} {
 		found, stale := 0, 0
 		for _, it := range items {

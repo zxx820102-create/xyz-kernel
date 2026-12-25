@@ -40,6 +40,7 @@ type vaultSnapshot struct {
 	volOf      map[string]string
 	bySource   map[string]int
 	docFreq    map[string]int
+	hanFreq    map[rune]int // entries containing each Han character, see inEntry
 	docToks    map[string]map[string]bool
 	avgDocLen  float64
 	// order lists every record ID once, volumes in name order then row order;
@@ -159,10 +160,11 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		volOf:      make(map[string]string),
 		bySource:   make(map[string]int),
 		docFreq:    make(map[string]int),
+		hanFreq:    make(map[rune]int),
 		docToks:    make(map[string]map[string]bool),
 		seq:        make(map[string]int),
 	}
-	totalToks := 0
+	totalToks, seenHan := 0, map[rune]bool{}
 	for _, vp := range vols {
 		base := filepath.Base(vp)
 		for _, r := range loaded[vp].rows {
@@ -194,6 +196,7 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 			for t := range toks {
 				snap.docFreq[t]++
 			}
+			countHan(snap.hanFreq, seenHan, r["text"])
 		}
 	}
 	if len(snap.byID) > 0 {
@@ -278,14 +281,14 @@ func scoreBM25Record(q string, qToks, expQ map[string]bool, id string, text stri
 	var buf [16]string
 	hit := buf[:0]
 	for t := range expQ {
-		if docToks[t] {
+		if inEntry(docToks, text, t) {
 			hit = append(hit, t)
 		}
 	}
 	slices.Sort(hit)
 	var sum float64
 	for _, t := range hit {
-		df := float64(snap.docFreq[t])
+		df := float64(snap.entriesWith(t))
 		idf := math.Log(1 + (nDocs-df+0.5)/(df+0.5))
 		w := 1.0
 		if !qToks[t] {

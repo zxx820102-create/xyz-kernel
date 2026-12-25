@@ -125,9 +125,7 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 // copy's value is kept: source_sha256 is where the copy came from (the id
 // already covers source, position, role and text, so a newer export of the same
 // chats keeps the first hash), and title is a name the user may have changed on
-// the platform between two exports. The time must still agree, except on a note:
-// there it only says when the note was saved (see withSavedTime), and the same
-// sentence saved on two computers keeps the earlier one.
+// the platform between two exports. The time must still agree.
 // The result carries every key either copy has, so a later import of the same
 // file can add a time to a record an older version stored without one.
 func mergeRecords(a, b record) (record, bool) {
@@ -135,10 +133,6 @@ func mergeRecords(a, b record) (record, bool) {
 	maps.Copy(out, a)
 	for k, v := range b {
 		if prev, ok := out[k]; ok {
-			if k == "time" && a["role"] == "note" {
-				out[k] = min(prev, v)
-				continue
-			}
 			if prev != v && k != "source_sha256" && k != "title" {
 				return nil, false
 			}
