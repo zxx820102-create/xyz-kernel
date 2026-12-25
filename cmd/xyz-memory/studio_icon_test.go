@@ -175,9 +175,14 @@ func TestKeySplitGuide(t *testing.T) {
 	if err := os.Rename(kp, kp+".new"); err != nil {
 		t.Fatal(err)
 	}
+	out.Reset()
 	if err := run(again, strings.NewReader(""), &out, false, false); err != nil {
 		t.Fatalf("the command in the guide does not work: %v", err)
 	}
+	if !strings.Contains(out.String(), "钥匙找回来了") || strings.Contains(out.String(), " start") {
+		t.Errorf("say it worked, and no bare start for a vault kept elsewhere: %q", out.String())
+	}
+
 	if got, err := loadKey(kp); err != nil || got != key {
 		t.Fatalf("recovered key differs: %v", err)
 	}

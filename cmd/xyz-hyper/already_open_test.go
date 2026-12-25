@@ -199,6 +199,15 @@ func TestSecondStartIsNotFooledOnTheSamePort(t *testing.T) {
 	if recorded == "" || res.StatusCode != http.StatusForbidden {
 		t.Errorf("没口令的照旧 403，签名放在响应头里：%d %q", res.StatusCode, recorded)
 	}
+	// 把域名指到本机的网页也能连上来；对它不签名，不然固定的一个数能换来固定的答案。
+	req.Host = "evil.example:" + addr[strings.LastIndexByte(addr, ':')+1:]
+	if res, err = (&http.Transport{DisableKeepAlives: true}).RoundTrip(req); err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if got := res.Header.Get(proofHeader); got != "" {
+		t.Errorf("用别的域名来问也签了：%q", got)
+	}
 	stop()
 	for name, proof := range map[string]string{"学它回 403 和 200": "", "照着念旧签名": recorded} {
 		t.Run(name, func(t *testing.T) {
@@ -223,6 +232,9 @@ func TestSecondStartIsNotFooledOnTheSamePort(t *testing.T) {
 			}
 			if handed.Load() != 0 {
 				t.Error("把口令递给了冒充者")
+			}
+			if !strings.Contains(errs, "启动，让旧的登录作废") || !strings.Contains(errs, "so old sign-ins stop working") {
+				t.Errorf("刚打开过这个地址的人要知道怎么作废旧登录：%s", errs)
 			}
 		})
 	}

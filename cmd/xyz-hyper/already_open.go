@@ -42,9 +42,9 @@ const (
 		"先到原来那个终端窗口按 Ctrl+C 关掉它，再运行这条命令。\n" +
 		forgetFlag + " was not carried out: the program is still running at %[1]s and signed-in browsers still work. Press Ctrl+C in its terminal window first, then run this command again.\n"
 	portTakenText = "没有打开：%[1]s 被别的程序占着，它没能证明自己是你之前开的那个。先别在浏览器里打开这个地址。\n" +
-		"如果就是你开的（比如用了 " + lanFlag + "，或者换过数据文件夹），到那个窗口按 Ctrl+C 再试。想另开一个：在命令后面写别的端口，例如 xyz-hyper %[2]s %[3]s\n" +
+		"如果就是你开的（比如用了 " + lanFlag + "，或者换过数据文件夹），到那个窗口按 Ctrl+C 再试。刚用浏览器打开过这个地址的：关掉那个程序后，加 " + forgetFlag + " 启动，让旧的登录作废（自己设了口令的，换一个口令）。想另开一个：在命令后面写别的端口，例如 xyz-hyper %[2]s %[3]s\n" +
 		"Not started: another program is using %[1]s and could not prove it is the one you opened earlier. Do not open that address in your browser for now.\n" +
-		"If it is yours (for example started with " + lanFlag + " or another data folder), press Ctrl+C in its window and try again. Or use another port: xyz-hyper %[2]s %[3]s\n"
+		"If it is yours (for example started with " + lanFlag + " or another data folder), press Ctrl+C in its window and try again. If you have just opened that address in a browser, close that program and start with " + forgetFlag + " so old sign-ins stop working (or change your own token). Or use another port: xyz-hyper %[2]s %[3]s\n"
 )
 
 // claimListen 检查绑定规则并占住端口；做不到就说清楚并退出。
@@ -85,10 +85,11 @@ func runningProof(key [32]byte, addr, nonce, token string) string {
 }
 
 // answerWho 应答「占着端口的是谁」。地址取这条连接实际连到的那一头，不信请求里写的。
+// 只答用本机地址来问的：换了域名指到本机的网页，可以反复问同一个数，把答案当指纹认人。
 func answerWho(w http.ResponseWriter, r *http.Request, key [32]byte, token string) {
 	nonce := r.Header.Get(whoHeader)
 	addr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
-	if ok && len(nonce) == nonceLen {
+	if ok && len(nonce) == nonceLen && isLoopbackListen(r.Host) {
 		w.Header().Set(proofHeader, runningProof(key, addr.String(), nonce, "")+" "+runningProof(key, addr.String(), nonce, token))
 	}
 }
