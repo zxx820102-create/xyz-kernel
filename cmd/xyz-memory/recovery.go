@@ -162,6 +162,16 @@ func runKeyRecover(o options) error {
 	return writeRecoveredKey(o.key, key)
 }
 
+// keyBackText (候选措辞): a bare start opens the default vault, so it is only
+// named when that is the one whose key came back.
+func keyBackText(keyPath string) string {
+	text := "钥匙找回来了，已经能打开这些记忆。 / The key is back and opens this memory.\n"
+	if base, err := defaultMemoryDir(); err == nil && filepath.Clean(keyPath) == filepath.Join(base, "owner.key") {
+		text += "现在运行 / Now run: " + cmdRef() + " start\n"
+	}
+	return text
+}
+
 func writeRecoveredKey(path string, key [32]byte) error {
 	return publish(path, func(tmp string) error {
 		if core.AtomicWriteFile(tmp, key[:], 0o600) != nil {

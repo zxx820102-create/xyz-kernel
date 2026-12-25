@@ -2,9 +2,11 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -127,6 +129,35 @@ func (o searchOpts) aroundResult(snap *vaultSnapshot, res vaultSearchResult) (va
 	return res, nil
 }
 
+const maxTitled = 3 // conversations shown because their title holds the query
+
+// withTitled puts the first entry of every conversation whose title holds the
+// whole query in front: people remember a chat by its name, and the page shows
+// that name, so looking for it must find the chat.
+func (s *vaultSnapshot) withTitled(query string, ids []string) []string {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if utf8.RuneCountInString(q) < mcpQueryMinRunes {
+		return ids
+	}
+	var titled []string
+	seen := map[string]bool{}
+	for _, id := range s.order {
+		title := s.byID[id]["title"]
+		if title == "" || seen[title] || len(titled) == maxTitled || !strings.Contains(strings.ToLower(title), q) {
+			continue
+		}
+		seen[title] = true
+		titled = append(titled, id)
+	}
+	out := titled
+	for _, id := range ids {
+		if !slices.Contains(titled, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 type scoredHit struct {
 	id    string
 	score float64
@@ -188,9 +219,10 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 	for i, h := range hits {
 		ids[i] = h.id
 	}
-	if q != "" && sf == "" && !o.windowed() {
-		ids = snap.withCurrent(ids, limit) // a source or date the person picked stays exactly that
+	if q != "" && sf == "" && !o.windowed() { // a source or date the person picked stays exactly that
+		ids = snap.withCurrent(snap.withTitled(q, ids), limit)
 	}
+	res.Matched = max(res.Matched, len(ids))
 	for _, id := range ids {
 		res.Matches = append(res.Matches, o.item(snap, id, o.Query))
 	}

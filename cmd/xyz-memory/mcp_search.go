@@ -76,6 +76,9 @@ func handleMCPSearch(sess *mcpSession, dir string, key [32]byte, id any, query, 
 	for i, m := range res.Matches {
 		ids[i] = m.ID
 	}
+	if source == "" {
+		ids = snap.withTitled(query, ids)
+	}
 	ids = snap.withCurrent(ids, limit)
 	if !sess.admit(ids) {
 		return mcpToolRefusal(id, mcpBudgetText(len(sess.seen), sess.maxDistinct))
@@ -93,9 +96,9 @@ func handleMCPSearch(sess *mcpSession, dir string, key [32]byte, id any, query, 
 	switch {
 	case res.Total == 0:
 		b.WriteString(mcpEmptyHint)
-	case len(res.Matches) == 0:
+	case len(ids) == 0:
 		b.WriteString(mcpZeroHint)
-	case len(res.Matches) == limit:
+	case len(ids) == limit:
 		b.WriteString(mcpLimitHint)
 	}
 	if len(ids) > 0 {

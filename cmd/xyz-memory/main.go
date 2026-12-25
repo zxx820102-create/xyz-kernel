@@ -21,6 +21,7 @@ var (
 )
 
 const usageText = `usage: xyz-memory COMMAND [options]
+  第一次来：运行 xyz-memory start 打开记忆室，备份也在里面点 / new here: run xyz-memory start, which opens your memory room; backups are made there too
   most commands also need --key FILE; start, forget, remember and mcp can use the default vault without it
   help [COMMAND], COMMAND --help  print this help, or the usage of one command
   --version, version             print build version and module without opening a vault
@@ -360,7 +361,11 @@ func run(args []string, stdin io.Reader, out io.Writer, inTTY, outTTY bool) erro
 		return initialize(o.key)
 	}
 	if o.command == "key-recover" {
-		return runKeyRecover(o)
+		if err := runKeyRecover(o); err != nil {
+			return err
+		}
+		_, err := io.WriteString(out, keyBackText(o.key))
+		return err
 	}
 	if handled, err := runNoKeyCommand(o, stdin, out); handled {
 		return err

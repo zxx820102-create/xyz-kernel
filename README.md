@@ -34,7 +34,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 
 - 装完后，若安装目录不在 PATH 里，安装器会往你的 shell 配置末尾加两行 PATH，先备份并写明怎么撤回（csh／tcsh 只打印）。
 - 不想让它改你的文件：把命令写成 `curl … | XYZ_NO_MODIFY_PATH=1 bash`。
-- 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#quickstart-local-sovereign-memory-studio)用 `key-split` 备份；钥匙丢了就再也打不开。
+- 第一次运行会生成钥匙。**请马上另开一个终端窗口**，运行它打印的那条 `key-split` 命令备份；钥匙丢了就再也打不开。
 - Windows 请[下载 .exe](#download-a-ready-made-program)。
 
 **下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。
@@ -285,7 +285,7 @@ xyz-kernel/
 
 | Area | Tested today | Current boundary / not done yet |
 | :--- | :--- | :--- |
-| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual fuzzy matching, local and offline), 5-source dedup, local Studio, MCP that reads and can only propose | An official ChatGPT ZIP imports directly (time and title kept); very large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
+| **Encrypted local memory (`.xyze`)** | Auto multi-volume sharding, AES-256-GCM at rest, cross-volume search (BM25 plus bilingual synonyms, local and offline; English words must be spelled right), 5-source dedup, local Studio, MCP that reads and can only propose | An official ChatGPT ZIP imports directly (time and title kept); very large ZIP exports use `scripts/memory/memory_import.py`; there is no embedding-based search |
 | **Portable `.xyz` v2.0 capsules** | Four verifiers (Go, Python, Rust, browser Web Crypto) plus Ed25519 signatures | How public keys are distributed and trusted is left to the user or team |
 | **Multi-agent & P2P collaboration** | Frozen-ancestor copy-on-write conflict detection, receipt idempotency, CRDT concurrent offers of help, integer-unit accounting that balances | Large-scale WAN federation and real-person pilots are not done |
 | **Evaluation & comparison (`JEPA`, `ControlledAB`)** | Online updates, frozen-baseline drift checks, rejection when slower, a promotion flow for sanitized wisdom capsules | Verified only on offline / synthetic workloads |
