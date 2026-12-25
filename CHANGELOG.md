@@ -19,6 +19,7 @@ All notable changes to `xyz-kernel` are documented here.
 - **第二天双击就能回来**（`cmd/xyz-memory/launcher_icon.go`、`studio_icon.go`，候选措辞）：记忆室里多了「在桌面放一个图标」（macOS、Windows、Linux）。本人点了才放，不覆盖同名文件，能一键拿掉；图标里只有「打开这个程序」，没有口令和钥匙。关闭页只留一句「下次怎么回来」。`key-split` 说清打出来的三行是什么、放哪里、怎么恢复。Linux 上用鼠标真的双击走过一遍；macOS、Windows 真机还没人试过。
 
 - **许愿的人第二天回得来**（`xyz-hyper app`，`cmd/xyz-hyper/warm_return.go`、`warm_app_ui.go`，候选措辞）：许完愿当场说「放好了」、谁看得到、怎么回来；重启后同一浏览器打开原地址就能进（30 天没来过要重新登录，`--forget-browsers` 全部作废，只限本机）；自己的愿在最上面，有回应显示原话，没有就写「还没有人回应」。愿仍只存在这台电脑上，别的电脑上的人要点对点同步后才可能回应。
+- **许愿页第二批**（`xyz-hyper heal`、`app`，候选措辞）：heal 里「只给自己」的愿现在读得回来（只有写下它的那个浏览器读得到；终端用 `heal --list-private`）；「撤回」先问一句；没关又开一次，给出原来那条能用的链接；heal 也能 30 天内直接回来；费解的词换成平常话；两页都能切中英文。
 
 ### 修正与变更
 - **和别的词一起搜时，单个汉字也能搜到了**（`cmd/xyz-memory/han_term.go`）：库里按两个字两个字切词，「猫 口味」里的「猫」以前对不上「猫换粮了」。命令行、Studio、MCP 都生效；连着写的长词（猫头鹰）不会被拆成单字。
