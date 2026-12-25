@@ -17,4 +17,4 @@ Adopt a **Hierarchical Federated Merkle Merge Architecture** (implemented in `ke
 - Any two federated hubs can synchronize verified state via `.xyz` v2.0 Merkle delta sync over TCP/UDP even during network partitions.
 - Merge throughput scales horizontally with the number of shard cells.
 
-未落地，已退役（2026-12-15 DEAD4 d133a8a：`kernel/federated_merge_mesh.go`（含 SpiralState）的代码已退役，不在树内；原文不改）。
+未落地，已退役（2026-12-15 DEAD4：上文写的 `kernel/federated_merge_mesh.go`（含 SpiralState）已退役，本仓里没有这个文件，历史里也查不到；原文不改）。

@@ -16,7 +16,7 @@ Expected live invariants:
 
 ## 2. Current Milestone State (`v1.0.0-alpha.6` + public `main`)
 - **Repository layout**: Clean zero-dependency Go layout (`cmd/xyz-memory/`, `cmd/xyz-hyper/`, `kernel/` + standalone `kernel/{trispiral,gf256,chain,healing}/`, `verifiers/{python,rust,web}/`, `docs/`, `scripts/install.sh`, `.github/workflows/{ci,security,release}.yml`).
-- **Releases live (public repo)**: `v0.1.0` → `v0.3.0`, `v1.0.0-alpha.1` → `v1.0.0-alpha.6` (multi-OS binaries incl. `linux/arm64` & `windows/arm64` + `.xyz` capsule + `SHA256SUMS.txt` + README-command release gate).
+- **Releases live (public repo)**: `v0.1.0` → `v0.3.0`, `v1.0.0-alpha.1` → `v1.0.0-alpha.6`, except `v1.0.0-alpha.4`, which is a tag without ready-made programs (multi-OS binaries incl. `linux/arm64` & `windows/arm64` + `.xyz` capsule + `SHA256SUMS.txt` + README-command release gate).
 - **CI gates**: 3-OS real-machine CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + 6 native Go security fuzzers (`kernel` + `cmd/xyz-memory`) + `govulncheck` + 0-external-dep gate + `doctor` 0-warning gate + `make evidence` + `make bench`.
 - **Flagship Product (`xyz-memory`)**:
   - Zero-flag `xyz-memory start` & zero-flag `xyz-memory mcp`, 2-of-3 GF(256) offline key recovery (`key-split`/`key-recover`), direct ChatGPT/Claude JSON drag-and-drop, conflict-free immutable volume naming (`vol-<UTC>-<hash>.xyze` for iCloud/Syncthing sync), in-process fingerprint-invalidated vault cache + BM25 bilingual recall, and Studio HTTP security headers.
