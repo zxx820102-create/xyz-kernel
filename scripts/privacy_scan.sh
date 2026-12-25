@@ -8,15 +8,18 @@
 # 三种可以合用。至少给一种。
 #
 # 拦什么：
-#   identity  作者、提交者、tagger 的邮箱不是 noreply（白名单：noreply@github.com、*@users.noreply.github.com、noreply@anthropic.com）
-#   path      本机绝对路径（Users、Volumes、home 三个顶层目录），目录名不分大小写，macOS 盘不分大小写所以小写写法也是真路径（白名单：runner 上的 home 目录）
-#   email     邮箱样式（白名单：example.* 域名、.invalid、noreply、带 FAKE 字样的假数据）。@ 两侧可有空白，也认全角＠
+#   identity  作者、提交者、tagger 的邮箱不是 noreply（白名单：noreply@任何域名、*@users.noreply.github.com）
+#             GitHub 网页替人生成的提交（点 Update branch、Merge、网页改文件）用的是账户设置里的邮箱，改 PR 修不好，只提醒、不算红
+#   path      本机绝对路径（Users、Volumes、home 三个顶层目录），目录名不分大小写，macOS 盘不分大小写所以小写写法也是真路径
+#             （白名单：runner、user、you 这类不指真人的目录名，纯数字的接口路由；只写目录名、后面没有名字的不算）
+#   email     邮箱样式（白名单：example.* 域名、.invalid、noreply、带 FAKE 字样的假数据、git@ 的 SSH 地址、GitHub 与 Cursor 的公开机器人地址）
+#             @ 两侧可有空白，也认全角＠；这两种写法只认常见顶级域名，免得把装饰器、矩阵乘当邮箱
 #   phone     手机号（1[3-9] 开头 11 位、+86 开头）。先把全角数字（０-９）换成半角、把数字间的单个分隔（空格、-、.）收起再匹配；
-#             点分写法最多三段，免得把 IP 地址当手机号。文档里公认的两个示例号白名单
-#   key       私钥头、GitHub 令牌前缀（经典与细粒度）、sk- 开头的密钥、AKIA 开头的云密钥。带 FAKE 字样，或文件名带 .fake 的夹具白名单
+#             分段只认 3-4-4、3-8、7-4，免得把 IP、尺寸表当手机号；小数、网址里的编号、整百万和整 MiB 的数不算。公认的两个示例号白名单
+#   key       私钥头、GitHub 令牌前缀（经典与细粒度）、sk- 开头的密钥、AKIA 开头的云密钥。带 FAKE 字样、AWS 文档的示例钥匙，或文件名带 .fake 的夹具白名单
 #   bigfile   新增或在树里的文件大于 1MB
 #   binary    Mach-O、ELF、PE 可执行文件。文件名带 .fake 的白名单
-#   filename  .env、*.pem、id_rsa、owner-corpus、wish 这些文件名
+#   filename  .env、*.pem、id_rsa、owner-corpus 这些文件名，和仓库根目录的 wish 目录
 #   word      私词表命中。词表只从环境变量 PRIVACY_WORDS_FILE 指的文件读（一行一词，放在仓外或 CI secret），
 #             没给就跳过这一类并打一行提示。词表绝不进仓库
 #
@@ -26,7 +29,7 @@ set -u
 export LC_ALL=C
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//' >&2
 }
 
 RANGE=''
@@ -48,18 +51,23 @@ cd "$top" || exit 2
 
 tmp=$(mktemp -d 2>/dev/null || mktemp -d -t privscan) || { echo "privacy_scan: 建不了临时目录" >&2; exit 2; }
 trap 'rm -rf -- "$tmp"' EXIT
-FIND=$tmp/find; LOC=$tmp/loc; TXT=$tmp/txt
-: >"$FIND"; : >"$LOC"; : >"$TXT"
+FIND=$tmp/find; LOC=$tmp/loc; TXT=$tmp/txt; WARN=$tmp/warn
+: >"$FIND"; : >"$LOC"; : >"$TXT"; : >"$WARN"
 
-RE_PATH='(^|[^A-Za-z0-9_.-])/(Users|Volumes|home)/[^[:space:]")>,;]*'
-ALLOW_PATH='^[^/]?/ho''me/runner($|/)'
-ALLOW_EMAIL='^noreply@|@users\.noreply\.github\.com$|FAKE|@([A-Za-z0-9-]+\.)*example\.[A-Za-z]+$|\.invalid$'
-RE_PHONE='(^|[^0-9A-Za-z])1[3-9][0-9]{9}([^0-9A-Za-z]|$)|\+86[ -]?1[3-9][0-9][ -]?[0-9]{4}[ -]?[0-9]{4}|\+86[ -][0-9]'
+# 目录后面要真有名字才算：首字是字母、数字、下划线或汉字（汉字的 UTF-8 首字节是 E4..E9，中文标点不在里面）
+CJK0=$'\344'; CJK1=$'\351'
+RE_PATH="(^|[^A-Za-z0-9_.-])/(Users|Volumes|home)/[A-Za-z0-9_${CJK0}-${CJK1}][^[:space:]\")>,;]*"
+# 白名单里的尾界 ([^A-Za-z0-9_.-]|$) 不能省：you 放行，yousomeone 照拦
+ALLOW_PATH='^[^/]?[^/]?[^/]?/([Uu]sers|ho''me)/(runner|runneradmin|user|username|yourname|your-name|you|me|name|ubuntu|linuxbrew|vscode|[Ss]hared|[0-9]+)([^A-Za-z0-9_.-]|$)'
+ALLOW_EMAIL='^(noreply|git)@|^support@github\.com$|^cursoragent@cursor\.com$|@users\.noreply\.github\.com$|FAKE|@([A-Za-z0-9-]+\.)*example\.[A-Za-z]+$|\.invalid$|@[0-9]x\.[a-z]+$'
+RE_PHONE='\+86[ -]?1[3-9][0-9][ -]?[0-9]{4}[ -]?[0-9]{4}|\+86[ -][0-9]'
 ALLOW_PHONE='13800138000|13812345678|13912340000'   # 末一个：本分支早先提交里一条测试用的假号，历史不改，只能放行
 RE_KEY='-----BEGIN [A-Z ]*PRIVATE KEY-----|gh''p_[A-Za-z0-9]{20,}|github''_pat_[A-Za-z0-9_]{20,}|(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}'
-ALLOW_KEY='FAKE'
+ALLOW_KEY='FAKE|AKIAIOSFODNN7''EXAMPLE'
 
 AWK_MASK='function mask(t,  n) { n = length(t); if (n <= 4) return "***"; return substr(t, 1, 2) "***(" n ")" }'
+AWK_OK='
+  function ok(e) { return (e ~ /^noreply@/ || e ~ /@users\.noreply\.github\.com$/) }'
 
 # add TAG 名称 [白名单正则] [nomask]：stdin 每行「位置<TAB>命中」，过白名单后记入 findings
 add() {
@@ -79,7 +87,8 @@ stream_add() { # $1=位置前缀；stdin=文本行
 FWB=$'\357\274'; FWAT=$'\357\274\240'; FW0=$'\220'; FW9=$'\231'
 D="([0-9]|${FWB}[${FW0}-${FW9}])"
 # 松的候选：先宽宽地取出来，再由 v_phone、v_email 规范化并严格判定
-RE_PHONE_LOOSE="(^|[^0-9A-Za-z+])(\\+86[ -]?)?(${D}[ .-]?){10}${D}([^0-9A-Za-z]|$)"
+# 前面是「字母/」「字母-」的是网址里的编号，「数字.」的是小数；后面是「.数字」的也是小数
+RE_PHONE_LOOSE="(^[./-]?|[^0-9A-Za-z+./-]|[^0-9]\\.|[^0-9A-Za-z][/-])(\\+86[ -]?)?(${D}[ .-]?){10}${D}(\\.[^0-9]|[^0-9A-Za-z.]|\\.?$)"
 RE_EMAIL_LOOSE="[A-Za-z0-9._%+-]+[[:space:]]*(@|${FWAT})[[:space:]]*[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
 
 # 候选行「位置<TAB>候选」→ 规范化后的手机号「位置<TAB>纯数字」，不是手机号的丢掉
@@ -88,22 +97,22 @@ v_phone() {
     BEGIN { hi = "\220\221\222\223\224\225\226\227\230\231" }
     { t = $2
       for (i = 0; i < 10; i++) gsub(fwb substr(hi, i + 1, 1), i, t)
-      if (t !~ /^[0-9+]/) t = substr(t, 2)          # 去掉前面的边界字符
-      if (t !~ /[0-9]$/) t = substr(t, 1, length(t) - 1)
+      sub(/^[^0-9+]+/, "", t); sub(/[^0-9]+$/, "", t)   # 去掉前后的边界字符
       sub(/^\+86[ -]?/, "", t)
-      g = split(t, grp, /[ .-]/)                       # 分成几段；手机号常见写法最多四段，点分最多三段（IP 是四段）
-      if (g > 4 || (t ~ /\./ && g > 3)) next
-      for (i = 1; i <= g; i++) if (g > 1 && length(grp[i]) < 2) next   # 有分隔时每段至少两位，挡掉 1781510400.0 这类时间戳
+      g = split(t, grp, /[ .-]/); shape = length(grp[1])
+      for (i = 2; i <= g; i++) shape = shape "-" length(grp[i])
+      if (shape !~ /^(11|3-8|7-4|3-4-4)$/) next        # 人写手机号就这几种分法；IP、时间戳、尺寸表都不是
       gsub(/[ .-]/, "", t)                             # t 现在是纯数字
-      if (length(t) != 11 || t !~ /^1[3-9]/) next
+      if (t !~ /^1[3-9]/) next
+      if (t % 1000000 == 0 || t % 1048576 == 0) next   # 138 亿年、16GiB 这类整数
       print $1, t }'
 }
 # 邮箱：全角＠换成@，@ 两侧空白去掉
 v_email() {
   awk -F'\t' -v OFS='\t' -v fwat="$FWAT" '{ t = $2; loose = (t ~ /[[:space:]]@|@[[:space:]]/ || index(t, fwat) > 0)
       gsub(fwat, "@", t); gsub(/[[:space:]]*@[[:space:]]*/, "@", t)
-      # 「func @ a.go:6」这类带空白的写法，域名位若是常见源码后缀就当文件位置，不是邮箱
-      if (loose && t ~ /\.(go|py|rs|js|ts|sh|md|c|h|json|yml|yaml|toml|txt|golden)$/) next
+      # 带空白的写法多半不是邮箱（func @ a.go、use @unittest.skip、x @ self.weight），所以只认常见顶级域名
+      if (loose && t !~ /\.(com|cn|net|org|edu|gov|io|me|co|cc|dev|app|info|xyz|top|hk|tw|jp|uk|de|fr|us|ai|test)$/) next
       print $1, t }'
 }
 
@@ -118,7 +127,7 @@ scan_stream() {
 
 scan_tree() { # 参数同 scan_stream
   local filt=${5:-cat} ic=${6:-}
-  git grep -I -n -o $ic -E -e "$3" HEAD -- . 2>/dev/null |
+  git -c core.quotepath=false grep -I -n -o $ic -E -e "$3" HEAD -- . 2>/dev/null |
     sed -E 's/^HEAD:(.*):([0-9]+):(.*)$/\1:\2'"$(printf '\t')"'\3/' |
     awk -F'\t' '$1 !~ /\.fake/' |
     "$filt" | add "$1" "$2" "${4:-}"
@@ -127,7 +136,7 @@ scan_tree() { # 参数同 scan_stream
 # ---- 私词表 ----
 WORDS=''
 if [ -n "${PRIVACY_WORDS_FILE:-}" ] && [ -r "$PRIVACY_WORDS_FILE" ]; then
-  grep -v -E '^[[:space:]]*(#|$)' "$PRIVACY_WORDS_FILE" >"$tmp/words" 2>/dev/null
+  tr -d '\r' <"$PRIVACY_WORDS_FILE" | grep -v -E '^[[:space:]]*(#|$)' >"$tmp/words" 2>/dev/null
   [ -s "$tmp/words" ] && WORDS=$tmp/words
 fi
 if [ -z "$WORDS" ]; then
@@ -146,7 +155,7 @@ check_blobs() { # $1=rows(oid size path loc)；$2=可选，只对这些路径查
       if (b ~ /\.pem$/) return ".pem"
       if (b ~ /^id_(rsa|dsa|ecdsa|ed25519)$/) return "id_rsa 类私钥文件"
       if (p ~ /owner-corpus/) return "owner-corpus"
-      if (p ~ /(^|\/)wish(\/|$|\.)/) return "wish"
+      if (p ~ /^wish(\/|$)/) return "wish"
       return ""
     }
     { w = bad($3); if (w != "") printf "FAIL  [filename] 敏感文件名（%s）  %s  [%s]\n", w, $4, $3 }' "$rows" >>"$FIND"
@@ -175,29 +184,28 @@ if [ -n "$RANGE" ]; then
 
   # 作者、提交者
   git log --format='%h%x09%ae%x09%ce' "$RANGE" |
-    awk -F'\t' "$AWK_MASK"'
-      function ok(e) { return (e == "noreply@github.com" || e == "noreply@anthropic.com" || e ~ /@users\.noreply\.github\.com$/) }
+    awk -F'\t' -v wf="$WARN" "$AWK_MASK$AWK_OK"'
+      !ok($2) && $3 == "noreply@github.com" { printf "commit %s [%s]\n", $1, mask($2) >> wf; next }
       { if (!ok($2)) printf "FAIL  [identity] 作者邮箱不是 noreply  commit %s  [%s]\n", $1, mask($2)
         if (!ok($3)) printf "FAIL  [identity] 提交者邮箱不是 noreply  commit %s  [%s]\n", $1, mask($3) }' >>"$FIND"
   # tagger：只看指向这个范围里提交的带注解标签
   git for-each-ref --format='%(objecttype)%09%(*objectname)%09%(taggeremail)%09%(refname:short)' refs/tags |
-    awk -F'\t' "$AWK_MASK"'
-      function ok(e) { return (e == "noreply@github.com" || e == "noreply@anthropic.com" || e ~ /@users\.noreply\.github\.com$/) }
+    awk -F'\t' "$AWK_MASK$AWK_OK"'
       NR==FNR { c[$1] = 1; next }
       $1 == "tag" && ($2 in c) { e = $3; gsub(/[<>]/, "", e); if (!ok(e)) printf "FAIL  [identity] tagger 邮箱不是 noreply  tag %s  [%s]\n", $4, mask(e) }' "$tmp/commits" - >>"$FIND"
 
   # 提交信息（含作者名、trailer）
   git log --format='@@@COMMIT@@@ %h%n%an%n%cn%n%B' "$RANGE" |
     awk -v lf="$LOC" -v tf="$TXT" '
-      /^@@@COMMIT@@@ / { c = substr($0, 15); next }
+      /^@@@COMMIT@@@ / { c = substr($0, 14); next }
       { print "commit " c " 提交信息" >> lf; print $0 >> tf }'
 
   # 每个提交新增的行
   git -c core.quotepath=false log --no-merges -p -U0 --no-color --no-ext-diff --no-textconv --format='@@@COMMIT@@@ %h' "$RANGE" |
     awk -v lf="$LOC" -v tf="$TXT" '
-      /^@@@COMMIT@@@ / { c = substr($0, 15); hdr = 0; next }
+      /^@@@COMMIT@@@ / { c = substr($0, 14); hdr = 0; next }
       /^diff --git / { hdr = 1; p = ""; next }
-      hdr && /^\+\+\+ / { p = substr($0, 7); next }
+      hdr && /^\+\+\+ / { p = substr($0, 7); sub(/\t$/, "", p); next }   # 文件名带空格时 git 会在末尾补一个 TAB
       hdr && /^--- / { next }
       /^@@ / { hdr = 0; s = $0; sub(/^@@ -[0-9,]+ \+/, "", s); sub(/[ ,].*$/, "", s); ln = s + 0; next }
       !hdr && /^\+/ { if (p !~ /\.fake/) { print c ":" p ":L" ln >> lf; print substr($0, 2) >> tf } ln++ }'
@@ -205,7 +213,7 @@ if [ -n "$RANGE" ]; then
   # 新增或修改的文件：大小、文件头、文件名
   git -c core.quotepath=false log --no-merges --no-renames --raw --no-abbrev --diff-filter=AM --format='@@@COMMIT@@@ %h' "$RANGE" |
     awk -F'\t' '
-      /^@@@COMMIT@@@ / { c = substr($0, 15); next }
+      /^@@@COMMIT@@@ / { c = substr($0, 14); next }
       /^:/ { split($1, f, " "); if (f[2] == "160000") next; print f[4] "\t" c "\t" $2 }' | sort -u >"$tmp/raw"
   cut -f1 "$tmp/raw" | sort -u | git cat-file --batch-check='%(objectname) %(objectsize)' 2>/dev/null >"$tmp/sizes"
   awk -F'\t' 'NR==FNR { split($0, s, " "); sz[s[1]] = s[2]; next }
@@ -252,12 +260,20 @@ if [ -n "$WORDS" ] && [ -s "$TXT" ]; then
     awk -F: 'NR==FNR { loc[FNR] = $0; next } { print loc[$1] "\t" "x" }' "$LOC" - | add word 私词表命中 '' nomask
 fi
 
+if [ -s "$WARN" ]; then
+  echo "WARN  [identity] GitHub 网页生成的提交里带着账户的真实邮箱，合并后会一直公开：$(head -n 5 "$WARN" | tr '\n' ' ')（共 $(wc -l <"$WARN" | tr -d ' ') 个，不算红）"
+  echo "WARN  账户主人去 GitHub → Settings → Emails 勾上 Keep my email addresses private，以后就不会了"
+  [ "${GITHUB_ACTIONS:-}" = true ] && echo "::warning title=提交里有真实邮箱::GitHub → Settings → Emails 勾上 Keep my email addresses private，以后网页生成的提交就不带真实邮箱"
+fi
+
 sort -u "$FIND" -o "$FIND"
 n=$(wc -l <"$FIND" | tr -d ' ')
 if [ "$n" -gt 0 ]; then
   head -n 80 "$FIND"
   [ "$n" -gt 80 ] && echo "……另有 $((n - 80)) 条没显示"
   echo "privacy_scan: 红，$n 处命中（命中内容只露前两个字符；改掉再提交，提交信息、作者邮箱也算）"
+  echo "怎么改：假邮箱用 example.com，示例目录用 /ho""me/user，假钥匙带上 FAKE 或放进文件名带 .fake 的夹具；提交里的要改写那个提交（git commit --amend 或 rebase）。"
+  echo "PR 标题、正文改完后，要再推一个提交，或关掉再打开这个 PR，才会重新检查；点 Re-run 读到的还是旧正文。"
   exit 1
 fi
 echo "privacy_scan: 绿，0 处命中"

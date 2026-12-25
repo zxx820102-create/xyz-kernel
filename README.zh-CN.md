@@ -274,6 +274,7 @@ make ci-local
 不论是人还是 AI 助手，都按同一套可复现的规则来：
 - 起步请读 [AGENTS.md](AGENTS.md)、[docs/START-HERE.md](docs/START-HERE.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - 硬性要求：`go.mod` 保持 **0 第三方依赖**、`doctor --all` 保持 **0 告警**、`deadcode` 保持 **0 不可达函数**、**0 隐私泄露**。
+- 隐私检查：CI 里的 `privacy` 会扫提交、整棵树、PR 标题和正文。人名、家人词那一项要仓库设了 Actions secret `PRIVACY_WORDS` 才查；没设也会通过，但日志和小结里会写「私词检查未启用：未设私词表」。设法见 [CONTRIBUTING.md](CONTRIBUTING.md#private-word-list-for-maintainers)。
 - 延伸文档：[docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md)、[SECURITY.md](SECURITY.md)。
 
 ---

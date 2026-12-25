@@ -85,11 +85,12 @@ jobs:
         run: |
           # -trimpath keeps source paths relative. A binary that still names a .go file under a home or volume
           # directory was built wrongly (or on a personal machine) and must not ship.
+          # The release job itself runs on Linux, so /home counts too.
           # Only paths that name a .go file count: xyz-memory's own sanitizer contains those directory words as patterns.
           fail=0
           for f in dist/*; do
             case "$f" in *.txt|*.xyz) continue ;; esac
-            if strings -a "$f" | grep -E '/(Users|Volumes)/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]*\.go' >/dev/null; then
+            if strings -a "$f" | grep -E '/(Users|Volumes|home)/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]*\.go' >/dev/null; then
               echo "GATE FAIL: $f carries a local source path (built without -trimpath?)"; fail=1
             fi
           done

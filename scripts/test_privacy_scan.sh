@@ -218,6 +218,56 @@ expect_green 'PR 正文干净' --text "$tmp/body-ok.txt"
 printf 'see /%s/someone/x\n' "$U" >"$tmp/body2.txt"
 expect_red 'PR 正文里的路径' path --text "$tmp/body2.txt"
 
+# ---- 无辜的 PR 不许变红（拿本仓历史 PR 和常见写法试出来的） ----
+innocent() { printf '%s\n' "$2" >"$tmp/innocent.txt"; expect_green "不误拦：$1" --text "$tmp/innocent.txt"; }
+newrepo
+innocent '宇宙年龄的 11 位整数' "about 138""00000000 and 137""87000000 years"
+innocent '16GiB 的字节数' "171""79869184 bytes"
+innocent '圆周率小数' "pi 3.141""59265358"
+innocent '一排尺寸数字' 'sizes 1536 1024 768 and 1600 3200 800'
+innocent 'CI 运行记录和评论的链接' "https://github.com/x/y/actions/runs/168""76543210 and /pull/1#issuecomment-137""12345678"
+innocent 'git 的 SSH 地址' "git clone git${AT}github.com:x/y.git"
+innocent 'Dependabot 的签名' "Signed-off-by: dependabot[bot] <support${AT}github.com>"
+innocent 'Cursor 的署名' "Co-authored-by: Cursor <cursoragent${AT}cursor.com>"
+innocent 'Python 装饰器和矩阵乘' "use ${AT}unittest.skip here, y = x ${AT} self.weight"
+innocent '两倍图文件名' "icon${AT}2x.png"
+innocent '只说目录名，没有写是谁的' "starts with \`/$U/\` or \`/$H/\`, /$V/"
+innocent 'CI 机器和通用示例的目录' "/$U/runner/work/x /$H/user/x /$U/you/x /$H/<name>/x /$U/.../x"
+innocent '接口路由' "GET /users/123 and /users/42/posts"
+innocent 'AWS 文档的示例钥匙' "AK""IAIOSFODNN7EXAMPLE"
+newrepo; mkdir -p kernel/wish docs; echo x >kernel/wish/ledger.go; echo x >cmd_wish.go; echo x >kernel/wish.go; echo x >docs/wish.md; commit_all
+expect_green '不误拦：许愿功能的代码和文档' --range "$BASE..HEAD"
+newrepo; echo a >a; git add -A; GIT_AUTHOR_EMAIL="noreply${AT}openai.com" GIT_COMMITTER_EMAIL="noreply${AT}openai.com" git commit -q -m x
+expect_green '不误拦：别家 AI 的 noreply 身份' --range "$BASE..HEAD"
+# 放宽之后，真的仍要拦住
+stillred() { printf '%s\n' "$3" >"$tmp/stillred.txt"; expect_red "仍拦：$1" "$2" --text "$tmp/stillred.txt"; }
+stillred '名字以 you 开头的目录' path "/$U/yousomeone/work"
+stillred '中文用户名的目录' path "/$U/张三/work"
+stillred '小数点结尾的手机号' phone "请打 137""12345678."
+stillred '冒号后的手机号' phone "电话:137""12345678，谢谢"
+stillred '带空白的真邮箱' email "write to someone ${AT} corp.com"
+stillred '同名不同域的 support' email "support${AT}corp.com"
+
+# ---- GitHub 网页替人生成的提交：邮箱来自账户设置，改 PR 修不好，只提醒 ----
+newrepo; echo a >a; git add -A; GIT_AUTHOR_EMAIL="someone${AT}corp.test" GIT_COMMITTER_EMAIL="noreply${AT}github.com" git commit -q -m x
+expect_green '网页生成的提交：不红' --range "$BASE..HEAD"
+printf '%s' "$out" | grep -q '^WARN.*Keep my email' && ok '网页生成的提交：提醒去哪里关' || bad '网页生成的提交：应提醒去哪里关'
+printf '%s' "$out" | grep -q 'someone' && bad '提醒里不应出现完整邮箱' || ok '提醒里不出现完整邮箱'
+
+# ---- 报出来的提交号要能直接 git show ----
+newrepo; echo "mail someone${AT}corp.test" >doc.txt; commit_all "contact someone${AT}corp.test"
+run_scan --range "$BASE..HEAD"
+want=$(git rev-parse --short HEAD)
+[ "$(printf '%s' "$out" | grep -c "$want")" -ge 2 ] && ok '报出的提交号完整' || { bad "报出的提交号应是 ${want}"; printf '%s\n' "$out" | sed 's/^/        /'; }
+
+newrepo; mkdir 'a b'; echo "mail someone${AT}corp.test" >'a b/中 文.txt'; commit_all
+run_scan --range "$BASE..HEAD" --tree
+[ "$(printf '%s\n' "$out" | grep -c 'a b/中 文.txt:L\{0,1\}1  \[so')" = 2 ] && ok '文件名带空格和中文：位置照样准' || { bad '文件名带空格和中文：位置应写清'; printf '%s\n' "$out" | sed 's/^/        /'; }
+
+# ---- 发版闸：发版在 Linux 上构建，那里的路径在 home 目录下，也要能认出来 ----
+rel_re=$(sed -n "s/.*strings -a .* grep -E '\([^']*\)'.*/\1/p" "$here/../.github/workflows/release.yml")
+printf '/%s/runner/work/x/cmd/a.go\n' "$H" | grep -q -E "$rel_re" && ok '发版闸认得 Linux 构建机的路径' || bad '发版闸应认得 Linux 构建机的路径'
+
 # ---- 输出不抄原文 ----
 newrepo; echo "mail zzlongname.private${AT}corp.test" >doc.txt; commit_all
 run_scan --range "$BASE..HEAD"
