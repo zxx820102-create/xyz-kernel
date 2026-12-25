@@ -156,9 +156,14 @@ func kindCounts(rows []record) string {
 
 // readFolderEntries reads every supported file in one folder listing; notes say which were left out and why.
 func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []record, notes []string, filesRead, unsupported int) {
+	inside := 0
 	for _, e := range entries {
 		// Hidden files such as .DS_Store belong to the system, not to the person.
-		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		if strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		if e.IsDir() {
+			inside++
 			continue
 		}
 		if !folderExtOK(e.Name()) {
@@ -173,10 +178,16 @@ func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []reco
 			unsupported++
 		}
 		if err != nil {
+			if note == "" && !errors.Is(err, errNotText) { // never leave a file out without a word
+				notes = append(notes, fmt.Sprintf("没存：%s 里没有读到文字。 / Skipped %s: no text could be read from it.\n", e.Name(), e.Name()))
+			}
 			continue
 		}
 		filesRead++
 		all = append(all, rows...)
+	}
+	if inside > 0 {
+		notes = append(notes, fmt.Sprintf("里面还有 %d 个文件夹，没有进去；想存的话，对它们各运行一次。 / %d folders inside were not opened; run this once for each one you want.\n", inside, inside))
 	}
 	return all, notes, filesRead, unsupported
 }

@@ -118,10 +118,10 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 		}
 	}
 	text := strings.TrimSpace(string(raw))
-	if text == "" || len(text) > maxText {
+	if text == "" {
 		return nil, errFormat
 	}
-	return []record{makeRecord(source, srcSHA, "file:"+filename, "note", text)}, nil
+	return noteRows(source, srcSHA, filename, text), nil
 }
 
 // mergeRecords is the one conflict rule for two copies of the same id: the

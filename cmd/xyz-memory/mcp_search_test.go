@@ -128,13 +128,13 @@ func TestEveryMCPToolSaysWhatItMayDo(t *testing.T) {
 	t.Setenv("XYZ_MCP_AUDIT_LOG", filepath.Join(t.TempDir(), "audit.log"))
 	resp := handleMCPRequest(newMCPSession(), t.TempDir(), [32]byte{}, "cosmos.xyz", mcpRequest{ID: 1, Method: "tools/list"})
 	tools := resp.Result.(map[string]any)["tools"].([]map[string]any)
-	if len(tools) != 6 {
-		t.Fatalf("want all 6 tools listed, got %d", len(tools))
+	if len(tools) != 8 {
+		t.Fatalf("want all 8 tools listed, got %d", len(tools))
 	}
 	for _, tool := range tools {
 		a, _ := tool["annotations"].(map[string]bool)
 		_, saysDestroy := a["destructiveHint"]
-		if a["readOnlyHint"] != (tool["name"] != mcpProposeTool) || a["destructiveHint"] || !saysDestroy {
+		if a["readOnlyHint"] != (tool["name"] != mcpProposeTool && tool["name"] != mcpOpenTool) || a["destructiveHint"] || !saysDestroy {
 			t.Errorf("%v is marked wrongly: %v", tool["name"], a)
 		}
 	}

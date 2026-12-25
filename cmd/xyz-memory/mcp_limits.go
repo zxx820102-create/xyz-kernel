@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -19,6 +20,7 @@ type mcpSession struct {
 	seen        map[string]bool // record IDs already returned in this connection
 	maxDistinct int
 	proposed    int // sentences handed over in this connection
+	opened      time.Time
 }
 
 func newMCPSession() *mcpSession {

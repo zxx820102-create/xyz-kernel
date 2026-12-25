@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 )
 
 const (
@@ -133,7 +134,7 @@ func handleMCPRequest(sess *mcpSession, dir string, key [32]byte, cosmosPath str
 		for _, tool := range tools {
 			tool["annotations"] = mcpReadOnly
 		}
-		tools = append(tools, mcpProposeDefinition())
+		tools = append(tools, mcpReadDefinition(), mcpProposeDefinition(), mcpOpenDefinition())
 		return mcpResponse{
 			JSONRPC: "2.0", ID: req.ID,
 			Result: map[string]any{"tools": tools},
@@ -179,6 +180,10 @@ func handleMCPToolCall(sess *mcpSession, dir string, key [32]byte, cosmosPath st
 		resp = handleMCPForget(dir, key, id, raw)
 	case mcpProposeTool:
 		resp = handleMCPPropose(sess, dir, key, id, raw)
+	case mcpReadTool:
+		resp = handleMCPRead(sess, dir, key, id, raw)
+	case mcpOpenTool:
+		resp = handleMCPOpen(sess, dir, id, time.Now())
 	default:
 		resp = dispatchMCPToolCall(sess, dir, key, cosmosPath, id, call.Name, call.Arguments.Query, call.Arguments.Source, call.Arguments.Limit, call.Arguments.Target, call.Arguments.Mode, call.Arguments.Capsule)
 	}
