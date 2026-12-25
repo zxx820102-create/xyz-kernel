@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -173,5 +174,38 @@ func TestImportFolderSaysWhatItLeftOut(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
 		}
+	}
+}
+
+// A short file says which file it was, like the parts of a long one; a note
+// typed by hand was no file. The ID stays what older versions gave it, and the
+// day it was saved stays too when the name is added later.
+func TestShortFileKeepsItsName(t *testing.T) {
+	rows, err := parseDirectInput("", `C:\资料\旧记事本.txt`, []byte("修空调的师傅姓方"))
+	if err != nil || len(rows) != 1 || rows[0]["title"] != "旧记事本.txt" {
+		t.Fatal(rows, err)
+	}
+	old := makeRecord("text", zeroSHA, `file:C:\资料\旧记事本.txt`, "note", "修空调的师傅姓方")
+	if rows[0]["id"] != old["id"] {
+		t.Error("the name changed the ID")
+	}
+	if typed, err := parseDirectInput("text", typedNote, []byte("买牛奶")); err != nil || typed[0]["title"] != "" {
+		t.Error(typed, err)
+	}
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{4}
+	raw, err := encodeRows([]record{old})
+	if err != nil || os.MkdirAll(dir, 0o700) != nil || seal(filepath.Join(dir, "vol-20260403T010203Z-abcd1234.xyze"), key, raw) != nil {
+		t.Fatal(err)
+	}
+	res, err := ingestRecords(dir, key, rows, maxRecords, false)
+	if err != nil || res.Added != 0 || res.Enriched != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at, ok := snap.timeOf(old["id"]); !ok || at.Format(time.DateOnly) != "2026-04-03" || snap.byID[old["id"]]["title"] == "" {
+		t.Errorf("saved on %v, titled %q", at, snap.byID[old["id"]]["title"])
 	}
 }

@@ -72,7 +72,7 @@ func runRemember(o options, stdin io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	rows, err := parseDirectInput("text", "note.md", raw)
+	rows, err := parseDirectInput("text", typedNote, raw)
 	if err != nil {
 		return errRememberSize
 	}

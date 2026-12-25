@@ -18,13 +18,20 @@ const (
 	partMax   = 3000 // no part is longer, and a longer paragraph is cut
 )
 
+// typedNote is the file name that stands for no file: words typed in the memory
+// room or after "remember".
+const typedNote = "note.md"
+
 func noteRows(source, srcSHA, filename, text string, seats []seatIndex) []record {
 	whole := makeRecord(source, srcSHA, "file:"+filename, "note", text)
+	title := path.Base(strings.ReplaceAll(filename, `\`, "/"))
 	if utf8.RuneCountInString(text) <= splitOver {
+		if filename != typedNote {
+			whole = withMeta(whole, time.Time{}, title, "")
+		}
 		return []record{whole}
 	}
 	var rows []record
-	title := path.Base(strings.ReplaceAll(filename, `\`, "/"))
 	for _, part := range splitText(text) {
 		// The position has no number in it: after an edit, the parts that did not
 		// change are the same entries as before.
