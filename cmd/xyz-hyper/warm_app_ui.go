@@ -1,5 +1,6 @@
 package main
 
+// 页面上的话都是候选措辞，待主人定。英文在 warm_app_en.go。
 const warmHumanAppHTML = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -7,14 +8,15 @@ const warmHumanAppHTML = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="manifest" href="/manifest.json" />
 <meta name="theme-color" content="#9a6414" />
-<title>XYZ · 星愿、互助与共研</title>
+<title>XYZ · 许愿与互助</title>
 <style>
   :root { --bg:#fbf7f0; --card:#ffffff; --ink:#2d241c; --muted:#7c6d5f; --gold:#9a6414; --gold-soft:#f8eedb; --sage:#2f7a58; --sage-soft:#e7f4ed; --line:#ece3d5; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html { -webkit-text-size-adjust:100%; max-width:100%; }
   body { background:radial-gradient(circle at 50% 0%, #fffaf0 0%, var(--bg) 65%); color:var(--ink); font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,sans-serif; min-height:100vh; padding:28px 18px 64px; max-width:100%; overflow-wrap:anywhere; }
   .wrap { max-width:740px; width:100%; margin:0 auto; }
-  .hero { text-align:center; margin-bottom:24px; }
+  .hero { text-align:center; margin-bottom:24px; position:relative; }
+  #langBtn { position:absolute; top:0; right:0; background:none; border:none; color:var(--muted); min-height:44px; padding:0 8px; font-size:13px; cursor:pointer; }
   .halo { width:60px; height:60px; margin:0 auto 10px; border-radius:50%; background:radial-gradient(circle, #f6d38b 0%, rgba(246,211,139,0.22) 60%, transparent 72%); animation:breathe 16.18s ease-in-out infinite; }
   @keyframes breathe { 0%,100%{transform:scale(0.92);opacity:.78;} 38%{transform:scale(1.12);opacity:1;} }
   h1 { font-size:24px; font-weight:600; letter-spacing:0.04em; margin-bottom:8px; }
@@ -47,23 +49,24 @@ const warmHumanAppHTML = `<!doctype html>
 <body>
 <div class="wrap">
   <div class="hero">
+    <button id="langBtn" type="button" onclick="switchLang()">English</button>
     <div class="halo"></div>
     <h1>愿每一份善意都被看见</h1>
-    <div class="warmth" id="warmthBadge">正在连接温暖脉搏…</div>
+    <div class="warmth" id="warmthBadge">正在读取…</div>
   </div>
 
   <div class="nav">
-    <button class="tab active" onclick="showTab('wishes',this)">星愿与两步感恩</button>
-    <button class="tab" onclick="showTab('bounties',this)">协作悬赏</button>
-    <button class="tab" onclick="showTab('guild',this)">138亿年探索战队</button>
-    <button class="tab" onclick="showTab('dm',this)">私密阅后即焚</button>
+    <button class="tab active" onclick="showTab('wishes',this)">许愿和回应</button>
+    <button class="tab" onclick="showTab('bounties',this)">请人帮忙</button>
+    <button class="tab" onclick="showTab('guild',this)">一起做的事</button>
+    <button class="tab" onclick="showTab('dm',this)">悄悄话（演示）</button>
   </div>
 
   <div id="tab-wishes" class="panel active">
     <div id="wishPlaced" role="status"></div>
     <div id="myWishes"></div>
     <div class="card">
-      <textarea id="wishText" placeholder="写下此刻的心愿、一个小需要，或一句送给陌生人的温暖…"></textarea>
+      <textarea id="wishText" data-draft placeholder="写下此刻的心愿、一个小需要，或一句送给陌生人的温暖…"></textarea>
       <div class="row">
         <input type="text" id="authorName" style="width:170px;max-width:100%" placeholder="你的称呼（可选）" />
         <button class="primary" onclick="postWish()">放进星愿海</button>
@@ -74,11 +77,11 @@ const warmHumanAppHTML = `<!doctype html>
 
   <div id="tab-bounties" class="panel">
     <div class="card">
-      <div class="meta" style="margin-bottom:10px;"><span>本机悬赏 · 发布后会锁定积分。此页面暂不支持结算或自动退款。</span><span id="myCredits" class="badge">我的可用积分：读取中…</span><span id="myTimebank" class="badge">我帮人得到的互助积分：读取中…</span></div>
+      <div class="meta" style="margin-bottom:10px;"><span>写下一件想请人帮忙的事，答谢先从你的积分里扣下。只存在这台电脑上；现在还不能结清，也不会自动退回。</span><span id="myCredits" class="badge">我的可用积分：读取中…</span><span id="myTimebank" class="badge">我帮人得到的互助积分：读取中…</span></div>
       <div class="row">
-        <input type="text" id="btTitle" style="flex:1" placeholder="发布一件值得一起完成的互助悬赏…" />
-        <input type="number" id="btAmt" min="0.0001" step="0.0001" style="width:90px;max-width:100%" value="15" />
-        <button class="primary" onclick="postBounty()">托管发布</button>
+        <input type="text" id="btTitle" style="flex:1 1 220px" placeholder="想请人帮忙做什么？" />
+        <input type="number" id="btAmt" min="0.0001" step="0.0001" style="width:90px;max-width:100%" value="15" aria-label="答谢多少积分" />
+        <button class="primary" onclick="postBounty()">发布并扣下积分</button>
       </div>
     </div>
     <div id="bountyList"></div>
@@ -86,19 +89,20 @@ const warmHumanAppHTML = `<!doctype html>
 
   <div id="tab-guild" class="panel">
     <div class="card">
-      <h3 id="guildTitle" style="font-size:16px;margin-bottom:8px;">探索战队</h3>
-      <div class="meta">人类研究者 + 透明 AI 搭档 · 非作者独立验真</div>
+      <h3 style="font-size:16px;margin-bottom:8px;">一起做的事</h3>
+      <div class="meta">人和 AI 一起做，做完由没参与的人检查一遍。</div>
+      <div class="meta" id="guildTitle"></div>
     </div>
     <div id="guildTasks"></div>
   </div>
 
   <div id="tab-dm" class="panel">
     <div class="card">
-      <div class="meta" style="margin-bottom:8px;">本机演示 · 还没有接通真正的对方，消息不会离开这台电脑，重启后清空 · 端到端 X25519 前向保密私聊 · 勾选阅后即焚后，读完一次密文即刻归零销毁</div>
+      <div class="meta" style="margin-bottom:8px;">本机演示：还没有接通真正的对方。消息不会离开这台电脑，重启后清空。勾上「看过就删」，读一次就没了。</div>
       <div class="row">
-        <input type="text" id="dmText" style="flex:1" placeholder="写一句私密的话给挚友…" />
-        <label class="check"><input type="checkbox" id="dmBurn" checked /> 🔥 阅后即焚</label>
-        <button class="primary" onclick="sendDM()">加密发送</button>
+        <input type="text" id="dmText" style="flex:1 1 220px" placeholder="写一句悄悄话…" />
+        <label class="check"><input type="checkbox" id="dmBurn" checked /> 看过就删</label>
+        <button class="primary" onclick="sendDM()">发送</button>
       </div>
       <div id="dmPreview" style="margin-top:10px;font-size:13px;color:var(--sage);"></div>
     </div>
@@ -107,16 +111,16 @@ const warmHumanAppHTML = `<!doctype html>
 
   <div class="card" style="margin-top:20px;">
     <div class="meta">
-      <span>所有数据归你所有 · 支持浏览器「添加到主屏幕」像原生 App 一样使用</span>
-      <a class="link-btn" href="/api/export.xyz">带走 .xyz 主权备份</a>
+      <span>东西都存在这台电脑上。用浏览器菜单里的「添加到主屏幕」，可以像 App 一样打开。</span>
+      <a class="link-btn" href="/api/export.xyz">下载一份备份（.xyz）</a>
     </div>
-    <div class="row">
-      <input type="text" id="peerUrl" style="flex:1" placeholder="输入好友节点地址（如 http://127.0.0.1:8789）点对点同步…" />
-      <button class="soft" onclick="syncPeer()">点对点同步</button>
+    <div class="row" id="peerRow" style="display:none">
+      <input type="text" id="peerUrl" style="flex:1 1 220px" placeholder="好友那台电脑的地址，例如 http://127.0.0.1:8789" />
+      <button class="soft" onclick="syncPeer()">和这台电脑同步</button>
     </div>
   </div>
 </div>
-<script>
+<script>` + warmAppEN + uiLangJS + `
 function showTab(name, btn) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
@@ -132,6 +136,7 @@ function part(parent, tag, style, label, onClick) {
   return child;
 }
 const onDevice = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+let nodeId = '';
 function stored(key) {
   try { return onDevice && localStorage.getItem(key); } catch { return null; }
 }
@@ -140,16 +145,16 @@ function selfControls(el, w, token) {
   const saved = stored(key);
   if (!saved && w.status !== 'open') return;
   const row = part(el, 'div', 'row', '');
-  const feedback = part(row, 'span', 'meta', saved ? '只留在这个浏览器里' : '给 24 小时后的自己 · 只存本机浏览器');
+  const feedback = part(row, 'span', 'meta', tr(saved ? '只留在这个浏览器里' : '给 24 小时后的自己 · 只存在这个浏览器里'));
   feedback.setAttribute('aria-live','polite');
-  part(row, 'button', 'soft', saved ? '读读我留的话' : '给自己留一句', async () => {
-    const text = saved ? '' : prompt('等明天再回到这里，你想读到自己写下的哪句话？');
+  part(row, 'button', 'soft', tr(saved ? '读读我留的话' : '给自己留一句'), async () => {
+    const text = saved ? '' : prompt(tr('等明天再回到这里，你想读到自己写下的哪句话？'));
     if (!saved && (!text || !text.trim())) return;
     try {
       const r = await fetch('/api/self', {method:'POST', redirect:'error',
         headers:{'Content-Type':'application/json','X-Warm-Self':token},
         body:JSON.stringify({wish_id:w.id, text, sealed:saved})});
-      if (!r.ok) { feedback.textContent = await r.text(); return; }
+      if (!r.ok) { feedback.textContent = await errText(r); return; }
       const note = await r.json();
       if (note.sealed) {
         localStorage.setItem(key, note.sealed);
@@ -157,24 +162,28 @@ function selfControls(el, w, token) {
         selfControls(el, w, token);
         return;
       }
-      feedback.textContent = note.text ? '你留给自己的话：' + note.text :
-        '到 ' + new Date(note.ready_at).toLocaleString() + ' 再来读吧';
-    } catch { feedback.textContent = '这次没能存取，请检查本机连接和浏览器存储。'; }
+      feedback.textContent = note.text ? tr('你留给自己的话：{0}', note.text) :
+        tr('到 {0} 再来读吧', new Date(note.ready_at).toLocaleString());
+    } catch { feedback.textContent = tr('这次没能存取，请检查本机连接和浏览器存储。'); }
   });
 }
-// 候选措辞，待主人定。只说此刻为真的话：谁看得到、怎么回来。
-function sayPlaced(comesBack) {
+function say(title, ...lines) {
   const box = document.getElementById('wishPlaced'); box.replaceChildren();
-  const el = part(box, 'div', 'card', ''), here = location.origin + '/';
-  part(el, 'div', 'status', '放好了 · Your wish is in place');
-  part(el, 'div', 'item-body', '目前只有能打开这台电脑链接的人看得到，包括用这个浏览器的人。');
-  part(el, 'div', 'item-body', comesBack ?
-    '想回来看有没有人回应：30 天内用这个浏览器再打开 ' + here + ' （无痕窗口除外）。程序关掉过的话，先像这次一样把它开起来。' :
-    '想回来看有没有人回应：请留好这次打开用的那条带口令的链接。');
-  part(el, 'div', 'meta', 'For now, only people who can open this computer’s link can see it, including anyone using this browser. ' + (comesBack ?
-    'To check for a reply, open ' + here + ' in this browser again within 30 days (private windows will not work). If the program was closed, start it first.' :
-    'To check for a reply, keep the link with the token that you used this time.'));
+  const el = part(box, 'div', 'card', '');
+  part(el, 'div', 'status', title);
+  lines.forEach(line => part(el, 'div', 'item-body', line));
   el.scrollIntoView({block:'start'});
+}
+// 只说此刻为真的话：谁看得到、怎么回来。
+function sayPlaced(comesBack) {
+  say(tr('放好了'), tr('目前只有能打开这台电脑链接的人看得到，包括用这个浏览器的人。'), comesBack ?
+    tr('想回来看有没有人回应：30 天内用这个浏览器再打开 {0} （无痕窗口除外）。程序关掉过的话，先像这次一样把它开起来。', location.origin + '/') :
+    tr('想回来看有没有人回应：请留好这次打开用的那条带口令的链接。'));
+}
+// 愿在朋友那台电脑上的，要等下次同步才到，不能说「已送到」。
+function sayAnswered(w) {
+  if (w.author_id === nodeId) say(tr('已送到'), tr('等许愿的人来看。对方下次打开这个页面，就会看到你这句话。'));
+  else say(tr('写下了'), tr('这条愿在朋友那台电脑上，下次同步以后，对方才看得到你这句话。'));
 }
 function renderWishes(d) {
   const wl = document.getElementById('wishList'); wl.replaceChildren();
@@ -188,9 +197,9 @@ function renderWishes(d) {
     [['远方的朋友', '最近连续加班有点累，希望能收到一句温暖的鼓励。'],
      ['小林', '正在给家里的老人整理一份手机防诈骗图文指南，欢迎补充一条建议。']].forEach(x => {
       const el = part(wl, 'div', 'item', '');
-      part(el, 'div', 'item-body', x[1]);
-      const row = part(el, 'div', 'meta', '来自 ' + x[0]);
-      part(row, 'span', 'badge', '示例 · 这不是真人的愿');
+      part(el, 'div', 'item-body', tr(x[1]));
+      const row = part(el, 'div', 'meta', tr('来自 {0}', tr(x[0])));
+      part(row, 'span', 'badge', tr('示例 · 这不是真人的愿'));
     });
     return;
   }
@@ -201,46 +210,40 @@ function renderWishes(d) {
     const top = token && w.status !== 'confirmed', replied = w.status === 'offered';
     const el = part(top ? mine : wl, 'div', top && !replied ? 'item waiting' : 'item', '');
     if (top) {
-      part(el, 'div', 'status', replied ? '有人回应了你的愿 · Someone replied to your wish' : '你的愿还没有人回应 · No reply to your wish yet');
+      part(el, 'div', 'status', tr(replied ? '有人回应了你的愿' : '你的愿还没有人回应'));
       if (replied) mine.insertBefore(el, mine.querySelector('.waiting'));
     }
     part(el, 'div', 'item-body', w.text);
-    if (w.status !== 'offered' && w.offer_message) part(el, 'div', 'offer-box', '来自 ' + w.offer_name + ' 的回应：' + w.offer_message);
-    if (w.status === 'confirmed' && w.gratitude_note) part(el, 'div', 'offer-box', '许愿人的回信：' + w.gratitude_note);
-    const row = part(el, 'div', 'meta', '来自 ' + (w.author_name || '朋友'));
+    if (w.status !== 'offered' && w.offer_message) part(el, 'div', 'offer-box', tr('来自 {0} 的回应：{1}', w.offer_name, w.offer_message));
+    if (w.status === 'confirmed' && w.gratitude_note) part(el, 'div', 'offer-box', tr('许愿人的回信：{0}', w.gratitude_note));
+    // 没填称呼的愿存的是「我」，别人看到「来自 我」会以为是自己写的。
+    const named = w.author_name && w.author_name !== '我';
+    const row = part(el, 'div', 'meta', tr('来自 {0}', named ? w.author_name : tr(token ? '我' : '没留名字的人')));
     row.style.marginTop = '10px';
     if (demo.has(w.id)) {
-      part(row, 'span', 'badge', '示例 · 这不是真人的愿');
+      part(row, 'span', 'badge', tr('示例 · 这不是真人的愿'));
       return;
     }
     if (w.status === 'confirmed') {
       part(row, 'span', 'badge', real.has(w.id) ?
-        '已由许愿者感恩确认 · ' + w.helper_name + ' 获 1.0 积分' :
-        '已确认 · 未计入真实互助（同一台电脑上的代帮，或旧记录）');
+        tr('许愿的人确认收到了 · {0} 得到 1.0 个互助积分', w.helper_name) :
+        tr('已确认收到 · 没有计积分（在同一台电脑上回应的，或是旧记录）'));
     } else if (w.status === 'offered') {
       const offers = [w, ...(w.other_offers || [])];
-      if (!token && own) part(row, 'span', 'meta', '请回到许愿时的那个浏览器确认');
-      if (token && offers.length > 1) part(el, 'p', 'meta', '请选择你实际收到的帮助。只能确认一份，也可以先不选。');
-      if (offers.length === 8) part(el, 'p', 'meta', '已达到同时保留的回应上限，可能还有未列出的回应。');
+      if (!token && own) part(row, 'span', 'meta', tr('已送到，等许愿的人用许愿时的那个浏览器来看'));
+      if (token && offers.length > 1) part(el, 'p', 'meta', tr('请选择你实际收到的帮助。只能确认一份，也可以先不选。'));
+      if (offers.length === 8) part(el, 'p', 'meta', tr('已达到同时保留的回应上限，可能还有未列出的回应。'));
       offers.forEach(o => {
-        const who = (o.offer_name || '一位同行者') + (offers.length > 1 ? ' · ' + o.offer_by : '');
-        const box = part(el, 'div', 'offer-box', '来自 ' + who + ' 的回应：' + (o.offer_message || ''));
-        if (token) part(part(box, 'div', 'row', ''), 'button', 'primary', '收到帮助 · 写一句回信', () => confirmCare(w.id, o));
+        const who = (o.offer_name || tr('一位同行者')) + (offers.length > 1 ? ' · ' + o.offer_by : '');
+        const box = part(el, 'div', 'offer-box', tr('来自 {0} 的回应：{1}', who, o.offer_message || ''));
+        if (token) part(part(box, 'div', 'row', ''), 'button', 'primary', tr('收到帮助 · 写一句回信'), () => confirmCare(w.id, o));
       });
     } else if (!token) {
-      part(row, 'button', 'soft', '我来伸手帮一把', () => offerHelp(w.id));
-      if (source && !own) part(row, 'button', 'soft', '把收到的心传下去', () => offerHelp(w.id, source));
+      part(row, 'button', 'soft', tr('我来伸手帮一把'), () => offerHelp(w.id));
+      if (source && !own) part(row, 'button', 'soft', tr('把收到的心传下去'), () => offerHelp(w.id, source));
     }
     if (token) selfControls(el,w,token);
   });
-}
-function add(parent, tag, cls, text, onClick) {
-  const child = document.createElement(tag);
-  child.className = cls;
-  if (text !== undefined) child.textContent = text;
-  if (onClick) child.addEventListener('click', onClick);
-  parent.appendChild(child);
-  return child;
 }
 async function refresh() {
   let d;
@@ -249,45 +252,48 @@ async function refresh() {
     if (!r.ok) throw r;
     d = await r.json();
   } catch (e) {
-    document.getElementById('warmthBadge').textContent = e.status === 403 ?
-      '这个浏览器要重新登录：请用带口令的链接打开。下面是上次看到的样子 · Please sign in again with the link that has the token; showing what was last seen' :
-      '现在连不上这台电脑上的程序，下面是上次看到的样子 · Cannot reach the program; showing what was last seen';
+    document.getElementById('warmthBadge').textContent = tr(e.status === 403 ?
+      '这个浏览器要重新登录：请用带口令的链接打开。下面是上次看到的样子' :
+      '现在连不上这台电脑上的程序，下面是上次看到的样子');
     return;
   }
-  document.getElementById('warmthBadge').textContent = d.warmth_text;
-  document.getElementById('myCredits').textContent = d.my_credits_text;
-  document.getElementById('myTimebank').textContent = d.my_timebank_text;
+  nodeId = d.node_id;
+  document.getElementById('warmthBadge').textContent = tr(d.warmth_text);
+  document.getElementById('myCredits').textContent = tr(d.my_credits_text);
+  document.getElementById('myTimebank').textContent = tr(d.my_timebank_text);
+  document.getElementById('peerRow').style.display = d.sync_ready ? '' : 'none';
 
   renderWishes(d);
 
+  const demoTitle = title => (d.demo_titles || []).includes(title);
   const bl = document.getElementById('bountyList'); bl.replaceChildren();
   (d.bounties || []).forEach(b => {
-    const el = add(bl, 'div', 'item');
-    add(el, 'div', 'item-body', b.title);
-    const meta = add(el, 'div', 'meta');
-    add(meta, 'span', 'badge', '托管赏金 ' + b.escrow_amount + ' 积分');
-    if ((d.demo_titles || []).includes(b.title)) add(meta, 'span', 'badge', '示例');
-    add(meta, 'span', '', '状态：' + b.status);
+    const el = part(bl, 'div', 'item', '');
+    part(el, 'div', 'item-body', demoTitle(b.title) ? tr(b.title) : b.title);
+    const meta = part(el, 'div', 'meta', '');
+    part(meta, 'span', 'badge', tr('答谢 {0} 积分（已扣下）', b.escrow_amount));
+    if (demoTitle(b.title)) part(meta, 'span', 'badge', tr('示例'));
+    part(meta, 'span', '', tr({open:'还没结清', settled:'已结清', refunded:'已退回'}[b.status] || b.status));
   });
 
-  document.getElementById('guildTitle').textContent = '战队主题：' + (d.guild_topic || '');
+  document.getElementById('guildTitle').textContent = tr('主题：{0}', tr(d.guild_topic || ''));
   const gl = document.getElementById('guildTasks'); gl.replaceChildren();
   (d.guild_tasks || []).forEach(t => {
-    const el = add(gl, 'div', 'item');
-    add(el, 'div', 'item-body', t.title);
-    const meta = add(el, 'div', 'meta');
-    if ((d.demo_titles || []).includes(t.title)) add(meta, 'span', 'badge', '示例');
-    add(meta, 'span', '', '负责：' + t.owner_id + ' · 证伪条件：' + t.falsifier);
-    if (t.completed) add(meta, 'span', 'badge', '已由非作者独立验真');
-    else add(meta, 'button', 'soft', '独立验真通过', () => verifyTask(t.task_id));
+    const demo = demoTitle(t.title), el = part(gl, 'div', 'item', '');
+    part(el, 'div', 'item-body', demo ? tr(t.title) : t.title);
+    const meta = part(el, 'div', 'meta', '');
+    if (demo) part(meta, 'span', 'badge', tr('示例'));
+    part(meta, 'span', '', tr('谁在做：{0} · 怎样算不成立：{1}', demo ? tr(t.owner_id) : t.owner_id, demo ? tr(t.falsifier) : t.falsifier));
+    if (t.completed) part(meta, 'span', 'badge', tr('已由别人检查过'));
+    else part(meta, 'button', 'soft', tr('我检查过了，没问题'), () => verifyTask(t.task_id));
   });
 
   const dl = document.getElementById('dmList'); dl.replaceChildren();
   (d.dm_messages || []).forEach(m => {
-    const meta = add(add(dl, 'div', 'item'), 'div', 'meta');
-    add(meta, 'span', '', '密文信封 #' + m.id + '（发送者：' + m.sender + '）');
-    if (m.retracted) add(meta, 'span', 'badge', '🔥 已密码学焚毁');
-    else add(meta, 'button', 'soft', '点击解密阅读' + (m.burn ? '（阅后即焚）' : ''), () => readDM(m.id));
+    const meta = part(part(dl, 'div', 'item', ''), 'div', 'meta', '');
+    part(meta, 'span', '', tr('一句悄悄话（{0}写的）', tr(m.sender)));
+    if (m.retracted) part(meta, 'span', 'badge', tr('已删除'));
+    else part(meta, 'button', 'soft', tr(m.burn ? '打开看（看过就删）' : '打开看'), () => readDM(m.id, m.burn));
   });
 }
 async function postWish() {
@@ -295,42 +301,44 @@ async function postWish() {
   const author = document.getElementById('authorName').value.trim() || '我';
   let r;
   try { r = await fetch('/api/wish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({author, text})}); }
-  catch { alert('连不上这台电脑上的程序，没能确认这条愿放好。你写的字还在，等程序开起来再点一次。\nCannot reach the program, so we could not confirm this wish is in place. Your words are still here; start the program and try again.'); return; }
-  if (!r.ok) { alert(await r.text()); return; }
+  catch { alert(tr('连不上这台电脑上的程序，没能确认这条愿放好。你写的字还在，等程序开起来再点一次。')); return; }
+  if (!r.ok) { alert(await errText(r)); return; }
   const w = await r.json(), token = r.headers.get('X-Warm-Self');
   if (onDevice && token) {
     try { localStorage.setItem('warm-owner:' + w.id, token); }
-    catch { alert('愿已写下。浏览器存储不可用，暂时不能给自己留话。'); }
+    catch { alert(tr('愿已写下。浏览器存储不可用，暂时不能给自己留话。')); }
   }
   document.getElementById('wishText').value = '';
   await refresh();
   sayPlaced(onDevice && r.headers.get('X-Warm-Return'));
 }
 async function offerHelp(id, source) {
-  const msg = prompt(source ? '把「' + source.text + '」收到的心传给这份愿，想说点什么？' : '写一句你愿意提供的具体帮助或温暖：', '我来帮你一起搞定这件事！');
+  const msg = prompt(source ? tr('把「{0}」收到的心传给这份愿，想说点什么？', source.text) : tr('写一句你愿意提供的具体帮助或温暖：'), tr('我来帮你一起搞定这件事！'));
   if (!msg) return;
-  const helper = (prompt('你的称呼（可以留空）') || '').trim();
+  const helper = (prompt(tr('你的称呼（可以留空）')) || '').trim();
   const headers = {'Content-Type':'application/json'};
   if (source) headers['X-Warm-Self'] = stored('warm-owner:' + source.id);
   const r = await fetch('/api/offer', {method:'POST', redirect:'error', headers, body:JSON.stringify({wish_id:id, helper, message:msg, source:source && source.id})});
-  if (!r.ok) { alert(await r.text()); return; }
-  refresh();
+  if (!r.ok) { alert(await errText(r)); return; }
+  const w = await r.json();
+  await refresh();
+  sayAnswered(w);
 }
 async function confirmCare(id, o) {
   const choice = {offer_by:o.offer_by, offer_name:o.offer_name, offer_message:o.offer_message};
-  const note = prompt('确认收到了「' + (o.offer_name || '一位同行者') + '」的帮助？可以写一句回信，也可以取消。');
+  const note = prompt(tr('确认收到了「{0}」的帮助？可以写一句回信，也可以取消。', o.offer_name || tr('一位同行者')));
   if (note === null) return;
   const r = await fetch('/api/confirm', {method:'POST', redirect:'error',
     headers:{'Content-Type':'application/json','X-Warm-Self':stored('warm-owner:' + id) || ''},
     body:JSON.stringify({wish_id:id, gratitude:note.trim(), choice})});
-  if (!r.ok) { alert(await r.text()); if (r.status === 409) refresh(); return; }
+  if (!r.ok) { alert(await errText(r)); if (r.status === 409) refresh(); return; }
   refresh();
 }
 async function postBounty() {
   const title = document.getElementById('btTitle').value.trim(); const amount = parseFloat(document.getElementById('btAmt').value);
-  if (!title || !(amount > 0) || !document.getElementById('btAmt').checkValidity()) { alert('请输入标题和正数积分，最多保留四位小数。'); return; }
+  if (!title || !(amount > 0) || !document.getElementById('btAmt').checkValidity()) { alert(tr('请写下要帮的事和正数积分，最多保留四位小数。')); return; }
   const result = await fetch('/api/bounty/post', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, amount})});
-  if (!result.ok) { alert(await result.text()); return; }
+  if (!result.ok) { alert(await errText(result)); return; }
   document.getElementById('btTitle').value = ''; refresh();
 }
 async function verifyTask(id) {
@@ -343,18 +351,18 @@ async function sendDM() {
   await fetch('/api/dm/send', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, burn})});
   document.getElementById('dmText').value = ''; refresh();
 }
-async function readDM(id) {
+async function readDM(id, burn) {
   const r = await fetch('/api/dm/read?id=' + id, {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
   const p = document.getElementById('dmPreview');
-  if (r.ok) { const d = await r.json(); p.textContent = '解密内容：' + d.plaintext + '（若为阅后即焚，密文现已彻底归零销毁）'; }
-  else { p.textContent = await r.text(); }
+  if (r.ok) { const d = await r.json(); p.textContent = tr(burn ? '内容：{0}（这条已经删掉了）' : '内容：{0}', d.plaintext); }
+  else { p.textContent = await errText(r); }
   refresh();
 }
 async function syncPeer() {
   const u = document.getElementById('peerUrl').value.trim(); if (!u) return;
   const r = await fetch('/api/sync-peer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({peer_url:u})});
   document.getElementById('peerUrl').value = '';
-  if (!r.ok) { alert(await r.text()); return; }
+  if (!r.ok) { alert(await errText(r)); return; }
   refresh();
 }
 // 页面开着过了夜，切回来也要看到此刻的状态。

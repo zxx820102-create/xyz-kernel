@@ -303,6 +303,23 @@ func (d *DistributedWishSea) ReadPrivateWish(wishID string) ([]byte, error) {
 	return d.store.GetPrivate("priv_wish/" + wishID)
 }
 
+// PrivateWishes decrypts every sealed private wish, oldest first, for the owner at this machine.
+// unreadable counts the records this key cannot open, so a caller never passes a short list off as complete.
+func (d *DistributedWishSea) PrivateWishes() (wishes []CommonsWish, unreadable int) {
+	for _, key := range d.store.PrivateKeys() {
+		if !strings.HasPrefix(key, "priv_wish/") {
+			continue
+		}
+		var w CommonsWish
+		if raw, err := d.store.GetPrivate(key); err != nil || json.Unmarshal(raw, &w) != nil {
+			unreadable++
+			continue
+		}
+		wishes = append(wishes, w)
+	}
+	return wishes, unreadable
+}
+
 func (d *DistributedWishSea) PublicRootHex() string {
 	r := d.pubTrie.RootHash()
 	return fmt.Sprintf("%x", r[:8])

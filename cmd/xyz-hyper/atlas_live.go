@@ -139,10 +139,7 @@ var atlasLiveMethods = map[string]string{
 }
 
 func runLiveAtlasServer(listenAddr string, lan bool) {
-	if _, err := resolveBindAuth(listenAddr, lan, os.Getenv); err != nil {
-		fmt.Fprintf(os.Stderr, "atlas-live: %v\n", err)
-		os.Exit(2)
-	}
+	ln := claimListen("atlas-live", listenAddr, lan, "")
 	tmpDir, err := os.MkdirTemp("", "xyz-atlas-live-*")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "tmpdir: %v\n", err)
@@ -297,7 +294,7 @@ func runLiveAtlasServer(listenAddr string, lan bool) {
 	})
 
 	fmt.Printf("XYZ REAL-TIME LIVING ATLAS (ZERO-FAKE SSE) listening on http://%s\n", listenAddr)
-	serveGuarded("atlas-live", listenAddr, lan, tmpDir, onlyMethods(mux, atlasLiveMethods))
+	serveGuarded("atlas-live", ln, listenAddr, lan, tmpDir, onlyMethods(mux, atlasLiveMethods))
 }
 
 const liveAtlasSSEOverlayScript = `<style>

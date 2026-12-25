@@ -246,15 +246,12 @@ func cmdApp(args []string) {
 }
 
 func runWarmHumanApp(listenAddr, dataDir string, lan, forget bool) {
-	if _, err := resolveBindAuth(listenAddr, lan, os.Getenv); err != nil {
-		fmt.Fprintf(os.Stderr, "warm app: %v\n", err)
-		os.Exit(2)
-	}
 	dataDir, err := warmDataDir(dataDir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
 		os.Exit(1)
 	}
+	ln := claimListen("warm app", listenAddr, lan, dataDir)
 	h, err := newWarmHumanAppHandler(dataDir)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
@@ -270,7 +267,7 @@ func runWarmHumanApp(listenAddr, dataDir string, lan, forget bool) {
 	if len(outer) > 0 {
 		fmt.Print(warmReturnNotice(listenAddr, userToken))
 	}
-	serveGuarded("warm app", listenAddr, lan, dataDir, h, outer...)
+	serveGuarded("warm app", ln, listenAddr, lan, dataDir, h, outer...)
 }
 
 func cmdDoctor(args []string) { runDoctorCLI(args) }

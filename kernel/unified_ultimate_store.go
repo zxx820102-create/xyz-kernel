@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -32,6 +33,7 @@ type UnifiedUltimateStore struct {
 	pubIdx    map[string]pubEntry // normalised key -> spelling + RawSHA256 of its blob in mesh
 	privMu    sync.RWMutex
 	privBlobs map[string][]byte // key -> nonce(12) + AES-256-GCM ciphertext
+	privOrder []string          // keys of privBlobs in the order they were first written
 	privPath  string
 	masterKey [32]byte
 	hasKey    bool
@@ -87,7 +89,7 @@ func OpenUnifiedUltimateStore(dir string, numShards int, masterKey *[32]byte) (*
 		if err != nil {
 			return fmt.Errorf("c 不是合法 base64：%v", err)
 		}
-		u.privBlobs[rec.Key] = ct
+		u.keepPrivate(rec.Key, ct)
 		return nil
 	})
 	if err != nil {
@@ -208,6 +210,21 @@ func (u *UnifiedUltimateStore) invalidatePublic(key string) {
 	}
 }
 
+// keepPrivate holds a sealed record in memory. The caller owns privMu (or is still opening the store).
+func (u *UnifiedUltimateStore) keepPrivate(key string, sealed []byte) {
+	if _, had := u.privBlobs[key]; !had {
+		u.privOrder = append(u.privOrder, key)
+	}
+	u.privBlobs[key] = sealed
+}
+
+// PrivateKeys lists the keys of the sealed private records, oldest first. Keys only: nothing is decrypted.
+func (u *UnifiedUltimateStore) PrivateKeys() []string {
+	u.privMu.RLock()
+	defer u.privMu.RUnlock()
+	return slices.Clone(u.privOrder)
+}
+
 // ForgetPrivate removes a sealed private record for good: the key's lines are dropped from
 // private_at_rest.wal (same line format, atomic replace) before it leaves memory.
 func (u *UnifiedUltimateStore) ForgetPrivate(key string) error {
@@ -253,6 +270,7 @@ func (u *UnifiedUltimateStore) ForgetPrivate(key string) error {
 		}
 	}
 	delete(u.privBlobs, key)
+	u.privOrder = slices.DeleteFunc(u.privOrder, func(k string) bool { return k == key })
 	return nil
 }
 
@@ -293,7 +311,7 @@ func (u *UnifiedUltimateStore) PutPrivate(key string, plaintext []byte) (string,
 	if statErr != nil {
 		SecurePrivateFile(u.privPath)
 	}
-	u.privBlobs[key] = sealed
+	u.keepPrivate(key, sealed)
 	sum := sha256.Sum256(sealed)
 	return hex.EncodeToString(sum[:8]), nil
 }

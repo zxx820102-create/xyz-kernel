@@ -1,5 +1,6 @@
 package main
 
+// 页面上的话都是候选措辞，待主人定（标明「已定稿」的除外）。面板的脚本在 heal_portal_panel.go，英文在 heal_portal_en.go。
 const healingPortalHTML = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -8,6 +9,7 @@ const healingPortalHTML = `<!doctype html>
 <title>XYZ · 一颗种子 · 星愿海</title>
 <style>
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html,body{margin:0;height:100%;background:#04060d;color:#eef2ff;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;overflow:hidden}
   canvas{position:fixed;inset:0;width:100%;height:100%}
   .topbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(680px,94vw);display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:3;pointer-events:none}
@@ -21,6 +23,7 @@ const healingPortalHTML = `<!doctype html>
   .tab-group{display:flex;gap:6px}
   .tab{background:transparent;color:#94a3b8;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer}
   .tab.active{background:rgba(251,191,36,.16);border-color:rgba(251,191,36,.45);color:#fde68a}
+  .hint{font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:8px}
   .list{display:flex;flex-direction:column;gap:8px}
   .card{background:rgba(18,26,46,.78);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
   .card-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#94a3b8;flex-wrap:wrap}
@@ -56,31 +59,39 @@ const healingPortalHTML = `<!doctype html>
 <canvas id="c"></canvas>
 
 <div class="topbar">
-  <span class="pill" id="seaStat">星愿海 · 正在读取</span>
+  <span class="pill" id="seaStat">正在读取…</span>
   <div style="display:flex;gap:6px;flex-wrap:wrap">
     <button class="btn-soft" id="btnToggleDrawer" type="button">查看心愿与互助</button>
-    <a class="btn-soft" href="/api/export.xyz" download="public-sea.xyz">导出 .xyz</a>
+    <a class="btn-soft" href="/api/export.xyz" download="public-sea.xyz">下载公开的愿</a>
+    <button class="btn-soft" id="langBtn" type="button" onclick="switchLang()">English</button>
   </div>
 </div>
 
-<section class="drawer" id="drawer" aria-label="星愿海互助面板">
+<section class="drawer" id="drawer" aria-label="心愿与互助">
   <div class="drawer-tabs">
     <div class="tab-group">
-      <button class="tab active" id="tabWishes" type="button">等光的心愿</button>
-      <button class="tab" id="tabOffer" type="button">登记我的能力</button>
+      <button class="tab active" data-panel="panelWishes" type="button">公开的愿</button>
+      <button class="tab" data-panel="panelPrivate" type="button">只给自己的愿</button>
+      <button class="tab" data-panel="panelOffer" type="button">我能帮什么</button>
     </div>
     <button class="btn-mini" id="btnRefresh" type="button">刷新</button>
   </div>
 
-  <div style="font-size:11px;color:#94a3b8;line-height:1.45">说明：确认与撤回均以持本机令牌者身份生效（--lan 下任何持令牌者皆可操作公开愿）；帮助者代号由填写者自填，未经身份核验。</div>
-  <div id="panelWishes" class="list"></div>
+  <div id="panelWishes">
+    <div class="hint">能打开这个页面的人，都能确认或撤回公开的愿。帮忙的人的名字是自己填的，没有核实。</div>
+    <div class="list" id="wishCards"></div>
+  </div>
+  <div id="panelPrivate" hidden>
+    <div class="hint">只有写下它的这个浏览器看得到。以前写的，或换过浏览器的，在运行程序的电脑上用终端看：xyz-hyper heal --list-private</div>
+    <div class="list" id="privateCards"></div>
+  </div>
 
-  <form id="panelOffer" style="display:none;flex-direction:column;gap:8px">
-    <div style="font-size:12px;color:#94a3b8">自愿登记你能提供的一点真实帮助（零积分、零榜单，按标签匹配）。</div>
+  <form id="panelOffer" hidden>
+    <div class="hint">写下名字，愿意帮忙的话就登记一下。不算积分，不排名。程序关掉以后要重新登记。</div>
     <div class="inline-form">
-      <input class="inline-input" id="offerHelper" placeholder="你的称呼/代号（例如：林安）" maxlength="64" style="flex:1" />
-      <input class="inline-input" id="offerTag" value="healing/wish" maxlength="64" style="width:140px" />
-      <input class="inline-input" id="offerCap" type="number" min="1" max="100" value="1" style="width:70px" title="可承接次数" />
+      <input class="inline-input" id="offerHelper" placeholder="你的名字或称呼" maxlength="64" style="flex:1" />
+      <input id="offerTag" type="hidden" value="healing/wish" />
+      <input class="inline-input" id="offerCap" type="number" min="1" max="100" value="1" style="width:70px" title="能帮几次" aria-label="能帮几次" />
       <button class="btn-gold" type="submit" style="padding:6px 14px;font-size:12px">登记</button>
     </div>
     <div class="note" id="offerNote" style="text-align:left"></div>
@@ -91,27 +102,27 @@ const healingPortalHTML = `<!doctype html>
   <div class="breath-cue" id="breathCue" aria-hidden="true">缓缓吸气</div>
   <div class="wait" id="cosmosAnchor" style="color:#fde68a;display:none"></div>
   <form class="row" id="f">
-    <input id="txt" placeholder="写下一个心愿，化作一粒光…" maxlength="500" autocomplete="off" aria-label="写下一个心愿（最多 500 字）" />
+    <input id="txt" data-draft placeholder="写下一个心愿，化作一粒光…" maxlength="500" autocomplete="off" aria-label="写下一个心愿（最多 500 字）" />
     <span class="char-cnt" id="charCnt" aria-hidden="true">0/500</span>
     <button class="btn-gold" id="btnWishSubmit" type="submit">许愿</button>
   </form>
   <div class="note" id="note" role="status" aria-live="polite"></div>
-  <div class="wait" id="wait">还在等的愿：…</div>
+  <div class="wait" id="wait"></div>
   <div class="opts">
     <label><input type="radio" name="vis" value="pub" checked /> 放进星愿海</label>
-    <label><input type="radio" name="vis" value="priv" /> 只给自己（加密存盘）</label>
-    <button class="sound" id="btnBday" type="button" title="仅存在你的浏览器本地，绝不上传">本机生日坐标</button>
+    <label><input type="radio" name="vis" value="priv" /> 只给自己</label>
+    <button class="sound" id="btnBday" type="button" title="只存在这个浏览器里，不会上传">我的生日</button>
     <button class="sound" id="snd" type="button">432Hz 轻音：关</button>
   </div>
-  <div class="vis-hint" id="visHint">当前：放进本机星愿海，可供持本机令牌者查看与互助</div>
+  <div class="vis-hint" id="visHint">当前：放进星愿海，能打开这个页面的人都看得到、都能回应</div>
   <div class="inline-form" id="bdayBar" style="display:none;justify-content:center">
-    <input class="inline-input" id="bdayInput" type="date" aria-label="出生日期（仅存本机）" />
-    <button class="btn-mini" id="btnBdaySave" type="button">留在本机</button>
+    <input class="inline-input" id="bdayInput" type="date" aria-label="出生日期（只存在这个浏览器里）" />
+    <button class="btn-mini" id="btnBdaySave" type="button">记下</button>
     <button class="btn-mini danger" id="btnBdayClear" type="button">清除</button>
   </div>
 </div>
 
-<script>
+<script>` + healPortalEN + uiLangJS + `
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 let W, H, stars = 180, currentWishes = [];
 function resize(){ W = c.width = innerWidth*devicePixelRatio; H = c.height = innerHeight*devicePixelRatio; }
@@ -167,11 +178,11 @@ function draw(ms){
     }
   }
   if (REDUCE_MOTION) {
-    if (breathCueEl) breathCueEl.textContent = '静谧星海';
+    if (breathCueEl) breathCueEl.textContent = tr('静谧星海');
     return;
   }
   const cue = breathPhaseText(t);
-  if (breathCueEl && cue !== lastCue) { breathCueEl.textContent = cue; lastCue = cue; }
+  if (breathCueEl && cue !== lastCue) { breathCueEl.textContent = tr(cue); lastCue = cue; }
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
@@ -180,135 +191,7 @@ function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
 
-function renderWishes(){
-  const box = document.getElementById('panelWishes');
-  const sorted = [...currentWishes].sort((a, b) => (a.fulfilled ? 1 : 0) - (b.fulfilled ? 1 : 0));
-  if (!sorted.length) {
-    box.innerHTML = '<div class="empty">星愿海里暂时还没有公开心愿。你可以写下一句放进来，或切换私密存盘。</div>';
-    return;
-  }
-  box.innerHTML = sorted.map(w => {
-    const status = w.fulfilled
-      ? '<span class="badge-ok">持本机令牌者已确认 · 代号：' + esc(w.helper_id || '已回应') + '（自填未核验）</span>'
-      : '<span>正在等光</span>';
-    const confirmRow = w.fulfilled ? '' :
-      '<div class="inline-form" style="margin-top:4px">' +
-        '<input class="inline-input" data-helper-for="' + esc(w.id) + '" placeholder="输入回应者代号（自填、未经身份核验）" maxlength="64" style="flex:1" />' +
-        '<button class="btn-mini" data-act="match" data-id="' + esc(w.id) + '" type="button">查匹配</button>' +
-        '<button class="btn-mini" data-act="confirm" data-id="' + esc(w.id) + '" type="button">确认已帮到</button>' +
-      '</div>';
-    return '<div class="card">' +
-      '<div class="card-meta"><span>#' + esc(w.id) + ' · ' + esc(w.tag || 'healing/wish') + '</span>' + status + '</div>' +
-      '<div class="card-text">' + esc(w.description) + '</div>' +
-      confirmRow +
-      '<div class="card-actions">' +
-        '<button class="btn-mini danger" data-act="withdraw" data-id="' + esc(w.id) + '" type="button">撤回此愿</button>' +
-      '</div>' +
-    '</div>';
-  }).join('');
-}
-
-async function refresh(){
-  try {
-    const r = await fetch('/api/wishes');
-    if (!r.ok) return;
-    const j = await r.json();
-    currentWishes = Array.isArray(j.wishes) ? j.wishes : [];
-    const pubCount = j.public_count || currentWishes.length;
-    const waiting = currentWishes.filter(w => !w.fulfilled).length;
-    stars = 180 + pubCount * 12;
-    document.getElementById('seaStat').textContent = '星愿海 · 公开 ' + pubCount + ' 条 · 等光 ' + waiting + ' 条';
-    renderWishes();
-  } catch {}
-}
-refresh();
-
-(async function(){
-  try {
-    const r = await fetch('/api/wall-pulse');
-    const j = await r.json();
-    document.getElementById('wait').textContent = j.line;
-  } catch {
-    document.getElementById('wait').textContent = '还在等的愿：未接入';
-  }
-})();
-
-const drawer = document.getElementById('drawer');
-document.getElementById('btnToggleDrawer').onclick = () => {
-  const open = drawer.classList.toggle('open');
-  document.getElementById('btnToggleDrawer').textContent = open ? '收起心愿面板' : '查看心愿与互助';
-  if (open) refresh();
-};
-document.getElementById('btnRefresh').onclick = refresh;
-
-document.getElementById('tabWishes').onclick = () => {
-  document.getElementById('tabWishes').classList.add('active');
-  document.getElementById('tabOffer').classList.remove('active');
-  document.getElementById('panelWishes').style.display = 'flex';
-  document.getElementById('panelOffer').style.display = 'none';
-};
-document.getElementById('tabOffer').onclick = () => {
-  document.getElementById('tabOffer').classList.add('active');
-  document.getElementById('tabWishes').classList.remove('active');
-  document.getElementById('panelWishes').style.display = 'none';
-  document.getElementById('panelOffer').style.display = 'flex';
-};
-
-document.getElementById('panelWishes').onclick = async (e) => {
-  const btn = e.target.closest('[data-act]');
-  if (!btn) return;
-  const act = btn.dataset.act, id = btn.dataset.id, note = document.getElementById('note');
-  if (act === 'withdraw') {
-    const r = await fetch('/api/withdraw', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id})});
-    if (r.ok) {
-      note.textContent = '心愿已安全撤回。';
-      await refresh();
-    } else {
-      note.textContent = (await r.text()).trim() || '撤回失败，请稍后再试。';
-    }
-  } else if (act === 'match') {
-    const r = await fetch('/api/match?id=' + encodeURIComponent(id));
-    if (r.ok) {
-      const j = await r.json();
-      const helpers = Array.isArray(j.helpers) ? j.helpers : [];
-      if (helpers.length) {
-        const inp = document.querySelector('[data-helper-for="' + CSS.escape(id) + '"]');
-        if (inp) inp.value = helpers[0].helper_id || '';
-        note.textContent = '找到 ' + helpers.length + ' 位可匹配帮助者，已填入首位代号。';
-      } else {
-        note.textContent = '暂时还没有同标签的帮助登记，可去「登记我的能力」添加。';
-      }
-    }
-  } else if (act === 'confirm') {
-    const inp = document.querySelector('[data-helper-for="' + CSS.escape(id) + '"]');
-    const helper_id = inp ? inp.value.trim() : '';
-    if (!helper_id) { note.textContent = '请先填写回应者代号再确认。'; return; }
-    const r = await fetch('/api/confirm', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, helper_id})});
-    if (r.ok) {
-      note.textContent = '已由持本机令牌者记录确认（代号由填写者自填，未经身份核验）。';
-      await refresh();
-    } else {
-      note.textContent = (await r.text()).trim() || '确认失败，请检查代号。';
-    }
-  }
-};
-
-document.getElementById('panelOffer').onsubmit = async (e) => {
-  e.preventDefault();
-  const helper_id = document.getElementById('offerHelper').value.trim();
-  const tag = document.getElementById('offerTag').value.trim() || 'healing/wish';
-  const capacity = parseInt(document.getElementById('offerCap').value, 10) || 1;
-  const out = document.getElementById('offerNote');
-  if (!helper_id) { out.textContent = '请填写你的称呼或代号。'; return; }
-  const r = await fetch('/api/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({helper_id, tag, capacity})});
-  if (r.ok) {
-    document.getElementById('offerHelper').value = '';
-    out.textContent = '已登记真实帮助意愿（标签：' + tag + '，可承接 ' + capacity + ' 次）。';
-  } else {
-    out.textContent = (await r.text()).trim() || '登记失败，请稍后再试。';
-  }
-};
-
+` + healPanelJS + `
 const txtEl = document.getElementById('txt');
 const charCntEl = document.getElementById('charCnt');
 function syncCharCnt(){
@@ -320,10 +203,10 @@ txtEl.addEventListener('input', syncCharCnt);
 document.querySelectorAll('input[name="vis"]').forEach(el => {
   el.addEventListener('change', () => {
     const pub = document.querySelector('input[name="vis"]:checked').value === 'pub';
-    document.getElementById('visHint').textContent = pub
-      ? '当前：放进本机星愿海，可供持本机令牌者查看与互助'
+    document.getElementById('visHint').textContent = tr(pub
+      ? '当前：放进星愿海，能打开这个页面的人都看得到、都能回应'
       // 措辞已定稿（私密愿边界说明）
-      : '当前：私密愿不进入星愿海，只会交给运行这个页面的程序保存；开了局域网模式时，那个程序可能在另一台机器上，而且是明文传输';
+      : '当前：私密愿不进入星愿海，只会交给运行这个页面的程序保存；开了局域网模式时，那个程序可能在另一台机器上，而且是明文传输');
   });
 });
 
@@ -333,22 +216,22 @@ document.getElementById('f').onsubmit = async (e) => {
   if (!text) return;
   const pub = document.querySelector('input[name="vis"]:checked').value === 'pub';
   btn.disabled = true;
-  btn.textContent = '寄出中…';
+  btn.textContent = tr('寄出中…');
   try {
     const r = await fetch('/api/wish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, public:pub})});
     if (r.ok) {
       inp.value = '';
       syncCharCnt();
-      note.textContent = pub ? '心愿已轻轻放进星愿海。' : '已加密留在你本机，只有你自己能读。';
+      note.textContent = placedNote(r, await r.json(), pub);
       await refresh();
     } else {
-      note.textContent = (await r.text()).trim() || '未能收下，请稍后再试。';
+      note.textContent = (await errText(r)) || tr('未能收下，请稍后再试。');
     }
   } catch {
-    note.textContent = '连接中断，刚才的心愿还没寄出，请再点一次。';
+    note.textContent = tr('连不上这台电脑上的程序，没能确认这条愿放好。你写的字还在，等程序开起来再点一次。');
   } finally {
     btn.disabled = false;
-    btn.textContent = '许愿';
+    btn.textContent = tr('许愿');
   }
 };
 
@@ -366,9 +249,9 @@ function renderBdayAnchor(){
   const days = Math.floor((now - born) / (24 * 60 * 60 * 10 * 100)) + 1;
   if (days < 1) { el.style.display = 'none'; return; }
   const isToday = (now.getMonth() + 1 === parts[1] && now.getDate() === parts[2]);
-  el.textContent = isToday
-    ? '138 亿年星尘演化 → 你来到地球的第 ' + days + ' 天 · 生日快乐，愿今天你也被温柔接住'
-    : '138 亿年星尘演化 → 你来到地球的第 ' + days + ' 天（仅存本机）';
+  el.textContent = tr(isToday
+    ? '138 亿年星尘演化 → 你来到地球的第 {0} 天 · 生日快乐，愿今天你也被温柔接住'
+    : '138 亿年星尘演化 → 你来到地球的第 {0} 天', days);
   el.style.display = 'block';
 }
 renderBdayAnchor();
@@ -401,10 +284,10 @@ document.getElementById('snd').onclick = () => {
     osc.type = 'sine'; osc.frequency.value = 432;
     gain.gain.value = 0.03;
     osc.connect(gain); gain.connect(audioCtx.destination); osc.start();
-    b.textContent = '432Hz 轻音：开';
+    b.textContent = tr('432Hz 轻音：开');
   } else {
     audioCtx.close(); audioCtx = null;
-    b.textContent = '432Hz 轻音：关';
+    b.textContent = tr('432Hz 轻音：关');
   }
 };
 </script>

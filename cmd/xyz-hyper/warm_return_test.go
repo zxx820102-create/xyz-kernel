@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,20 +15,15 @@ import (
 	"time"
 )
 
-// 子进程入口：真跑一遍 `xyz-hyper app …`，由 TestWarmReturnAfterRestart 启动，到点被它关掉。
-func TestWarmReturnAppHelper(t *testing.T) {
-	args := os.Getenv("XYZ_TEST_APP_ARGS")
-	if args == "" {
-		return
-	}
-	cmdApp(append([]string{"xyz-hyper", "app"}, strings.Split(args, "\n")...))
-}
-
 // startWarmApp 起一个真的 app 进程，返回它打印的登录链接和关掉它的函数。
 func startWarmApp(t *testing.T, args ...string) (string, func()) {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], "-test.run=^TestWarmReturnAppHelper$")
-	cmd.Env = append(os.Environ(), "XYZ_TEST_APP_ARGS="+strings.Join(args, "\n"), lanTokenEnv+"=")
+	return startService(t, t.TempDir(), append([]string{"app"}, args...)...)
+}
+
+func startService(t *testing.T, home string, args ...string) (string, func()) {
+	t.Helper()
+	cmd := serviceCommand(context.Background(), home, args...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +40,7 @@ func startWarmApp(t *testing.T, args ...string) (string, func()) {
 		}
 	}
 	if link == "" {
-		t.Fatal("app 没有打印登录链接")
+		t.Fatalf("%s 没有打印登录链接", args[0])
 	}
 	addr := strings.TrimPrefix(link[:strings.Index(link, "/?token=")], "http://")
 	for i := 0; i < 100; i++ {
@@ -56,7 +50,7 @@ func startWarmApp(t *testing.T, args ...string) (string, func()) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatal("app 没有开始监听")
+	t.Fatalf("%s 没有开始监听", args[0])
 	return "", nil
 }
 
@@ -263,8 +257,8 @@ func TestWarmReturnKeepsOriginCheck(t *testing.T) {
 func TestForgetBrowsersRefusedWithUserToken(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWarmReturnAppHelper$")
-	cmd.Env = append(os.Environ(), "XYZ_TEST_APP_ARGS="+strings.Join([]string{"127.0.0.1:0", t.TempDir(), forgetFlag}, "\n"), lanTokenEnv+"=user-chosen-token-1")
+	cmd := serviceCommand(ctx, t.TempDir(), "app", "127.0.0.1:0", t.TempDir(), forgetFlag)
+	cmd.Env = append(cmd.Env, lanTokenEnv+"=user-chosen-token-1")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err == nil || cmd.ProcessState.ExitCode() != 1 || !strings.Contains(stderr.String(), "请把 "+lanTokenEnv+" 换成新的口令") {

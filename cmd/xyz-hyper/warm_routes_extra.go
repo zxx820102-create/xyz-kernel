@@ -66,6 +66,7 @@ func buildWarmStatePayload(node *core.P2PCareNode, mu *sync.Mutex, currentBooks 
 		"dm_messages":      dmItems,
 		"guild_epoch":      circleEpoch,
 		"guild_joined":     circleJoined,
+		"sync_ready":       strings.TrimSpace(os.Getenv(syncPeersEnv)) != "", // 没设好名单时，页面不摆出一定会被拒的同步框
 	}
 	for k, v := range commons.stateFields() {
 		out[k] = v
@@ -187,7 +188,7 @@ func registerWarmDMRoutes(mux *http.ServeMux, mu *sync.Mutex, dm *core.DirectCha
 		plain, err := dm.ReadAt(msg, time.Now().Unix())
 		mu.Unlock()
 		if err != nil {
-			http.Error(w, "此消息已阅后即焚或已彻底销毁", http.StatusGone)
+			http.Error(w, "这条已经看过或删掉了", http.StatusGone)
 			return
 		}
 		writeWarmJSON(w, map[string]string{"plaintext": string(plain)})
@@ -236,8 +237,10 @@ func allowedPeer(raw, allow string) (string, bool) {
 	return "", false
 }
 
+const syncPeersEnv = "XYZ_SYNC_PEERS"
+
 func registerWarmPeerRoutes(mux *http.ServeMux, node *core.P2PCareNode, dataDir string) {
-	allow := os.Getenv("XYZ_SYNC_PEERS")
+	allow := os.Getenv(syncPeersEnv)
 	mux.HandleFunc("/p2p/sync", node.SyncHandler)
 	mux.HandleFunc(core.SyncBucketsPath, node.SyncBucketsHandler)
 	mux.HandleFunc(core.SyncIndexPath, node.SyncIndexHandler)
@@ -253,7 +256,7 @@ func registerWarmPeerRoutes(mux *http.ServeMux, node *core.P2PCareNode, dataDir 
 		}
 		peer, ok := allowedPeer(req.PeerURL, allow)
 		if !ok {
-			http.Error(w, "此节点未获准同步，请先在启动时设置 XYZ_SYNC_PEERS", http.StatusForbidden)
+			http.Error(w, "这个地址不在允许的名单里。名单由启动程序的人用 "+syncPeersEnv+" 设定", http.StatusForbidden)
 			return
 		}
 		changed, err := node.SyncWithPeer(peer)
@@ -262,7 +265,7 @@ func registerWarmPeerRoutes(mux *http.ServeMux, node *core.P2PCareNode, dataDir 
 			return
 		}
 		if err != nil {
-			http.Error(w, "节点同步失败，请检查地址和对端口令", http.StatusBadGateway)
+			http.Error(w, "没有同步成功，请检查地址，以及对方那台电脑的口令", http.StatusBadGateway)
 			return
 		}
 		writeWarmJSON(w, map[string]any{"synced_changes": changed})

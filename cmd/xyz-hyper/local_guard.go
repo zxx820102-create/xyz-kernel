@@ -105,11 +105,11 @@ func writeTokenFile(dir, token string) (string, error) {
 	return p, nil
 }
 
-// guardLayer 套在口令守卫外面的一层，拿得到当次口令（目前只有 app 的 warmReturn 用）。
+// guardLayer 套在口令守卫外面的一层，拿得到当次口令（app 和 heal 的 warmReturn 用）。
 type guardLayer func(next http.Handler, token string) http.Handler
 
-// serveGuarded 做完绑定检查、口令生成与提示打印后再监听；失败直接退出。
-func serveGuarded(name, listen string, lan bool, tokenDir string, h http.Handler, outer ...guardLayer) {
+// serveGuarded 在已经占住的端口（claimListen）上生成口令、印链接、开始服务；失败直接退出。
+func serveGuarded(name string, ln net.Listener, listen string, lan bool, tokenDir string, h http.Handler, outer ...guardLayer) {
 	token, err := resolveBindAuth(listen, lan, os.Getenv)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
@@ -117,7 +117,7 @@ func serveGuarded(name, listen string, lan bool, tokenDir string, h http.Handler
 	}
 	userSet := strings.TrimSpace(os.Getenv(lanTokenEnv)) != ""
 	if !userSet {
-		p, wErr := writeTokenFile(tokenDir, token)
+		p, wErr := rememberRunning(tokenDir, listen, token)
 		if wErr != nil {
 			fmt.Fprintf(os.Stderr, "%s: 写口令文件失败: %v\n", name, wErr)
 			os.Exit(1)
@@ -129,11 +129,6 @@ func serveGuarded(name, listen string, lan bool, tokenDir string, h http.Handler
 	}
 	if !isLoopbackListen(listen) {
 		fmt.Printf("提示：已按 %s 绑定到非回环地址 %s，同网络的人凭口令即可访问；用完请关掉。\n", lanFlag, listen)
-	}
-	ln, err := net.Listen("tcp", listen)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s error: %v\n", name, err)
-		os.Exit(1)
 	}
 	srv, lim := newProductionServer(ln, listen, h, token)
 	for _, layer := range outer {
@@ -180,12 +175,16 @@ func guardWithToken(next http.Handler, token string) http.Handler {
 		if !requestHasToken(r, token) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte("需要本机口令：请用启动时终端里打印的带口令链接打开，或在请求头带 Authorization: Bearer <口令>。"))
+			_, _ = w.Write([]byte(needTokenText))
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
+
+// 候选措辞，待主人定。命令行怎么带口令写在 docs/LOCAL-APP-SECURITY.md，不拿来为难打开网页的人。
+const needTokenText = "需要口令才能打开。请用启动程序时终端里最新打印的那条带口令的链接。\n" +
+	"A token is needed. Please use the latest link printed in the terminal when the program was started.\n"
 
 func tokenEqual(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1

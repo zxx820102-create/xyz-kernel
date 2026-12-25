@@ -22,6 +22,7 @@ type HealingPortalServer struct {
 	pid    *core.HomeostasisPID
 	wishes []core.CommonsWish
 	dir    string
+	key    [32]byte
 	down   sync.Once
 	downEr error
 }
@@ -43,7 +44,7 @@ func NewHealingPortalServer(dataDir string) (*HealingPortalServer, error) {
 		return nil, err
 	}
 	pid := core.NewHomeostasisPID(100.0, 8, 16)
-	return &HealingPortalServer{sea: sea, pid: pid, dir: dataDir}, nil
+	return &HealingPortalServer{sea: sea, pid: pid, dir: dataDir, key: key}, nil
 }
 
 // Shutdown seals the store for the next cold start (Checkpoint: compaction + Hebbian sleep pruning),
@@ -245,7 +246,7 @@ func (s *HealingPortalServer) handleExport(w http.ResponseWriter, r *http.Reques
 func (s *HealingPortalServer) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		// 门户只有四条路由。别的 /api/* 回 404，不能落到首页 HTML 上假装成功。
+		// 门户只有下面登记的路由。别的 /api/* 回 404，不能落到首页 HTML 上假装成功。
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			http.NotFound(w, r)
 			return
@@ -298,10 +299,14 @@ func (s *HealingPortalServer) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusTooManyRequests)
 			return
 		}
+		if !cw.Public && localWarmRequest(r) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set(privateTokenHeader, s.privateToken(cw.ID))
+		}
 		writeHealJSON(w, map[string]any{
 			"ok":          true,
 			"id":          cw.ID,
-			"public":      req.Public,
+			"public":      cw.Public, // 同一句已经公开过的，再选「只给自己」也还是公开的，照实说
 			"public_root": s.sea.PublicRootHex(),
 			"shield_bits": s.pid.CurrentBits(),
 		})
@@ -309,6 +314,7 @@ func (s *HealingPortalServer) Handler() http.Handler {
 	mux.HandleFunc("/api/confirm", s.handleConfirm)
 	mux.HandleFunc("/api/offer", s.handleOffer)
 	mux.HandleFunc("/api/read", s.handleRead)
+	mux.HandleFunc("/api/private", s.handlePrivate)
 	mux.HandleFunc("/api/match", s.handleMatch)
 	mux.HandleFunc("/api/withdraw", s.handleWithdraw)
 	mux.HandleFunc("/api/export.xyz", s.handleExport)
@@ -316,6 +322,7 @@ func (s *HealingPortalServer) Handler() http.Handler {
 		"/api/wish":       http.MethodPost,
 		"/api/confirm":    http.MethodPost,
 		"/api/offer":      http.MethodPost,
+		"/api/private":    http.MethodPost,
 		"/api/withdraw":   http.MethodPost,
 		"/api/match":      http.MethodGet,
 		"/api/read":       http.MethodGet,

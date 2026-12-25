@@ -370,7 +370,7 @@ func TestSEC1RefuseHelper(t *testing.T) {
 	case "atlas":
 		runLiveAtlasServer("0.0.0.0:0", false)
 	case "heal":
-		runHealingPortal("0.0.0.0:0", false)
+		runHealingPortal("0.0.0.0:0", false, false)
 	case "lan-no-token":
 		cmdApp(append([]string{"xyz-hyper", "app", lanFlag}, args[2:]...))
 	}
