@@ -27,7 +27,21 @@ Expected live invariants:
   - Evolution & Intelligence (JEPA latent world model, DNA double-helix XY×XX + epigenetics, 12D NSGA-II)
   - Planetary Love & Collaboration Layer (LHI OHLCV K-Line, Quadratic Care Flow + 13.8Ga Cosmic DAG, Multi-Winner Care Bounty Escrow, 0%-Cut Humane Commons Exchange, E2EE Burn-After-Read/TTL Messaging, Human+AI Exploration Guilds, Recursive Billion Whys Tree, Persistent P2P Care Node + 3-Share Social Recovery, Installable 4-Tab Warm PWA).
 
-## 3. Real Remaining Gaps for 8.3B-Scale Real-World Adoption (Prioritized Next Queue)
+## 2b. 接着干从这里看 · Pick up here (2026-12-25)
+
+**方向**：先让一个人不用重讲就能接着干。每一级凭什么算到了，见 [LADDER.md](LADDER.md)；现在在 0.8 到 0.9 之间，只看一个读数：本人这一周还有几件事要重讲。
+**Direction**: first, one person never has to explain again. What counts as reaching each stage is in [LADDER.md](LADDER.md); we are between 0.8 and 0.9.
+
+- **已经定的**：AI 不能自己写入记忆，只能递一句话，本人点「存下」才算。先自己每天用起来，边用边改。
+- **这一批做成的**（还没发布，见 [CHANGELOG](../CHANGELOG.md) 的 Unreleased）：改口先看到新的；反复导入不翻倍、忘掉的不回来；长文件切成小条；备份、换电脑、合并两台电脑都在网页上点；Claude Code 一行接入；AI 来过几次看得见、一键暂停。
+- **只在 Linux 上走通过**：macOS、Windows 真机和真的 Claude 桌面版都没试过。考题是编的，还没有陌生人第二天回来用过。
+- **造新东西之前先问**：它让 LADDER 里哪个读数变好？同一份考卷涨分才算做完：`go test -v -run TestRecallExam ./cmd/xyz-memory`。
+- **每次改动**：作者不自审；先红后绿；说满的话要改准。
+
+- **Decided**: an AI cannot write to the memory itself; it hands over a sentence and the person presses Keep. Use it ourselves every day first.
+- **Not proven yet**: real macOS, Windows and Claude Desktop; any stranger coming back on day two.
+
+## 3. Older Ideas, Not the Current Order (see LADDER.md for that)
 1. **Cross-NAT / Real Internet P2P Relay**: `P2PCareNode` currently syncs over direct HTTP/TCP (LAN/VPS); add NAT traversal / lightweight encrypted relay + peer discovery so two phones on different mobile networks sync seamlessly.
 2. **Real-World Deployment & Mobile Soak Test**: Deploy the 6MB `xyz-hyper-linux-amd64` binary from `v0.3.0` onto an HTTPS VPS so real users on iPhone/Android can test Wishes, Two-Step Gratitude, Bounties, Guilds, and Burn-After-Read DM across the public internet.
 3. **Human UX Polish & Abuse Hardening**: Add rate-limiting, gentle crisis-safety responder (only on explicit crisis text), humane moderation/blocklists per local node (so every user controls their own peace without a central censor), and push `cmd/xyz-hyper` coverage from `32.7%` toward `70%+`.
