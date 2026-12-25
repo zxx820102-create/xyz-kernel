@@ -13,6 +13,9 @@ All notable changes to `xyz-kernel` are documented here.
 - **每个 MCP 工具都标明会不会改东西**（`mcp_search.go`）：读的标「只读」，递话的标「不破坏」。以前只有删除交接工具标了；按 MCP 规范，不标就默认「会改动、可能有破坏性」，客户端可能因此多弹一次确认。
 - **搜索小考**（`cmd/xyz-memory/recall_exam_test.go`、`testdata/changed_mind*.jsonl`）：70 件合成小事，量「现在的说法有没有被搜出来」。容易的 30 件（改口时说清改了什么），多种说法一起搜找到 27 件。难的 25 件（「国庆去云南」→「机票退了，订了青岛的房子」）只找到 5 件，另有 18 件只翻出过时的那句：按字搜连不起来，这是还没解决的问题。没改过主意的 15 件找到 13 件。数字往下掉就红。题目少、全是合成的，只用来比较改前改后，不代表真实库的命中率。
 - **Claude 桌面版扩展包**（`scripts/package_mcpb.py`、`release.yml`）：以后的发布多出 `XYZ-Memory.mcpb`，双击就能把本机记忆接进 Claude 桌面版，不用手写配置；Windows ARM 用 `XYZ-Memory-Windows-arm64.mcpb`。它只能搜，往里存仍要打开记忆室。官方校验工具通过，Linux 上解包真跑过；真的 Claude 桌面版、macOS、Windows 上还没试过。
+- **一键存备份**（`studio_backup.go`）：记忆室顶上多了「备份」，点一下下载一个加密文件（和 `suitcase pack` 同一种），并给出换新电脑时要运行的那一行；文件里没有钥匙。抄钥匙的向导也在这里。
+- **一次能拖几个文件**（`studio_ui_script_import.go`）：以前拖两个只存第一个、第二个不声不响没存。现在逐个存、逐个说明结果。老式中文编码（GBK、UTF-16）的 .txt 能读了；PDF、Word、Excel 会说明现在还不收、怎么办，不再说「像是音频」。
+- **怎么接 AI，写在页面上**：Claude Code 一行命令（在真的 Claude Code 上接通过），Claude 桌面版三步；以前只给一段 JSON。
 - **第二天双击就能回来**（`cmd/xyz-memory/launcher_icon.go`、`studio_icon.go`，候选措辞）：记忆室里多了「在桌面放一个图标」（macOS、Windows、Linux）。本人点了才放，不覆盖同名文件，能一键拿掉；图标里只有「打开这个程序」，没有口令和钥匙。关闭页只留一句「下次怎么回来」。`key-split` 说清打出来的三行是什么、放哪里、怎么恢复。Linux 上用鼠标真的双击走过一遍；macOS、Windows 真机还没人试过。
 
 - **许愿的人第二天回得来**（`xyz-hyper app`，`cmd/xyz-hyper/warm_return.go`、`warm_app_ui.go`，候选措辞）：许完愿当场说「放好了」、谁看得到、怎么回来；重启后同一浏览器打开原地址就能进（30 天没来过要重新登录，`--forget-browsers` 全部作废，只限本机）；自己的愿在最上面，有回应显示原话，没有就写「还没有人回应」。愿仍只存在这台电脑上，别的电脑上的人要点对点同步后才可能回应。
@@ -22,6 +25,9 @@ All notable changes to `xyz-kernel` are documented here.
 - **一条记忆的正文不能再冒充另一条**（`mcp_search.go`）：正文里换行后写「- [chatgpt | user | …」，以前在交给 AI 的结果里看着像另一条记录；现在正文的后续各行都缩进。
 - **记忆室首页那张「这是内测版」卡片点掉以后，备份钥匙的入口不再一起消失**（`studio_ui*.go`）。
 - **换新电脑恢复钥匙，说明里补上最容易栽的一步**（`recovery.go`）：新电脑上只要先打开过一次程序，就会生成一把新钥匙挡住旧的。现在写明「恢复完再打开；已经打开过就先把新钥匙改名」，报错也这么说。
+- **有一个文件打不开时，说清是哪一个**（`vault_cache.go`）：记忆文件夹里混进别的钥匙锁的、或没同步完的一卷，记忆室以前整页空白，像全丢了。现在写明文件名、别的记忆都还在、挪开它就好。
+- **问句里的「什么、怎么、上次、来着」不再当搜索词**（`han_term.go`）：以前「我对什么过敏」会先搜出一堆带「什么」的句子。
+- **复制给别的 AI 的摘录带上日期和标题**，被取代的那条会标明；整行复制恢复份额（带 `Share #1:`）也认；记录旁边的 `user/assistant/note`、卷名换成「我 / AI / 笔记」。
 - **关闭前提醒没存的字；不在默认位置的库，不再给一条会打开别的库的命令**（`studio_shutdown.go`）。
 - **Windows 双击包不再把带口令的链接打在窗口里**（`scripts/package_desktop.py`）：macOS、Linux 包本来就不打，Windows 的 `Start-XYZ.bat` 漏了同一个开关。
 

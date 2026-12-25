@@ -15,7 +15,7 @@ func TestStudioImportAccessible(t *testing.T) {
 		`<button type="button" class="drop" id="drop">`,
 		`<div class="msg" id="msg" role="status" aria-live="polite">`,
 		"$('drop').onclick = () => $('file').click();",
-		"$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };",
+		"$('file').onchange = e => { const picked = Array.from(e.target.files); e.target.value = ''; importFiles(picked); };",
 		"cb.setAttribute('aria-label', T().pick(brief(m.text)));",
 		"$('msg').textContent = T().emptyNote;",
 	} {

@@ -27,7 +27,12 @@ func buildHandoffExcerpt(dir string, key [32]byte, ids []string) (string, error)
 		count++
 		// Every field goes through the same masking as the lesson capsules: the
 		// source can be a file path, the text can hold a phone number or a password.
-		fmt.Fprintf(&b, "- [%s | %s | id:%s] %s\n", sanitizeForWisdom(r["source"]), sanitizeForWisdom(r["role"]), id[:12],
+		// The date tells which of two sentences is newer; "changed later" that it no longer counts.
+		title := ""
+		if r["title"] != "" {
+			title = " | 《" + sanitizeForWisdom(r["title"]) + "》"
+		}
+		fmt.Fprintf(&b, "- [%s | %s | id:%s | %s%s%s] %s\n", sanitizeForWisdom(r["source"]), sanitizeForWisdom(r["role"]), id[:12], mcpWhen(snap, id), title, mcpStanding(snap, id),
 			sanitizeForWisdom(strings.ReplaceAll(r["text"], "\n", " ")))
 	}
 	if count == 0 {

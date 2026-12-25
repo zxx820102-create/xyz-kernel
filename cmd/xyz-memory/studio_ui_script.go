@@ -1,9 +1,9 @@
 package main
 
 // studioScript is the Studio page script, assembled from studioScriptI18N (strings, language, state helpers),
-// studioScriptUpdates (sentences to keep, studio_updates_ui.go) and studioScriptLogic (rendering and actions,
-// studio_ui_script_logic.go).
-const studioScript = studioScriptI18N + studioScriptUpdates + studioScriptLogic
+// studioScriptUpdates (sentences to keep, studio_updates_ui.go), studioScriptImport (files and notes) and
+// studioScriptLogic (rendering and actions, studio_ui_script_logic.go).
+const studioScript = studioScriptI18N + studioScriptUpdates + studioScriptImport + studioScriptLogic
 
 // 候选措辞：本次新增或改过的页面用字（hits、stats、shown、tooBig、dateNote，
 // 以及导入后「补上了时间或标题」的提示）都待 Zack 定。
@@ -13,7 +13,7 @@ const I18N = {
     title: '{名}',
     sub: '存在这台电脑里，不联网也能用。',
     betaTitle: '这是内测版',
-    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。备份钥匙：点上面的「更多」。',
+    beta: '请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。怎么备份：点上面的「备份」。',
     betaAck: '我知道这是内测',
     betaFirst: '先读上面的内测说明，点「我知道这是内测」，才能存。',
     betaOk: '好的，现在可以存了。内测说明会一直留在上面。',
@@ -42,6 +42,15 @@ const I18N = {
     copyAICfg: '复制 MCP 配置 JSON',
     // 候选措辞：claudeCode 开头的几句（中英各一）。
     claudeCode: '用 Claude Code：复制一行命令',
+    aiCfgNext: '接下来，Claude 桌面版这样贴：\n1. 打开 Claude 桌面版的「设置 → 开发者（Developer）→ 编辑配置（Edit Config）」。\n2. 先把那个文件复制一份留着，再打开它，把上面这段贴进去保存。里面已经有 mcpServers 的，只加 "xyz-memory" 那一段。\n3. 退出 Claude 桌面版再打开，对它说「搜一下我的记忆」。\nCursor 等别的工具，贴进它们自己的 MCP 配置文件，步骤一样。',
+    aiCfgCopied: '已复制。',
+    aiCfgManual: '没能自动复制，请手动全选上面这段复制。',
+    backup: '备份',
+    backupBtn: '存一份记忆备份（下载一个文件）',
+    backupNote: '钥匙和记忆要分开备份，两样都有才找得回来：',
+    backupDone: (n, cmd) => '备份好了：' + n + '，在浏览器的下载文件夹里。它是锁着的，没有钥匙谁也打不开；放到 U 盘或网盘都行，别和抄钥匙的纸放在一起。\n换新电脑时：装好程序先别打开，在终端运行下面这一行，把「备份文件」换成它的位置，「第一张」「第二张」换成任意两张纸上的整行：\n' + cmd,
+    backupFail: '没备份成：',
+    who: { user: '我', assistant: 'AI', note: '笔记' },
     claudeCodeCopied: '已复制。粘贴到你自己的终端，按回车，再新开一个 Claude Code 窗口，对它说「搜一下我的记忆」。',
     claudeCodeManual: '没能自动复制，请手动选中上面这一行复制，粘贴到你自己的终端。',
     tip: '备份钥匙：钥匙丢了，这里的东西就打不开了。可以用右边的向导抄 3 份恢复份额（旧格式，以后升级要重抄）。',
@@ -50,7 +59,7 @@ const I18N = {
     genShares: '生成 3 份恢复份额',
     verifyShares: '验证能否恢复钥匙',
     dismiss: '知道了',
-    drop: '把文件拖到这里，或点这里选一个（ChatGPT、Claude 的导出，.txt、.md 都行；不用选来源，会自己认；一样的内容会跳过）',
+    drop: '把文件拖到这里，或点这里选（可以一次选几个；ChatGPT、Claude 的导出，.txt、.md 都行；不用选来源，会自己认；一样的内容会跳过）',
     notePh: '也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…',
     noteLabel: '要记下的内容',
     searchLabel: '搜索记忆',
@@ -93,7 +102,7 @@ const I18N = {
     aroundNote: '这是按入库顺序排的前后相邻记录。',
     search: '搜索',
     all: '全部',
-    empty: '暂无匹配记录。',
+    empty: '没找到。这里按字找，不懂意思：换个说法再试，比如「看牙」换成「牙医」。',
     sampleBtn: '用一句示例',
     sampleText: '今天很累，但我还是温柔地走完了这一天。',
     trustBtn: '🛡 现场验真',
@@ -134,6 +143,10 @@ const I18N = {
     resaved: '这句之前忘掉过，现在按你的意思重新记下。',
     blockedForgotten: n => n + ' 条之前忘掉过，这次拖进来的没有带回；想记回哪一句，请在笔记框里亲手写一遍。',
     sel: n => '已勾选 ' + n + ' 条',
+    // 候选措辞：importing、notOffice、savedCopy、backup 开头的几句（中英各一）。
+    importing: '正在存…',
+    emptyFile: '这个文件是空的，没有东西可存。',
+    notOffice: '现在还不收 PDF、Word、Excel 这类文件，先没有存。请在原来的程序里「另存为」纯文本（.txt）再拖进来，或直接复制文字贴到下面的框里。',
     notText: '这像是一段音频、图片或视频，现在还存不了原声，先没有存。',
     tooBig: n => '这个文件太大：Studio 一次最多收 ' + n + ' MB（zip 约 ' + Math.floor(n * 0.74) + ' MB），先没有存，原文件没动。怎么办：把它放进一个文件夹，在终端用 xyz-memory import-folder 导入（zip 可以直接放进去，不受这个限制；README 里有写法，钥匙和库的路径要换成你自己的）。',
     forgotten: (n, hits) => '这句已删除。库里还剩 ' + n + ' 条；再搜这句：' + hits + ' 条' + (hits ? '（别的来源里还存着一模一样的一句）' : '') + '。',
@@ -143,7 +156,7 @@ const I18N = {
     title: '{NAME}',
     sub: 'Kept on this computer. Works without the internet.',
     betaTitle: 'This is a beta',
-    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside. To back up the key, press "More" above.',
+    beta: 'Please do not keep your only copy of anything here yet: if this computer breaks or the key is lost, what is here cannot be recovered. Anyone sitting at this logged-in computer can open this page and see what is inside. To back up, press "Back up" above.',
     betaAck: 'I understand this is a beta',
     betaFirst: 'Read the beta note above and press "I understand this is a beta" before saving.',
     betaOk: 'OK, you can save now. The beta note stays at the top.',
@@ -170,6 +183,15 @@ const I18N = {
     connectAITitle: 'Connect your AI (Claude Desktop / Cursor / Windsurf / Codex): data is stored on this device; what you let the AI read is sent to that AI service.',
     copyAICfg: 'Copy MCP Config JSON',
     claudeCode: 'For Claude Code: copy one command',
+    aiCfgNext: 'Next, for Claude Desktop:\n1. Open Settings, Developer, Edit Config in Claude Desktop.\n2. Keep a copy of that file, then open it, paste the text above and save. If it already has mcpServers, add only the "xyz-memory" part.\n3. Quit and reopen Claude Desktop and say "search my memory".\nFor Cursor and other tools, paste it into their own MCP config file in the same way.',
+    aiCfgCopied: 'Copied.',
+    aiCfgManual: 'Could not copy by itself: select all of the text above and copy it.',
+    backup: 'Back up',
+    backupBtn: 'Save a copy of my memory (downloads one file)',
+    backupNote: 'Back up the key and the memory separately; you need both to get everything back:',
+    backupDone: (n, cmd) => 'Backed up: ' + n + ', in your browser\'s download folder. It is locked, and nobody can open it without the key. Keep it on a USB stick or cloud drive, not together with the sheets that hold the key.\nOn a new computer: install the program but do not open it yet, and run the line below in a terminal, with BACKUP_FILE replaced by where the file is and SHEET_A and SHEET_B by the full lines from any two sheets:\n' + cmd,
+    backupFail: 'Not backed up: ',
+    who: { user: 'me', assistant: 'AI', note: 'note' },
     claudeCodeCopied: 'Copied. Paste it into your own terminal, press Enter, then open a new Claude Code window and say "search my memory".',
     claudeCodeManual: 'Could not copy by itself: select the line above, copy it and paste it into your own terminal.',
     tip: 'Back up your key: if the key is lost, nothing here can be opened. The wizard on the right writes out 3 recovery shares (old format; copy them again after an upgrade).',
@@ -178,7 +200,7 @@ const I18N = {
     genShares: 'Generate 3 Shares',
     verifyShares: 'Verify Recovery',
     dismiss: 'Got it',
-    drop: 'Drop a file here, or click to pick one (ChatGPT or Claude exports, .txt or .md; no need to say where it is from; duplicates are skipped)',
+    drop: 'Drop files here, or click to pick (several at once is fine; ChatGPT or Claude exports, .txt or .md; no need to say where it is from; duplicates are skipped)',
     notePh: 'Or paste a thought, decision, or excerpt from any AI here…',
     noteLabel: 'Text to remember',
     searchLabel: 'Search memories',
@@ -221,7 +243,7 @@ const I18N = {
     aroundNote: 'Neighbouring records in the order they entered the vault.',
     search: 'Search',
     all: 'All',
-    empty: 'No matching records.',
+    empty: 'Nothing found. This looks for the words themselves, not their meaning: try another way of saying it, such as "dentist" for "teeth".',
     sampleBtn: 'Use an example',
     sampleText: 'Today was tiring, but I got through it gently.',
     trustBtn: '🛡 Check now',
@@ -262,6 +284,9 @@ const I18N = {
     resaved: 'You had forgotten this one before; it is saved again now, as you asked.',
     blockedForgotten: n => n + ' forgotten note(s) were not brought back by the dropped file; to save one again, write it yourself in the note box.',
     sel: n => n + ' selected',
+    importing: 'Saving…',
+    emptyFile: 'This file is empty; there is nothing to save.',
+    notOffice: 'PDF, Word, Excel and similar files are not supported yet, so nothing was saved. Save it as plain text (.txt) in its own program and drop that in, or copy the text into the box below.',
     notText: 'This looks like audio, an image or a video. Voice recordings cannot be stored yet, so nothing was saved.',
     tooBig: n => 'This file is over the ' + n + ' MB Studio takes at once (about ' + Math.floor(n * 0.74) + ' MB for a zip). Nothing was saved and your original is untouched. Put it in a folder and import it in a terminal with xyz-memory import-folder (a zip can go in as is; see the README).',
     forgotten: (n, hits) => 'Deleted. ' + n + ' left in the vault; searching this sentence again finds ' + hits + (hits ? ' (an identical sentence is still stored from another source)' : '') + '.',
@@ -297,6 +322,9 @@ function applyLang() {
   $('tConnectAI').textContent = t.connectAITitle;
   $('copyAICfgBtn').textContent = t.copyAICfg;
   $('claudeCodeBtn').textContent = t.claudeCode;
+  $('backupBtn').textContent = t.backup;
+  $('backupFileBtn').textContent = t.backupBtn;
+  $('tBackupNote').textContent = t.backupNote;
   $('tKeyTip').innerHTML = t.tip;
   $('keyWizBtn').textContent = t.keyWiz;
   $('tKeyWiz').textContent = t.keyWizTitle;

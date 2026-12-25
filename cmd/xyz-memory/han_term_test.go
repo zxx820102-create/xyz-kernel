@@ -83,3 +83,21 @@ func TestRareSingleHanWordRanksFirst(t *testing.T) {
 		t.Fatalf("got %v, err %v; want all five with the cat first", idsOf(res), err)
 	}
 }
+
+// "什么" asks; it must not put every sentence that holds it in front of the answer.
+func TestAskingWordsDoNotSearch(t *testing.T) {
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{4}
+	rows := []record{makeRecord("text", zeroSHA, "a", "note", "体检说花生过敏，以后别碰")}
+	for i, s := range []string{"搬家先收什么？", "晚饭吃什么好呢", "你说什么都对", "什么时候交房租"} {
+		rows = append(rows, makeRecord("text", zeroSHA, string(rune('b'+i)), "note", s))
+	}
+	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 100); err != nil {
+		t.Fatal(err)
+	}
+	for q, n := range map[string]int{"我对什么过敏来着": 1, "什么": 4} { // nothing else to go by: they search after all
+		res, err := searchVaultDir(dir, key, q, "", 10)
+		if err != nil || len(res.Matches) != n || (n == 1 && res.Matches[0].Text != rows[0]["text"]) {
+			t.Errorf("%s: %v %v", q, idsOf(res), err)
+		}
+	}
+}

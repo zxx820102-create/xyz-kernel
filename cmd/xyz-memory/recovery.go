@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -75,9 +76,13 @@ func splitKey2Of3(key [32]byte) ([3]string, error) {
 	return out, nil
 }
 
+// shareLabel is what the page and key-split print in front of a share; people
+// copy the whole line.
+var shareLabel = regexp.MustCompile(`(?i)^\s*share[\s#-]*[1-3]\s*[:：]\s*`)
+
 func parseShare(s string) (byte, [32]byte, error) {
 	var y [32]byte
-	parts := strings.SplitN(strings.TrimSpace(s), "-", 2)
+	parts := strings.SplitN(strings.TrimSpace(shareLabel.ReplaceAllString(s, "")), "-", 2)
 	if len(parts) != 2 {
 		return 0, y, errBadShare
 	}

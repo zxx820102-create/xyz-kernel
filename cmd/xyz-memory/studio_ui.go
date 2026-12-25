@@ -48,7 +48,7 @@ const studioMarkup = `<!doctype html>
   .text { white-space:pre-wrap; word-break:break-word; font-size:14px; }
   .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:999px; display:none; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; max-width:94vw; }
   .bar.show { display:flex; }
-  .msg { font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; overflow-wrap:anywhere; }
+  .msg { white-space:pre-wrap; font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; overflow-wrap:anywhere; }
   .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fdf4e7; border:1px solid #ead4b7; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#5e3f24; }
   .tip code { background:rgba(184,93,59,.1); padding:1px 6px; border-radius:6px; font-size:12px; }
   select, input[type=text], input[type=date], textarea { max-width:100%; }
@@ -76,6 +76,7 @@ const studioMarkup = `<!doctype html>
       <div class="pill" id="stats">…</div>
       <button class="primary" id="connectAIBtn" hidden>连接我的 AI</button>
       <button class="soft" id="moreBtn" aria-expanded="false" aria-controls="connectAIBtn keyTip cosmosCard">更多（给懂电脑的人）</button>
+      <button class="soft" id="backupBtn" aria-controls="keyWizCard">备份</button>
       <button class="soft" id="langBtn">EN / 中文</button>
       <button class="soft" id="stopStudioBtn">安全关闭</button>
     </div>
@@ -87,7 +88,7 @@ const studioMarkup = `<!doctype html>
 
   <section class="card" id="betaCard" aria-labelledby="tBetaTitle">
     <strong id="tBetaTitle">这是内测版</strong>
-    <p id="tBeta">请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。备份钥匙：点上面的「更多」。</p>
+    <p id="tBeta">请先别把唯一的一份存在这里：这台电脑坏了，或者钥匙丢了，这里的东西就找不回来。坐到这台已登录电脑前的人，都能打开这一页、看到里面的东西。怎么备份：点上面的「备份」。</p>
     <button class="primary" id="betaAckBtn">我知道这是内测</button>
   </section>
 
@@ -115,6 +116,9 @@ const studioMarkup = `<!doctype html>
       <strong id="tKeyWiz">2-of-3 恢复份额与演练（份额默认打码防旁人偷看；点一下或把鼠标移到某一份上才显示，抄在纸上分开放，只在这一页显示）</strong>
       <button class="primary" id="genSharesBtn">生成 3 份恢复份额</button>
     </div>
+    <div class="sub" id="tBackupNote">钥匙和记忆要分开备份，两样都有才找得回来：</div>
+    <div class="row"><button class="primary" id="backupFileBtn">存一份记忆备份（下载一个文件）</button></div>
+    <div class="msg" id="backupMsg" role="status" aria-live="polite"></div>
     <div class="list" id="sharesOut"></div>
     <div class="row">
       <input type="text" id="shA" aria-label="恢复份额 A" placeholder="份额 A (如 1-...)" />
@@ -127,7 +131,7 @@ const studioMarkup = `<!doctype html>
   ` + studioWaitingCard + `
   <section class="card">
     <button type="button" class="drop" id="drop">把文字文件拖到这里，或点这里选一个（聊天记录导出、.txt、.md 都行；一样的内容会跳过）</button>
-    <input type="file" id="file" hidden />
+    <input type="file" id="file" multiple hidden />
     <textarea id="note" aria-label="要记下的内容" placeholder="也可以直接在这里记下一段想法、决定或从任意 AI 复制过来的段落…"></textarea>
     <div class="row">
       <button class="primary" id="saveBtn">存到这台电脑里</button>

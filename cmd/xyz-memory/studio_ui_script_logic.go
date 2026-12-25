@@ -40,7 +40,7 @@ async function doSearch() {
   const note = $('searchNote');
   if (!r.ok) {
     if (aroundId) { aroundId = ''; return doSearch(); }
-    note.textContent = r.status === 400 ? await r.text() : '';
+    note.textContent = await r.text(); // say it: an empty page looks like lost memories
     return;
   }
   const d = await r.json();
@@ -63,7 +63,7 @@ async function doSearch() {
     (d.hidden_volumes ? ' · ' + T().hiddenCopy(d.hidden_volumes.map(h => h.volume).join(', ')) : '');
   const f = $('filters'); f.replaceChildren();
   const sources = [['', T().all + ' (' + d.total + ')']];
-  for (const [k, v] of Object.entries(d.by_source || {})) sources.push([k, k + ' (' + v + ')']);
+  for (const [k, v] of Object.entries(d.by_source || {})) sources.push([k, sourceName(k) + ' (' + v + ')']);
   sources.forEach(([k, label]) => {
     const b = document.createElement('button');
     b.className = 'soft' + (activeSrc === k ? ' active' : '');
@@ -89,8 +89,8 @@ async function doSearch() {
     cb.onchange = () => { if (cb.checked) selected.add(m.id); else selected.delete(m.id); updateBar(); };
     const body = document.createElement('div'); body.className = 'item-body';
     const meta = document.createElement('div'); meta.className = 'meta';
-    const s = document.createElement('span'); s.className = 'badge'; s.textContent = m.source;
-    const role = document.createElement('span'); role.textContent = m.role + ' · ' + m.volume;
+    const s = document.createElement('span'); s.className = 'badge'; s.textContent = sourceName(m.source);
+    const role = document.createElement('span'); role.textContent = T().who[m.role] || m.role; role.title = m.volume;
     const when = document.createElement('span');
     when.textContent = m.time ? new Date(m.time).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : T().timeUnknown;
     if (m.self) { el.classList.add('self'); el.setAttribute('aria-current', 'true'); when.textContent += ' · ' + T().thisOne; }
@@ -138,65 +138,18 @@ function updateBar() {
   $('bar').classList.toggle('show', selected.size > 0);
 }
 
-const MAX_IMPORT_MB = 64;
-async function importPayload(filename, content, b64, byHand) {
-  if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
-  $('msg').textContent = '';
-  const r = await fetch('/api/import', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(b64 ? {filename, content_b64: b64} : {filename, content, by_hand: !!byHand})
-  });
-  if (r.status === 415) { $('msg').textContent = T().notText; return; }
-  if (r.status === 413) { $('msg').textContent = await r.text(); return; }
-  if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '导入失败：' : 'Import failed: ') + await r.text(); return; }
-  const j = await r.json();
-  const kinds = {chatgpt: 'ChatGPT', claude: 'Claude', text: lang === 'zh' ? '笔记' : 'notes', mixed: lang === 'zh' ? '多个来源' : 'several sources'};
-  const kn = kinds[j.kind] || j.kind || '';
-  const seen = byHand ? '' : j.kind === 'text' ? (lang === 'zh' ? '按笔记存，共 ' + j.found + ' 条。' : 'Kept as a note, ' + j.found + ' in all. ') : kn ? (lang === 'zh' ? '认出是 ' + kn + ' 的导出，共 ' + j.found + ' 条。' : 'Recognised a ' + kn + ' export, ' + j.found + ' in all. ') : '';
-  $('msg').textContent = seen + (lang === 'zh'
-    ? '存好了 ' + j.added + ' 条（一样的跳过 ' + j.skipped_dup + ' 条）' + (j.enriched ? '，给 ' + j.enriched + ' 条旧记录补上了时间或标题' : '') + '。这是一份副本，原件请别删。'
-    : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '. This is a copy; keep your original.');
-  if (j.resaved) $('msg').textContent += ' ' + T().resaved;
-  if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
-  $('note').value = '';
-  doSearch();
-}
+const sourceName = s => ({ chatgpt: 'ChatGPT', claude: 'Claude', text: lang === 'zh' ? '笔记和文件' : 'notes and files' })[s] || s;
 
-const mediaExt = /\.(wav|mp3|m4a|aac|amr|silk|ogg|oga|opus|flac|aiff?|caf|wma|webm|mp4|mov|avi|mkv|png|jpe?g|gif|webp|heic|heif|bmp|tiff?)$/i;
-function isMedia(f) { return /^(audio|image|video)\//.test(f.type || '') || mediaExt.test(f.name || ''); }
-
-// Look at the file before reading it as text: audio read as text turns into garbage.
-// A zip is binary, so it goes up as base64 (in chunks: one big fromCharCode call overflows the stack).
-function toBase64(buf) {
-  const bytes = new Uint8Array(buf); let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-// Over the limit: ask the server for the same text it sends with a 413, so the command has this vault's real key and folder.
-async function showTooBig() {
-  try { const r = await fetch('/api/import-help'); if (r.ok) { $('msg').textContent = await r.text(); return; } } catch {}
-  $('msg').textContent = T().tooBig(MAX_IMPORT_MB);
-}
-async function importFile(f) {
-  const isZip = /\.zip$/i.test(f.name || '') || /zip/.test(f.type || '');
-  if (isMedia(f)) { $('msg').textContent = T().notText; return; }
-  if (isZip) {
-    if (f.size > MAX_IMPORT_MB * (1 << 20) * 0.74) { showTooBig(); return; }
-    importPayload(f.name, '', toBase64(await f.arrayBuffer()));
-    return;
-  }
-  if (f.size > MAX_IMPORT_MB * (1 << 20)) { showTooBig(); return; }
-  importPayload(f.name, await f.text());
-}
-
+// What the black bar's buttons did is said in the bar: the message line may be far above.
+function sayBar(text) { $('msg').textContent = text; $('selCount').textContent = text; }
 async function copyEndpoint(url, okZh, okEn) {
   const version = forgetVersion;
   const r = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids: [...selected]}) });
   const text = await r.text();
   if (version !== forgetVersion) return;
-  if (!r.ok) { $('msg').textContent = (lang === 'zh' ? '操作失败：' : 'Failed: ') + text; return; }
-  try { await navigator.clipboard.writeText(text); if (version === forgetVersion) $('msg').textContent = lang === 'zh' ? okZh : okEn; }
-  catch { if (version === forgetVersion) $('msg').textContent = text; }
+  if (!r.ok) { sayBar((lang === 'zh' ? '操作失败：' : 'Failed: ') + text); return; }
+  try { await navigator.clipboard.writeText(text); if (version === forgetVersion) sayBar(lang === 'zh' ? okZh : okEn); }
+  catch { if (version === forgetVersion) { $('msg').textContent = text; $('msg').scrollIntoView({ block: 'center' }); } }
 }
 
 $('langBtn').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('xyz_lang', lang); } catch {} applyLang(); doSearch(); initCosmos(); };
@@ -208,8 +161,8 @@ $('q').onkeydown = e => { if (e.key === 'Enter') { aroundId = ''; doSearch(); } 
 $('drop').onclick = () => $('file').click();
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
-$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importFile(f); };
-$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); importFiles(e.dataTransfer.files); };
+$('file').onchange = e => { const picked = Array.from(e.target.files); e.target.value = ''; importFiles(picked); };
 $('clearBtn').onclick = () => { selected.clear(); updateBar(); doSearch(); };
 $('copyBtn').onclick = () => copyEndpoint('/api/excerpt', '已复制。发给别人之前，请自己再看一遍。', 'Copied. Read it over yourself before sending it to anyone.');
 $('wisdomBtn').onclick = () => copyEndpoint('/api/wisdom-capsule', '已复制。会尽量遮掉邮箱、路径、电话、密钥，发出去之前请自己再看一遍。', 'Copied. Emails, paths, phone numbers and keys are masked where found; read it over before sending.');
@@ -290,6 +243,21 @@ async function traceCosmos() {
     body.append(meta, txt); el.append(body); out.appendChild(el);
   });
 }
+$('backupBtn').onclick = () => { const c = $('keyWizCard'); c.hidden = false; c.style.display = 'block'; c.scrollIntoView({ block: 'start' }); };
+$('backupFileBtn').onclick = async () => {
+  $('backupFileBtn').disabled = true;
+  try {
+    const r = await fetch('/api/backup', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+    if (!r.ok) throw new Error(await r.text());
+    const name = (r.headers.get('Content-Disposition').match(/filename="([^"]+)"/) || [])[1] || 'xyz-memory-backup.zip';
+    let cmd = decodeURIComponent(r.headers.get('X-Restore-Command'));
+    if (lang === 'zh') cmd = cmd.replace('BACKUP_FILE', '备份文件').replace('SHEET_A', '第一张').replace('SHEET_B', '第二张');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('backupMsg').textContent = T().backupDone(name, cmd);
+  } catch (e) { $('backupMsg').textContent = T().backupFail + e.message; }
+  finally { $('backupFileBtn').disabled = false; }
+};
 $('keyWizBtn').onclick = () => { const c = $('keyWizCard'); c.style.display = c.style.display === 'none' ? 'block' : 'none'; };
 $('genSharesBtn').onclick = async () => {
   const r = await fetch('/api/key/split', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
@@ -339,7 +307,7 @@ $('connectAIBtn').onclick = async () => {
     if (!r.ok) throw new Error('MCP config unavailable');
     $('aiCfgOut').value = await r.text();
     $('copyAICfgBtn').disabled = false;
-    $('aiCfgMsg').textContent = lang === 'zh' ? '粘贴到 Claude Desktop / Cursor 的 MCP 配置文件即可生效（含本地无锚点哈希链审计）' : 'Paste into Claude Desktop / Cursor MCP config (local unanchored hash-chain audit pre-enabled).';
+    $('aiCfgMsg').textContent = T().aiCfgNext;
   } catch {
     $('aiCfgMsg').textContent = lang === 'zh' ? '无法获取 MCP 配置，请重新打开记忆室再试。' : 'Could not load the MCP config. Reopen Studio and try again.';
   } finally {
@@ -354,8 +322,8 @@ $('claudeCodeBtn').onclick = async () => {
   catch { $('aiCfgMsg').textContent = T().claudeCodeManual; $('aiCfgOut').select(); }
 };
 $('copyAICfgBtn').onclick = async () => {
-  try { await navigator.clipboard.writeText($('aiCfgOut').value); $('aiCfgMsg').textContent = lang === 'zh' ? '已复制 MCP 配置 JSON 到剪贴板' : 'Copied MCP config JSON to clipboard'; }
-  catch { $('aiCfgMsg').textContent = lang === 'zh' ? '请手动全选复制上方 JSON' : 'Select and copy the JSON above'; }
+  try { await navigator.clipboard.writeText($('aiCfgOut').value); $('aiCfgMsg').textContent = T().aiCfgCopied + T().aiCfgNext; }
+  catch { $('aiCfgMsg').textContent = T().aiCfgManual + T().aiCfgNext; }
 };
 $('cosmosBtn').onclick = traceCosmos;
 $('cosmosTarget').onkeydown = e => { if (e.key === 'Enter') traceCosmos(); };

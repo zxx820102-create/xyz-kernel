@@ -15,7 +15,29 @@ import (
 // tokenizer yields only letters and digits, so no token can look like one.
 const loneMark = "*"
 
+// askingWords only ask; they say nothing about what is looked for. In a small
+// vault every sentence that happens to hold one of them would come first.
+var askingWords = strings.NewReplacer(func() (pairs []string) {
+	for _, w := range []string{
+		"我上次说的", "我上次说", "我之前说的", "我之前说", "我以前说的", "我以前说", "我说过", "上次说", "之前说", "来着",
+		"什么时候", "什么样", "什么", "多少", "怎么样", "怎么办", "怎么", "哪里", "哪儿", "哪个", "哪些", "哪天", "是不是", "有没有", "为什么",
+	} {
+		pairs = append(pairs, w, " ")
+	}
+	return pairs
+}()...)
+
+// topicOf is the query without the words that only ask, or all of it when
+// nothing else is left.
+func topicOf(q string) string {
+	if t := askingWords.Replace(q); len(tokenizeLocal(t)) > 0 {
+		return t
+	}
+	return q
+}
+
 func queryTokens(q string) (qToks, expQ map[string]bool) {
+	q = topicOf(q)
 	qToks = tokenizeLocal(q)
 	expQ = expandConceptTokens(qToks)
 	words := strings.FieldsFunc(q, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })

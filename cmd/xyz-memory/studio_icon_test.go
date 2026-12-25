@@ -113,7 +113,7 @@ func TestStudioReturnPageCopy(t *testing.T) {
 	}
 	// The button sits outside 更多, and the backup hint is told in the first card.
 	tip := strings.Index(studioHTML, `id="returnTip"`)
-	if tip < 0 || tip > strings.Index(studioHTML, `id="cosmosCard"`) || !strings.Contains(i18nLine(t, "zh", "beta"), "备份钥匙：点上面的「更多」") || !strings.Contains(i18nLine(t, "en", "beta"), `press "More" above`) {
+	if tip < 0 || tip > strings.Index(studioHTML, `id="cosmosCard"`) || !strings.Contains(i18nLine(t, "zh", "beta"), "怎么备份：点上面的「备份」") || !strings.Contains(i18nLine(t, "en", "beta"), `press "Back up" above`) {
 		t.Error("return button or key backup hint is hidden")
 	}
 	// Closing: the question reminds a person without an icon, and what stays on screen is only how to come back.

@@ -57,6 +57,20 @@ type vaultCache struct {
 	entries map[volCacheKey]*cachedVaultEntry
 }
 
+// errVolumeUnreadable names the one file that keeps the whole vault from
+// opening. Nothing is skipped silently: a missing part must not look like
+// "never said". Candidate wording (候选措辞).
+type errVolumeUnreadable struct {
+	name string
+	err  error
+}
+
+func (e errVolumeUnreadable) Error() string {
+	return "记忆文件夹里有一个文件打不开：" + e.name + "。它可能是用另一把钥匙锁的，或者没有同步完、没有下载完。别的记忆都还在，没有动。先把这个文件挪到别处（别删），就能照常使用。 / One file in the memory folder cannot be opened: " + e.name + ". It may be locked with another key, or not fully synced or downloaded. Everything else is still there, untouched. Move that file somewhere else (do not delete it) and this works again. (" + e.err.Error() + ")"
+}
+
+func (e errVolumeUnreadable) Unwrap() error { return e.err }
+
 type cachedVaultEntry struct {
 	vols     map[string]cachedVol
 	receipts [2]os.FileInfo
@@ -116,11 +130,11 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 		}
 		raw, err := openMemory(vp, key)
 		if err != nil {
-			return nil, err
+			return nil, errVolumeUnreadable{filepath.Base(vp), err}
 		}
 		rows, err := decode(raw)
 		if err != nil {
-			return nil, err
+			return nil, errVolumeUnreadable{filepath.Base(vp), err}
 		}
 		nextVols[vp] = cachedVol{info: fi, rows: rows}
 	}
