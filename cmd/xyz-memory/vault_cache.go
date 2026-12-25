@@ -7,10 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
-	"time"
 )
 
 type volCacheKey struct {
@@ -188,13 +186,13 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		docToks:    make(map[string]map[string]bool),
 		seq:        make(map[string]int),
 	}
-	totalToks, seenHan := 0, map[rune]bool{}
+	totalToks, seenHan, forgot := 0, map[rune]bool{}, forgotten.asker()
 	for _, vp := range vols {
 		base := filepath.Base(vp)
 		for _, r := range loaded[vp].rows {
 			id := r["id"]
 			// Check before the conflict test, so a stale copy cannot block reads.
-			if forgotten.has(id) {
+			if forgot(id) {
 				if !slices.Contains(snap.hidden[id], base) {
 					snap.hidden[id] = append(snap.hidden[id], base)
 				}
@@ -229,34 +227,6 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 	snap.orderConversationsByTime()
 	snap.indexUpdates()
 	return snap, nil
-}
-
-// orderConversationsByTime puts the records of one conversation (same conv and
-// the same source file, each with a time) in the order they were written. Two
-// exports of one conversation stay two groups: mixing them would cut each in half. A record whose time was added
-// later by a re-import still sits where an older version stored it, in random
-// node-ID order. Only the slots those records already hold are reused, so
-// everything else keeps its place; equal times keep their stored order.
-func (s *vaultSnapshot) orderConversationsByTime() {
-	slots := map[string][]int{}
-	for i, id := range s.order {
-		r := s.byID[id]
-		if _, err := time.Parse(timeLayout, r["time"]); err == nil && r["conv"] != "" {
-			key := r["conv"] + "\x00" + r["source_sha256"]
-			slots[key] = append(slots[key], i)
-		}
-	}
-	for _, at := range slots {
-		ids := make([]string, len(at))
-		for n, i := range at {
-			ids[n] = s.order[i]
-		}
-		sort.SliceStable(ids, func(a, b int) bool { return s.byID[ids[a]]["time"] < s.byID[ids[b]]["time"] })
-		for n, i := range at {
-			s.order[i] = ids[n]
-			s.seq[ids[n]] = i
-		}
-	}
 }
 
 // hitBefore 是所有搜索入口（CLI、Studio、MCP）共用的唯一次序：分数高的在前；

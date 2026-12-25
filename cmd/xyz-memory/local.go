@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -45,6 +46,26 @@ func combine(a, b []record) ([]record, error) {
 	return merged, nil
 }
 
+// onlyNew leaves out of b the sentences a already has, or that were forgotten,
+// under another ID. A time, title or conversation only b knows is added to a's.
+func onlyNew(a, b []record, forgotten *forgottenSet) ([]record, []record) {
+	snap, at := &vaultSnapshot{byID: map[string]record{}, forgotten: forgotten}, map[string]int{}
+	for i, r := range a {
+		snap.byID[r["id"]], at[r["id"]] = r, i
+		snap.order = append(snap.order, r["id"])
+	}
+	known := recognise(snap, b, nil)
+	a = slices.Clone(a)
+	b = slices.DeleteFunc(b, func(r record) bool {
+		id, ok := known.as[r["id"]]
+		if ok {
+			a[at[id]], _ = mergeRecords(a[at[id]], known.stored(r))
+		}
+		return ok || known.gone[r["id"]]
+	})
+	return a, b
+}
+
 func merge(o options, key [32]byte, a []record) ([]record, error) {
 	raw, err := openMemory(o.with, key)
 	if err != nil {
@@ -54,7 +75,10 @@ func merge(o options, key [32]byte, a []record) ([]record, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := combine(a, dropForgotten(key, b, filepath.Dir(o.with), filepath.Dir(o.out)))
+	b = dropForgotten(key, b, filepath.Dir(o.with), filepath.Dir(o.out))
+	// dropForgotten has already said so if this receipt cannot be read.
+	forgotten, _ := loadForgotten(filepath.Dir(o.out), key)
+	rows, err := combine(onlyNew(a, b, forgotten))
 	if err != nil {
 		return nil, err
 	}

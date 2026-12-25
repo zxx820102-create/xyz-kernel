@@ -2,8 +2,8 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -57,7 +57,7 @@ func str(v any) string { s, _ := v.(string); return s }
 
 // tryParsePlatformExportJSON directly parses ChatGPT or Claude conversations.json exports
 // in pure Go stdlib so everyday users can drag-and-drop them straight into Studio.
-func tryParsePlatformExportJSON(source, srcSHA string, raw []byte) ([]record, bool) {
+func tryParsePlatformExportJSON(source, srcSHA string, raw []byte, seats ...seatIndex) ([]record, bool) {
 	var list []map[string]any
 	if err := json.Unmarshal(raw, &list); err != nil || len(list) == 0 {
 		var single map[string]any
@@ -68,12 +68,13 @@ func tryParsePlatformExportJSON(source, srcSHA string, raw []byte) ([]record, bo
 	}
 	var out []record
 	for ci, conv := range list {
+		at := seat{file: srcSHA, conv: ci}
 		if mapping, ok := conv["mapping"].(map[string]any); ok {
-			out = append(out, extractChatGPTMapping(source, srcSHA, ci, mapping, str(conv["title"]), firstNonEmpty(str(conv["conversation_id"]), str(conv["id"])))...)
+			out = append(out, extractChatGPTMapping(source, at, mapping, str(conv["title"]), firstNonEmpty(str(conv["conversation_id"]), str(conv["id"])), seats)...)
 			continue
 		}
 		if msgs, ok := conv["chat_messages"].([]any); ok {
-			out = append(out, extractClaudeMessages(source, srcSHA, ci, msgs, str(conv["name"]), str(conv["uuid"]))...)
+			out = append(out, extractClaudeMessages(source, at, msgs, str(conv["name"]), str(conv["uuid"]), seats)...)
 		}
 	}
 	return out, len(out) > 0
@@ -86,7 +87,7 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[string]any, title, conv string) []record {
+func extractChatGPTMapping(source string, at seat, mapping map[string]any, title, conv string, seats []seatIndex) []record {
 	if source == "text" {
 		source = "chatgpt"
 	}
@@ -123,7 +124,8 @@ func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[strin
 		text := strings.Join(buf, "\n")
 		if text != "" && len(text) <= maxText {
 			t := unixTime(msg["create_time"])
-			got = append(got, timed{withMeta(makeRecord(source, srcSHA, fmt.Sprintf("cg:%d:%s", convIdx, nid), role, text), t, title, conv), t})
+			at.kind, at.node = "cg", nid
+			got = append(got, timed{withMeta(at.record(source, role, text, conv, nid, seats), t, title, conv), t})
 		}
 	}
 	// Node IDs are random, so ID order says nothing: put the conversation in the
@@ -142,7 +144,7 @@ func extractChatGPTMapping(source, srcSHA string, convIdx int, mapping map[strin
 	return out
 }
 
-func extractClaudeMessages(source, srcSHA string, convIdx int, msgs []any, title, conv string) []record {
+func extractClaudeMessages(source string, at seat, msgs []any, title, conv string, seats []seatIndex) []record {
 	if source == "text" {
 		source = "claude"
 	}
@@ -160,7 +162,8 @@ func extractClaudeMessages(source, srcSHA string, convIdx int, msgs []any, title
 		}
 		text := claudeMessageText(m)
 		if text != "" && len(text) <= maxText {
-			out = append(out, withMeta(makeRecord(source, srcSHA, fmt.Sprintf("cl:%d:%d", convIdx, mi), role, text), isoTime(m["created_at"]), title, conv))
+			at.kind, at.node = "cl", strconv.Itoa(mi)
+			out = append(out, withMeta(at.record(source, role, text, conv, str(m["uuid"]), seats), isoTime(m["created_at"]), title, conv))
 		}
 	}
 	return out

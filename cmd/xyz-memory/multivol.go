@@ -111,6 +111,7 @@ func formatConflictFreeVolumeName(dir string, raw []byte, now time.Time) string 
 // the old volume is untouched) but are not new records, so not in Added.
 type ingestResult struct {
 	Added, Skipped, Enriched, Written, Blocked int
+	Unsure                                     int // see recogniser.unsure
 	Resaved                                    []string
 }
 
@@ -122,7 +123,7 @@ var errRetract = errors.New("这句之前忘掉过，想记回需要先撤掉它
 // Studio file drop and note box, remember). A forgotten ID is skipped unless
 // byHand: the owner typing the sentence again is a new, explicit choice, so it
 // is saved and its deletion receipt row is taken back first.
-func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool) (res ingestResult, err error) {
+func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHand bool, seats ...seatIndex) (res ingestResult, err error) {
 	if perVol <= 0 || perVol > maxRecords {
 		perVol = maxRecords
 	}
@@ -133,7 +134,7 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 	if err != nil {
 		return res, err
 	}
-	fresh, enriched, err := planIngest(snap, incoming, byHand, &res)
+	fresh, enriched, err := planIngest(snap, incoming, byHand, &res, seats)
 	if err != nil {
 		return res, err
 	}
@@ -170,21 +171,25 @@ func ingestRecords(dir string, key [32]byte, incoming []record, perVol int, byHa
 // planIngest decides which incoming records are new, which only add a time,
 // title or conversation to a stored one (enriched; the merged record is what is
 // written), and which are skipped. It fills the counters in res.
-func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult) ([]record, map[string]bool, error) {
+func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingestResult, seats []seatIndex) ([]record, map[string]bool, error) {
 	existing := maps.Clone(snap.byID)
 	var fresh []record
 	enriched := map[string]bool{}
-	xs := newCrossSource(snap, incoming)
 	for _, r := range incoming {
 		if !r.valid() {
 			return nil, nil, errFormat
 		}
-		if snap.forgotten.has(r["id"]) {
-			if !byHand {
-				res.Skipped++
-				res.Blocked++
-				continue
-			}
+	}
+	known := recognise(snap, incoming, seats)
+	res.Unsure = known.unsure
+	for _, r := range incoming {
+		forgotten := known.forgot(r["id"])
+		if known.gone[r["id"]] || (forgotten && !byHand) {
+			res.Skipped++
+			res.Blocked++
+			continue
+		}
+		if forgotten {
 			res.Resaved = append(res.Resaved, r["id"])
 			// An old copy comes back the moment the receipt row goes: it is the
 			// same sentence, so it is the one that stays. A second, different
@@ -202,7 +207,7 @@ func planIngest(snap *vaultSnapshot, incoming []record, byHand bool, res *ingest
 				continue
 			}
 		}
-		r = xs.rebase(r, existing)
+		r = known.stored(r)
 		if prev, exists := existing[r["id"]]; exists {
 			merged, ok := mergeRecords(prev, r)
 			if !ok {

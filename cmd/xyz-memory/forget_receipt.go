@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	stdhash "hash"
 	"os"
 	"path/filepath"
 	"time"
@@ -46,7 +47,24 @@ func receiptTag(key [32]byte, purpose, input string) string {
 // depends on the ID alone, not on which volume file the record turns up in.
 type forgottenSet struct {
 	idKey, legacyKey []byte
-	tags             map[string]bool
+	ids, digests     map[string]bool // check values of IDs, and of the digests an old plaintext log kept
+	// plainUntil is the time of the last receipt that has no saidTag beside it,
+	// a day later for clocks that disagree; "" when every receipt has one.
+	plainUntil string
+}
+
+// saidTag names a message by what does not depend on any file: conversation,
+// time, role and text. "" for a record with neither conversation nor time: role
+// and text alone would also name every other "ok". A deletion receipt keeps a
+// keyed check value of it, in a row of its own right after the ID's row and with
+// the same time, so older versions read the file as before.
+func saidTag(r record) string {
+	if r["conv"] == "" && r["time"] == "" {
+		return ""
+	}
+	raw, _ := json.Marshal([]string{schema, "said", r["conv"], r["time"], r["role"], r["text"]})
+	sum := sha256.Sum256(raw)
+	return "said:" + hex.EncodeToString(sum[:])
 }
 
 // loadForgotten returns nil, nil when the vault has no receipt.
@@ -59,24 +77,49 @@ func loadForgotten(dir string, key [32]byte) (*forgottenSet, error) {
 }
 
 func newForgottenSet(key [32]byte, rows []forgetReceipt) *forgottenSet {
-	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), tags: map[string]bool{}}
-	for _, r := range rows {
+	s := &forgottenSet{idKey: receiptChild(key, "id"), legacyKey: receiptChild(key, "legacy"), ids: map[string]bool{}, digests: map[string]bool{}}
+	for i, r := range rows {
 		if r.IDMAC != "" {
-			s.tags["id:"+r.IDMAC] = true
+			s.ids[r.IDMAC] = true
 		} else {
-			s.tags["legacy:"+r.LegacyMAC] = true
+			s.digests[r.LegacyMAC] = true
+		}
+		paired := (i > 0 && rows[i-1].Time == r.Time) || (i+1 < len(rows) && rows[i+1].Time == r.Time)
+		if at, err := time.Parse(time.RFC3339Nano, r.Time); err == nil && !paired {
+			s.plainUntil = max(s.plainUntil, at.UTC().AddDate(0, 0, 1).Format(timeLayout))
 		}
 	}
 	return s
 }
 
-func (s *forgottenSet) has(id string) bool {
+func (s *forgottenSet) has(id string) bool { return s.asker()(id) }
+
+// asker is has for many IDs in a row: the keyed hashes are set up once. The
+// returned function is for one goroutine.
+func (s *forgottenSet) asker() func(id string) bool {
 	if s == nil {
-		return false
+		return func(string) bool { return false }
 	}
-	sum := sha256.Sum256([]byte(id))
-	legacy := childTag(s.legacyKey, hex.EncodeToString(sum[:]))
-	return s.tags["id:"+childTag(s.idKey, id)] || s.tags["legacy:"+legacy]
+	byID, byDigest := hmac.New(sha256.New, s.idKey), hmac.New(sha256.New, s.legacyKey)
+	var in, tag [2 * sha256.Size]byte
+	var sum [sha256.Size]byte
+	known := func(tags map[string]bool, mac stdhash.Hash, input []byte) bool {
+		mac.Reset()
+		mac.Write(input)
+		hex.Encode(tag[:], mac.Sum(sum[:0]))
+		return tags[string(tag[:])]
+	}
+	return func(id string) bool {
+		if known(s.ids, byID, []byte(id)) {
+			return true
+		}
+		if len(s.digests) == 0 {
+			return false
+		}
+		sum := sha256.Sum256([]byte(id))
+		hex.Encode(in[:], sum[:])
+		return known(s.digests, byDigest, in[:])
+	}
 }
 
 func decodeReceipt(line []byte, key [32]byte, legacy bool) (forgetReceipt, error) {
@@ -153,14 +196,19 @@ func readForgetReceipts(dir string, key [32]byte) ([]forgetReceipt, error) {
 // 候选措辞，待项目负责人定。
 var errReceiptUnreadable = errors.New("删除回执（forget-receipts.xyze）读不出来，所以带回执的 forget 先不做，什么都没改。要继续删：在同一条命令后面加 --no-receipt（不留回执，也不碰原来的回执）。 / The deletion receipt (forget-receipts.xyze) cannot be read, so forget with a receipt is paused and nothing changed. To go on deleting, run the same command with --no-receipt (no receipt is kept, and the old one is not touched).")
 
-func stageForgetReceipt(dir, stage string, key [32]byte, id string) error {
+// stageForgetReceipt adds the row of a forgotten ID, and one per other name (saidTag) the
+// same message is recognised by.
+func stageForgetReceipt(dir, stage string, key [32]byte, id string, names ...string) error {
 	rows, err := readForgetReceipts(dir, key)
 	if err != nil {
 		return errReceiptUnreadable
 	}
 	// Clearing a hidden copy of an ID already forgotten keeps its one row.
 	if !newForgottenSet(key, rows).has(id) {
-		rows = append(rows, forgetReceipt{IDMAC: receiptTag(key, "id", id), Time: time.Now().UTC().Format(time.RFC3339Nano)})
+		now := time.Now().UTC().Format(time.RFC3339Nano)
+		for _, name := range append([]string{id}, names...) {
+			rows = append(rows, forgetReceipt{IDMAC: receiptTag(key, "id", name), Time: now})
+		}
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

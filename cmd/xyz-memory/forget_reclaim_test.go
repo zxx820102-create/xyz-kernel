@@ -61,7 +61,7 @@ func TestForgetReclaimsEmptyVolumeAfterInterruption(t *testing.T) {
 			if err := os.Mkdir(stage, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			paths, err := stageForget(f.dir, stage, f.key, id)
+			paths, _, err := stageForget(f.dir, stage, f.key, id)
 			if err != nil || len(paths) != 1 {
 				t.Fatalf("stage: %v %v", paths, err)
 			}

@@ -203,7 +203,8 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 				return
 			}
 		}
-		rows, err := parseImportRows(req.ByHand, req.Source, req.Filename, raw)
+		seats := seatIndex{}
+		rows, err := parseImportRows(req.ByHand, req.Source, req.Filename, raw, seats)
 		if errors.Is(err, errNotText) {
 			http.Error(w, err.Error(), http.StatusUnsupportedMediaType)
 			return
@@ -213,7 +214,7 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 			return
 		}
 		mu.Lock()
-		res, err := ingestRecords(dir, key, rows, maxRecords, req.ByHand)
+		res, err := ingestRecords(dir, key, rows, maxRecords, req.ByHand, seats)
 		mu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -225,6 +226,9 @@ func handleStudioImport(mu *sync.Mutex, dir string, key [32]byte, token string) 
 		}
 		if res.Blocked > 0 {
 			out["blocked_forgotten"] = res.Blocked
+		}
+		if res.Unsure > 0 {
+			out["unsure_forgotten"] = res.Unsure
 		}
 		writeStudioJSON(w, out)
 	}

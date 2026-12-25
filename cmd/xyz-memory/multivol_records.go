@@ -60,9 +60,9 @@ func makeRecord(source, srcSHA, pos, role, text string) record {
 	}
 }
 
-func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
+func parseDirectInput(source, filename string, raw []byte, seats ...seatIndex) ([]record, error) {
 	if isZip(raw) {
-		return parseExportZip(source, bytes.NewReader(raw), int64(len(raw)))
+		return parseExportZip(source, bytes.NewReader(raw), int64(len(raw)), seats...)
 	}
 	if looksNonText(raw) {
 		return nil, errNotText
@@ -81,7 +81,7 @@ func parseDirectInput(source, filename string, raw []byte) ([]record, error) {
 	srcSHA := hex.EncodeToString(sum[:])
 
 	if strings.HasSuffix(strings.ToLower(filename), ".json") || trimmed[0] == '[' || trimmed[0] == '{' {
-		if parsed, ok := tryParsePlatformExportJSON(source, srcSHA, trimmed); ok {
+		if parsed, ok := tryParsePlatformExportJSON(source, srcSHA, trimmed, seats...); ok {
 			return parsed, nil
 		}
 	}

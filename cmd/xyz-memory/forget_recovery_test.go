@@ -19,7 +19,7 @@ func TestForgetAbandonedStage(t *testing.T) {
 				t.Fatal(err)
 			}
 			if when != "empty" {
-				files, err := stageForget(f.dir, stage, f.key, id)
+				files, _, err := stageForget(f.dir, stage, f.key, id)
 				if err != nil || len(files) != 2 {
 					t.Fatalf("stage two volumes: %v", err)
 				}
@@ -51,7 +51,7 @@ func (f forgetFixture) prepared(t *testing.T) (string, []forgetMove) {
 	if err := os.Mkdir(stage, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	paths, err := stageForget(f.dir, stage, f.key, id)
+	paths, _, err := stageForget(f.dir, stage, f.key, id)
 	if err != nil || len(paths) != 2 {
 		t.Fatalf("preparing two volumes: %v", err)
 	}

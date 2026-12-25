@@ -50,12 +50,21 @@ func forgetThisCopyHint(id string, v vaultRef) string {
 		"  想把这句找回来：请你亲手运行 " + cmdRef() + " remember \"那句话\"" + v.flags() + "，记一次就能找回。 / To get it back, run it yourself: " + cmdRef() + " remember \"the sentence\"" + v.flags() + " saves it again.\n"
 }
 
+// unsureNotice is empty unless an import was too large to try every row against
+// every receipt an older version left (see searchReceipts). 候选措辞，待项目负责人定。
+func (r ingestResult) unsureNotice() string {
+	if r.Unsure == 0 {
+		return ""
+	}
+	return fmt.Sprintf("这次条数太多，有 %d 条没能和旧版留下的删除回执全部核对完，已照常存下；要是看到以前忘掉过的话，请再忘一次。 / Too many at once: %d were saved without being checked against every deletion receipt an older version left; if you see something you had forgotten, forget it again.\n", r.Unsure, r.Unsure)
+}
+
 // 候选措辞，待项目负责人定。
 func (r ingestResult) blockedNotice(v vaultRef) string {
 	if r.Blocked == 0 {
-		return ""
+		return r.unsureNotice()
 	}
-	return fmt.Sprintf("有 %d 条之前忘掉过，这次批量导入没有带回。想记回哪一句，请你亲手运行：%s remember \"那句话\"%s / %d forgotten note(s) were not brought back by this bulk import. To save one again, run it yourself: %s remember \"the sentence\"%s\n",
+	return r.unsureNotice() + fmt.Sprintf("有 %d 条之前忘掉过，这次批量导入没有带回（已算在上面的 skipped 里）。想记回哪一句，请你亲手运行：%s remember \"那句话\"%s / %d forgotten note(s) were not brought back by this bulk import (counted in skipped above). To save one again, run it yourself: %s remember \"the sentence\"%s\n",
 		r.Blocked, cmdRef(), v.flags(), r.Blocked, cmdRef(), v.flags())
 }
 

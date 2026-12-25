@@ -30,7 +30,7 @@ func forgetResultText(n int, receipt bool) string {
 		return fmt.Sprintf("已删除 %d 条记忆，按 --no-receipt 没有留删除回执。 / Deleted %d memory; no receipt kept (--no-receipt).\n", n, n) + noReceiptCaveat
 	}
 	return fmt.Sprintf("已删除 %d 条记忆。 / Deleted %d memory.\n", n, n) +
-		"删除回执（只有这条 ID 的校验值和时间，没有正文）存在库目录的 " + forgetReceiptFile + " 里，以后可用 --verify-receipt 核对。 / A deletion receipt (a keyed check value of the ID and the time, no text) is kept in " + forgetReceiptFile + " in the vault folder; check it later with --verify-receipt.\n"
+		"删除回执（只有校验值和时间，没有正文）存在库目录的 " + forgetReceiptFile + " 里，以后可用 --verify-receipt 核对。 / A deletion receipt (keyed check values and the time, no text) is kept in " + forgetReceiptFile + " in the vault folder; check it later with --verify-receipt.\n"
 }
 
 func receiptResultText(match bool) string {

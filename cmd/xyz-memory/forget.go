@@ -18,21 +18,22 @@ var (
 
 // Scan physical volumes. The search snapshot intentionally coalesces identical
 // records, so its single volume name cannot identify every copy of a record.
-func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
+// The record comes back too, with what every copy knows of it.
+func stageForget(dir, stage string, key [32]byte, id string) ([]string, record, error) {
 	paths, err := listVaultVolumes(dir)
 	if err != nil {
-		return nil, errPrivate
+		return nil, nil, errPrivate
 	}
 	var changed, leftover []string
 	var found record
 	for _, path := range paths {
 		raw, err := openMemory(path, key)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		rows, err := decode(raw)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		idx := slices.IndexFunc(rows, func(r record) bool { return r["id"] == id })
 		if len(rows) == 0 {
@@ -41,18 +42,19 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 		if idx < 0 {
 			continue
 		}
-		if _, ok := mergeRecords(found, rows[idx]); found != nil && !ok {
-			return nil, errDirConflict
+		merged, ok := mergeRecords(found, rows[idx])
+		if !ok {
+			return nil, nil, errDirConflict
 		}
-		found = rows[idx]
+		found = merged
 		raw, err = encodeRows(slices.Delete(rows, idx, idx+1))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// seal writes only ciphertext, using a fresh nonce, then reopens and
 		// byte-checks the result before publishing it in the private staging area.
 		if err := seal(filepath.Join(stage, filepath.Base(path)), key, raw); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		changed = append(changed, path)
 	}
@@ -68,10 +70,10 @@ func stageForget(dir, stage string, key [32]byte, id string) ([]string, error) {
 			changed = append(changed, path)
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return changed, nil
+	return changed, found, nil
 }
 
 type forgetOptions struct {
@@ -111,12 +113,16 @@ func forgetRecord(dir string, key [32]byte, id string, opt ...forgetOptions) (in
 	if !restricted(stage) {
 		return 0, errPrivate
 	}
-	changed, err := stageForget(dir, stage, key, id)
+	changed, gone, err := stageForget(dir, stage, key, id)
 	if err != nil || len(changed) == 0 {
 		return 0, err
 	}
 	if len(opt) == 0 || !opt[0].noReceipt {
-		if err := stageForgetReceipt(dir, stage, key, id); err != nil {
+		var names []string
+		if tag := saidTag(gone); tag != "" {
+			names = []string{tag}
+		}
+		if err := stageForgetReceipt(dir, stage, key, id, names...); err != nil {
 			return 0, err
 		}
 		changed = append(changed, filepath.Join(dir, forgetReceiptFile))

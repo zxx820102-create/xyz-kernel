@@ -78,7 +78,7 @@ func TestForgetNoReceiptAfterInterruption(t *testing.T) {
 	if err := os.Mkdir(stage, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	paths, err := stageForget(f.dir, stage, f.key, f.rows[1]["id"])
+	paths, _, err := stageForget(f.dir, stage, f.key, f.rows[1]["id"])
 	if err != nil || len(paths) != 2 {
 		t.Fatal("could not stage duplicate")
 	}

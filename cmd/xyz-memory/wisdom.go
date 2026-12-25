@@ -110,7 +110,7 @@ func folderExtOK(name string) bool {
 
 // readFolderEntry reads one supported file. note, when set, is shown to the
 // person (a file left out and why); a non-nil err means no records came from it.
-func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note string, err error) {
+func readFolderEntry(source, srcDir string, e os.DirEntry, seats seatIndex) (rows []record, note string, err error) {
 	p := filepath.Join(srcDir, e.Name())
 	fi, err := e.Info()
 	if err != nil || fi.Size() <= 0 {
@@ -118,7 +118,7 @@ func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note 
 	}
 	if strings.ToLower(filepath.Ext(e.Name())) == ".zip" {
 		// Read from disk: only conversations*.json is unzipped, so the zip itself can be large.
-		rows, err = parseExportZipFile(source, p, fi.Size())
+		rows, err = parseExportZipFile(source, p, fi.Size(), seats)
 		if err != nil {
 			note = e.Name() + ": " + err.Error() + "\n"
 		}
@@ -132,7 +132,7 @@ func readFolderEntry(source, srcDir string, e os.DirEntry) (rows []record, note 
 	if err != nil {
 		return nil, "", err
 	}
-	rows, err = parseDirectInput(source, e.Name(), raw)
+	rows, err = parseDirectInput(source, e.Name(), raw, seats)
 	return rows, "", err
 }
 
@@ -155,7 +155,7 @@ func kindCounts(rows []record) string {
 }
 
 // readFolderEntries reads every supported file in one folder listing; notes say which were left out and why.
-func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []record, notes []string, filesRead, unsupported int) {
+func readFolderEntries(source, srcDir string, entries []os.DirEntry, seats seatIndex) (all []record, notes []string, filesRead, unsupported int) {
 	inside := 0
 	for _, e := range entries {
 		// Hidden files such as .DS_Store belong to the system, not to the person.
@@ -170,7 +170,7 @@ func readFolderEntries(source, srcDir string, entries []os.DirEntry) (all []reco
 			unsupported++
 			continue
 		}
-		rows, note, err := readFolderEntry(source, srcDir, e)
+		rows, note, err := readFolderEntry(source, srcDir, e, seats)
 		if note != "" {
 			notes = append(notes, note)
 		}
@@ -199,7 +199,8 @@ func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io
 	if err != nil {
 		return err
 	}
-	all, notes, filesRead, unsupported := readFolderEntries(source, srcDir, entries)
+	seats := seatIndex{}
+	all, notes, filesRead, unsupported := readFolderEntries(source, srcDir, entries, seats)
 	for _, n := range notes {
 		if _, err := io.WriteString(out, n); err != nil {
 			return err
@@ -213,7 +214,7 @@ func importFolderToDir(ref vaultRef, srcDir, source string, key [32]byte, out io
 	if len(all) == 0 {
 		return errFormat
 	}
-	res, err := ingestRecords(ref.dir, key, all, maxRecords, false)
+	res, err := ingestRecords(ref.dir, key, all, maxRecords, false, seats)
 	if err != nil {
 		return err
 	}

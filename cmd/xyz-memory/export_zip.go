@@ -80,7 +80,7 @@ func readExportZip(ra io.ReaderAt, size int64) ([][]byte, error) {
 // parseExportZip reads the conversations in an export zip. The source hash is
 // taken over each unzipped file, so the same conversations.json imported on its
 // own and inside a zip gives the same records.
-func parseExportZip(source string, ra io.ReaderAt, size int64) ([]record, error) {
+func parseExportZip(source string, ra io.ReaderAt, size int64, seats ...seatIndex) ([]record, error) {
 	parts, err := readExportZip(ra, size)
 	if err != nil {
 		return nil, err
@@ -91,7 +91,7 @@ func parseExportZip(source string, ra io.ReaderAt, size int64) ([]record, error)
 	var rows []record
 	for _, p := range parts {
 		sum := sha256.Sum256(p)
-		got, ok := tryParsePlatformExportJSON(source, hex.EncodeToString(sum[:]), bytes.TrimSpace(p))
+		got, ok := tryParsePlatformExportJSON(source, hex.EncodeToString(sum[:]), bytes.TrimSpace(p), seats...)
 		if !ok {
 			return nil, errZipRead
 		}
@@ -100,13 +100,13 @@ func parseExportZip(source string, ra io.ReaderAt, size int64) ([]record, error)
 	return rows, nil
 }
 
-func parseExportZipFile(source, p string, size int64) ([]record, error) {
+func parseExportZipFile(source, p string, size int64, seats ...seatIndex) ([]record, error) {
 	f, err := os.Open(p)
 	if err != nil {
 		return nil, errZipBad
 	}
 	defer f.Close()
-	return parseExportZip(source, f, size)
+	return parseExportZip(source, f, size, seats...)
 }
 
 // tooBigMessage is shown when a request is over the Studio limit. It names the
