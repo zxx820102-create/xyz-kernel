@@ -21,7 +21,7 @@ async function importPayload(filename, content, b64, byHand) {
     : 'Saved ' + j.added + ' (' + j.skipped_dup + ' duplicates skipped)' + (j.enriched ? '; added a time or title to ' + j.enriched + ' older records' : '') + '.' + (byHand ? '' : ' This is a copy; keep your original.'));
   if (j.resaved) $('msg').textContent += ' ' + T().resaved;
   if (j.blocked_forgotten) $('msg').textContent += ' ' + T().blockedForgotten(j.blocked_forgotten);
-  $('note').value = '';
+  if (byHand) $('note').value = ''; // a dropped file must not wipe what is being written
   doSearch();
 }
 
@@ -52,7 +52,9 @@ async function importFile(f) {
   }
   if (f.size > MAX_IMPORT_MB * (1 << 20)) { await showTooBig(); return; }
   let text = await f.text();
-  if (text.includes('\uFFFD')) text = readOldEncoding(await f.arrayBuffer()) || text; // not UTF-8
+  const count = re => (text.match(re) || []).length;
+  // Chinese read from the wrong encoding turns into replacement marks; a UTF-8 file with a damaged spot stays mostly Chinese.
+  if (count(/\uFFFD/g) > count(/\p{Script=Han}/gu)) text = readOldEncoding(await f.arrayBuffer()) || text;
   await importPayload(f.name, text);
 }
 

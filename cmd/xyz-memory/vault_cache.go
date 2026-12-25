@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -56,6 +57,9 @@ type vaultCache struct {
 	mu      sync.Mutex
 	entries map[volCacheKey]*cachedVaultEntry
 }
+
+// errKeyOpensNothing: the key is the problem, not one file.
+var errKeyOpensNothing = fmt.Errorf("现在这把钥匙打不开这里的任何一份记忆。多半是钥匙文件 owner.key 不是原来那把，记忆本身没有动。请把原来的钥匙放回来，或用抄下的任意两张恢复份额运行 key-recover。 / The key in use opens none of the memories here. Most likely owner.key is not the original one; the memories themselves are untouched. Put the original key back, or run key-recover with any two of your recovery shares. (%w)", errPrivate)
 
 // errVolumeUnreadable names the one file that keeps the whole vault from
 // opening. Nothing is skipped silently: a missing part must not look like
@@ -130,6 +134,9 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 		}
 		raw, err := openMemory(vp, key)
 		if err != nil {
+			if !slices.ContainsFunc(vols, func(other string) bool { _, e := openMemory(other, key); return e == nil }) {
+				return nil, errKeyOpensNothing
+			}
 			return nil, errVolumeUnreadable{filepath.Base(vp), err}
 		}
 		rows, err := decode(raw)

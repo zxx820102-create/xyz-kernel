@@ -229,9 +229,9 @@ func TestThePersonDecidesWhatIsReplaced(t *testing.T) {
 // What the page cannot show must not be kept either; emoji joiners stay.
 func TestProposalKeepsOnlyWhatThePersonCanSee(t *testing.T) {
 	dir, key, _ := proposalRoom(t)
-	propose(t, newMCPSession(), dir, key, "改去\U000e0041\U000e0042青岛\u202e了\u200b，一家\U0001f468\u200d\U0001f467去\x07")
+	propose(t, newMCPSession(), dir, key, "改去\U000e0041\U000e0042青岛\u202e了\u200b，\U000e0100\U000e0002\u3164一家\U0001f468\u200d\U0001f467去❤\ufe0f\x07")
 	got, err := listProposals(dir, key)
-	if err != nil || len(got) != 1 || got[0].Text != "改去青岛 了，一家\U0001f468\u200d\U0001f467去" {
+	if err != nil || len(got) != 1 || got[0].Text != "改去青岛 了，一家\U0001f468\u200d\U0001f467去❤\ufe0f" {
 		t.Fatalf("%q %v", got, err)
 	}
 }
@@ -262,6 +262,8 @@ func TestStudioKeepsWhatIsBeingTyped(t *testing.T) {
 		"if (!r.ok) { say(U().fail + await r.text());",
 		"$('aiTip').hidden = ai.paused === undefined;",
 		"replaces: [...ticked] }",
+		"$('aiPauseBtn').onclick = () => askAI({ paused: !ai.paused });",
+		"decide({ action: 'save', text, replaces: [m.id] }, key,",
 	} {
 		if !strings.Contains(studioScriptUpdates, s) {
 			t.Errorf("missing %q", s)

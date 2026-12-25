@@ -12,7 +12,18 @@ import (
 // The file the page hands out, two sheets and the line it shows are enough on a
 // new computer; the file alone holds no key and no readable memory.
 func TestStudioBackupOpensOnANewComputer(t *testing.T) {
-	dir, key, _ := proposalRoom(t)
+	setTestHome(t)
+	keyPath, dir, _, err := prepareStartPaths("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadKey(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := ingestRecordsToDir(dir, key, []record{makeRecord("chatgpt", zeroSHA, "a", "user", "国庆想去云南玩一周")}, 100); err != nil {
+		t.Fatal(err)
+	}
 	h := newStudioHandler(dir, key, iconTok)
 	rec := iconRequest(h, http.MethodPost, "/api/backup", "{}", nil)
 	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Disposition"), `attachment; filename="xyz-memory-backup-`) {
@@ -22,21 +33,28 @@ func TestStudioBackupOpensOnANewComputer(t *testing.T) {
 		t.Fatal("the backup holds the key or readable memories")
 	}
 	cmd, err := url.PathUnescape(rec.Header().Get("X-Restore-Command"))
-	if err != nil || !strings.Contains(cmd, " suitcase restore --in "+shellQuote("BACKUP_FILE")+" --s1 "+shellQuote("SHEET_A")+" --s2 "+shellQuote("SHEET_B")+" --key ") || !strings.Contains(cmd, shellQuote(dir)) {
-		t.Fatalf("restore line: %q %v", cmd, err)
+	if want := "xyz-memory suitcase restore --in 'BACKUP_FILE' --s1 'SHEET_A' --s2 'SHEET_B'"; err != nil || cmd != want {
+		t.Fatalf("the line is for another computer and may name no path of this one: %q %v", cmd, err)
+	}
+	if cmd := restoreCommand(filepath.Join(t.TempDir(), "vault")); !strings.Contains(cmd, " --key '") || !strings.Contains(cmd, " --dir '") {
+		t.Errorf("a vault kept elsewhere must be spelled out: %q", cmd)
 	}
 	shares, err := splitKey2Of3(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := t.TempDir()
-	file, newKey, newDir := filepath.Join(other, "b.zip"), filepath.Join(other, "new", "owner.key"), filepath.Join(other, "new", "vault")
+	file := filepath.Join(t.TempDir(), "b.zip")
 	if err := os.WriteFile(file, rec.Body.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	setTestHome(t) // the new computer: another home, nothing opened yet
 	// People copy the whole printed line, label included.
-	if err := run([]string{"suitcase", "restore", "--in", file, "--s1", "Share #3: " + shares[2], "--s2", "share-1: " + shares[0], "--key", newKey, "--dir", newDir}, strings.NewReader(""), &strings.Builder{}, false, false); err != nil {
+	if err := run([]string{"suitcase", "restore", "--in", file, "--s1", "Share #3: " + shares[2], "--s2", "share-1: " + shares[0]}, strings.NewReader(""), &strings.Builder{}, false, false); err != nil {
 		t.Fatal(err)
+	}
+	newKey, newDir, created, err := prepareStartPaths("") // what start does next
+	if err != nil || created || newDir == dir {
+		t.Fatalf("start must find the restored key: created %v, %v", created, err)
 	}
 	got, err := loadKey(newKey)
 	if err != nil || got != key {
@@ -45,6 +63,7 @@ func TestStudioBackupOpensOnANewComputer(t *testing.T) {
 	if out := mcpSearchText(t, newDir, got, "云南", 10); !strings.Contains(out, "国庆想去云南") {
 		t.Fatalf("memory not back:\n%s", out)
 	}
+	h = newStudioHandler(newDir, key, iconTok)
 	for name, edit := range map[string]func(*http.Request){
 		"no token":   func(r *http.Request) { r.Header.Del("X-XYZ-Memory-Token") },
 		"other page": func(r *http.Request) { r.Header.Set("Origin", "http://127.0.0.1:9999") },
@@ -75,5 +94,14 @@ func TestUnreadableVolumeIsNamed(t *testing.T) {
 	}
 	if out := mcpSearchText(t, dir, key, "云南", 10); !strings.Contains(out, "国庆想去云南") {
 		t.Fatal("following the advice must bring everything back")
+	}
+}
+
+// When no file opens, the key is what is wrong; moving files away would not help.
+func TestWrongKeyIsSaidPlainly(t *testing.T) {
+	dir, _, _ := proposalRoom(t)
+	rec := iconRequest(newStudioHandler(dir, [32]byte{99}, iconTok), http.MethodGet, "/api/search?q=x", "", nil)
+	if rec.Code == 200 || !strings.Contains(rec.Body.String(), "钥匙打不开这里的任何一份记忆") || strings.Contains(rec.Body.String(), "挪到别处") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }

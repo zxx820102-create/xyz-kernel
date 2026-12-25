@@ -115,10 +115,11 @@ func (s *vaultSnapshot) withWhatCountsNow(ids []string) []string {
 
 // seenByAll drops what a page does not show but a file would keep: control
 // characters, bidi overrides, and invisible or private characters. The two
-// joiners stay, emoji and some scripts need them.
+// joiners and the emoji variation mark stay, emoji and some scripts need them.
 func seenByAll(s string) string {
 	return strings.Map(func(r rune) rune {
-		if r != '\u200d' && r != '\u200c' && unicode.In(r, unicode.Cf, unicode.Co, unicode.Cs) {
+		if r != '\u200d' && r != '\u200c' && r != '\ufe0f' &&
+			unicode.In(r, unicode.Cf, unicode.Co, unicode.Cs, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point) {
 			return -1
 		}
 		return r

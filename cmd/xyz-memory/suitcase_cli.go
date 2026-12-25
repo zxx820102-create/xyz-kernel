@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -40,7 +41,7 @@ func parseSuitcase(args []string) (options, error) {
 			return options{}, errUsage
 		}
 	}
-	if o.key == "" || o.dir == "" {
+	if (o.key == "") != (o.dir == "") || (o.key == "" && o.source == "pack") {
 		return options{}, errUsage
 	}
 	if o.source == "pack" && (o.out == "" || o.s1 != "" || o.s2 != "") {
@@ -57,6 +58,13 @@ func runSuitcase(o options, out io.Writer) error {
 		res suitcaseResult
 		err error
 	)
+	if o.key == "" { // restore on a new computer: where start will look
+		base, err := defaultMemoryDir()
+		if err != nil {
+			return err
+		}
+		o.key, o.dir = filepath.Join(base, "owner.key"), filepath.Join(base, "vault")
+	}
 	if o.source == "pack" {
 		key, kErr := loadKey(o.key)
 		if kErr != nil {

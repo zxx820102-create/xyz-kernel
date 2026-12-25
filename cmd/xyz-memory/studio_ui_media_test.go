@@ -46,6 +46,8 @@ func TestStudioTakesSeveralFilesAndOldEncodings(t *testing.T) {
 		`if (/\.(pdf|docx?|xlsx?|pptx?|pages|numbers|key)$/i.test(f.name || '')) { $('msg').textContent = T().notOffice; return; }`,
 		"new TextDecoder(name, { fatal: true })",
 		"'gb18030'",
+		"count(/\\uFFFD/g) > count(/\\p{Script=Han}/gu)",
+		"if (byHand) $('note').value = '';",
 	} {
 		if !strings.Contains(studioHTML, s) {
 			t.Errorf("missing %q", s)

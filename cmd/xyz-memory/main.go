@@ -45,7 +45,7 @@ const usageText = `usage: xyz-memory COMMAND [options]
   scan-garbled --dir DIR         list IDs of records that look like binary read as text (read-only)
   compact --dir DIR [--archive-dir DIR] [--apply]  merge vol-*.xyze (dry-run by default; --apply archives originals, never deletes; future forget does not modify archived copies)
   suitcase pack --dir DIR --out FILE.zip          pack verified volumes & forget receipts (never includes key)
-  suitcase restore --in FILE.zip --dir DIR [--s1 A --s2 B]  verify & restore into an empty dir (--s1/--s2 also recovers key)
+  suitcase restore --in FILE.zip [--key FILE --dir DIR] [--s1 A --s2 B]  verify & restore into an empty dir (default vault without --key/--dir; --s1/--s2 also recovers key)
   studio --dir DIR               start loopback-only Local Sovereign Memory Studio
   start [--no-open] [--port N]   zero-flag quickstart (auto-creates local key & vault, opens Studio; --port picks the port)
   install-launcher --beta        put a double-click launcher on the macOS desktop (beta; prints no token)

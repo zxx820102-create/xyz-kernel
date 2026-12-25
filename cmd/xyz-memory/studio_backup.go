@@ -36,11 +36,17 @@ func handleStudioBackup(dir string, key [32]byte, token string) http.HandlerFunc
 	}
 }
 
+// restoreCommand is run on another computer, so it names no path of this one:
+// restore then uses the place start will look. Only a vault kept somewhere of
+// its own is spelled out, for the person to adapt.
 func restoreCommand(vaultDir string) string {
+	args := [][2]string{{"--in", "BACKUP_FILE"}, {"--s1", "SHEET_A"}, {"--s2", "SHEET_B"}}
+	if !mcpDefaultVault(vaultDir) {
+		args = append(args, [2]string{"--key", filepath.Join(filepath.Dir(vaultDir), "owner.key")}, [2]string{"--dir", vaultDir})
+	}
 	// Everything is quoted: a sheet copied whole ("Share #3: 3-...") has spaces and a #.
-	line := cmdRef() + " suitcase restore"
-	for _, a := range [][2]string{{"--in", "BACKUP_FILE"}, {"--s1", "SHEET_A"}, {"--s2", "SHEET_B"},
-		{"--key", filepath.Join(filepath.Dir(vaultDir), "owner.key")}, {"--dir", vaultDir}} {
+	line := "xyz-memory suitcase restore"
+	for _, a := range args {
 		line += " " + a[0] + " " + shellQuote(a[1]) // PowerShell takes single quotes too
 	}
 	return line

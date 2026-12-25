@@ -129,12 +129,12 @@ func (o searchOpts) aroundResult(snap *vaultSnapshot, res vaultSearchResult) (va
 	return res, nil
 }
 
-const maxTitled = 3 // conversations shown because their title holds the query
+const maxTitled = 3 // conversations shown because their title holds the query, never more than a third of the list
 
 // withTitled puts the first entry of every conversation whose title holds the
 // whole query in front: people remember a chat by its name, and the page shows
 // that name, so looking for it must find the chat.
-func (s *vaultSnapshot) withTitled(query string, ids []string) []string {
+func (s *vaultSnapshot) withTitled(query string, ids []string, limit int) []string {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if utf8.RuneCountInString(q) < mcpQueryMinRunes {
 		return ids
@@ -143,7 +143,7 @@ func (s *vaultSnapshot) withTitled(query string, ids []string) []string {
 	seen := map[string]bool{}
 	for _, id := range s.order {
 		title := s.byID[id]["title"]
-		if title == "" || seen[title] || len(titled) == maxTitled || !strings.Contains(strings.ToLower(title), q) {
+		if title == "" || seen[title] || len(titled) >= min(maxTitled, limit/3) || !strings.Contains(strings.ToLower(title), q) {
 			continue
 		}
 		seen[title] = true
@@ -220,7 +220,7 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 		ids[i] = h.id
 	}
 	if q != "" && sf == "" && !o.windowed() { // a source or date the person picked stays exactly that
-		ids = snap.withCurrent(snap.withTitled(q, ids), limit)
+		ids = snap.withCurrent(snap.withTitled(q, ids, limit), limit)
 	}
 	res.Matched = max(res.Matched, len(ids))
 	for _, id := range ids {

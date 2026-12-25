@@ -77,7 +77,7 @@ func handleMCPSearch(sess *mcpSession, dir string, key [32]byte, id any, query, 
 		ids[i] = m.ID
 	}
 	if source == "" {
-		ids = snap.withTitled(query, ids)
+		ids = snap.withTitled(query, ids, limit)
 	}
 	ids = snap.withCurrent(ids, limit)
 	if !sess.admit(ids) {
