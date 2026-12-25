@@ -59,9 +59,11 @@ const studioMarkup = `<!doctype html>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
     <div class="tip" id="nudge" hidden>
-      <span id="tNudge" style="flex:1;min-width:220px"></span>
+      <span id="tNudge"></span>
       <button class="primary" id="nudgeBtn">在桌面放一个图标</button>
+      <button class="soft" id="nudgeAlt" hidden>改主意了</button>
       <button class="quiet" id="nudgeLater">以后再说</button>
+      <div id="nudgeForm" hidden></div>
     </div>
 
     <div id="firstRun" hidden>

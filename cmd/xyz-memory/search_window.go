@@ -33,6 +33,7 @@ type searchOpts struct {
 	From, To      time.Time
 	Around        string
 	K             int
+	asked         askedState // which entries were confirmed, and when
 }
 
 func (o searchOpts) windowed() bool { return !o.From.IsZero() || !o.To.IsZero() }
@@ -84,6 +85,7 @@ func (o searchOpts) item(snap *vaultSnapshot, id string, query string) vaultSear
 		it.Later, it.LaterText = now, textHead(sentenceOf(snap.byID[now]), laterHead)
 	}
 	_, it.Replaces = parseUpdate(r)
+	it.Confirmed = o.asked.confirmed(id)
 	return it
 }
 
@@ -104,6 +106,7 @@ func searchVaultContext(dir string, key [32]byte, o searchOpts) (vaultSearchResu
 		res.BySource[k] = v
 	}
 	res.noteHidden(snap)
+	o.asked = loadAsked(dir, key)
 	if o.Around != "" {
 		return o.aroundResult(snap, res)
 	}

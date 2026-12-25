@@ -39,6 +39,7 @@ type vaultSearchItem struct {
 	Later     string   `json:"later,omitempty"`
 	LaterText string   `json:"later_text,omitempty"`
 	Replaces  []string `json:"replaces,omitempty"`
+	Confirmed string   `json:"confirmed,omitempty"` // the day the person last said it still holds (daily_ask.go)
 }
 
 type vaultSearchResult struct {

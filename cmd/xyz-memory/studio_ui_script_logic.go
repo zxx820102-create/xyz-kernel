@@ -151,7 +151,8 @@ function entry(m, q) {
   const meta = document.createElement('div'); meta.className = 'meta';
   const where = document.createElement('span'); where.title = m.volume;
   where.textContent = [when(m.time), m.role === 'note' ? (m.title ? '' : T().who.note) : (T().who[m.role] || m.role) + ' · ' + sourceName(m.source),
-    m.title ? '《' + m.title + '》' : '', m.self ? T().thisOne : ''].filter(Boolean).join(' · ');
+    m.title ? '《' + m.title + '》' : '', m.self ? T().thisOne : '',
+    m.confirmed && !m.later ? T().confirmed(when(m.confirmed + 'T12:00:00').replace(/ \d\d:\d\d$/, '')) : ''].filter(Boolean).join(' · ');
   if (m.self) { el.classList.add('self'); el.setAttribute('aria-current', 'true'); }
   meta.append(where);
   if (m.cut) {
@@ -295,6 +296,7 @@ askIcon();
 loadWaiting();
 askAI();
 askBackup();
+askDaily();
 doSearch();
 initCosmos();
 $('note').focus();

@@ -256,7 +256,7 @@ func TestUntickedEntryStaysAsItIs(t *testing.T) {
 // to its form, the pause button is always there.
 func TestStudioKeepsWhatIsBeingTyped(t *testing.T) {
 	for _, s := range []string{
-		"area.oninput = () => { draft.text = area.value; grow(); };",
+		"area.oninput = () => { draft.text = area.value; grow(); note.textContent = ''; };",
 		"if (!drafts.has(p.id)) drafts.set(p.id,",
 		"if (drafts.has(key)) show(false);",
 		"if (!r.ok) { say(U().fail + await r.text());",

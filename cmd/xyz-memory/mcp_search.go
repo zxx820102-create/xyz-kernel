@@ -86,8 +86,12 @@ func handleMCPSearch(sess *mcpSession, dir string, key [32]byte, id any, query, 
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Found %d match(es) across %d encrypted volume(s):\n", len(ids), res.Volumes)
+	asked := loadAsked(dir, key)
 	for _, recordID := range ids {
 		passage, note := mcpPassage(snap.byID[recordID]["text"], query)
+		if day := asked.confirmed(recordID); day != "" && snap.current(recordID) == recordID {
+			note = " | STILL HELD on " + day + note
+		}
 		b.WriteString(mcpEntryLine(snap, recordID, note, passage, mcpForgetEnabled()))
 	}
 

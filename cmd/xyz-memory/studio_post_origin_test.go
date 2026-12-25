@@ -21,6 +21,7 @@ var studioPostRoutes = []struct{ path, body string }{
 	{"/api/cosmos/install?name=origin-probe.xyz", "XYZ\x02BAD"},
 	{"/api/cosmos/pack", `{"name":"origin-probe","content":"A -> B | mech | src"}`},
 	{"/api/cosmos/starter", ""},
+	{"/api/daily", `{"off":true}`},
 	{"/api/key/split", "{}"},
 	{"/api/key/verify-recovery", `{"share_a":"x","share_b":"y"}`},
 }

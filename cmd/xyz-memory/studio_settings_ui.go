@@ -29,6 +29,15 @@ const studioSettings = `<div id="settings" hidden>
       </div>
     </details>
 
+    <details class="set" id="setDaily">
+      <summary><span id="tSetDaily">每天问一条旧的</span><span class="sub" id="dailyState"></span></summary>
+      <div class="in">
+        <div class="text" id="tDaily"></div>
+        <div class="row"><button class="soft" id="dailyBtn">先别问了</button></div>
+        <div class="msg" id="dailyMsg" role="status" aria-live="polite"></div>
+      </div>
+    </details>
+
     <details class="set" id="returnTip">
       <summary><span id="tSetIcon">桌面图标</span><span class="sub" id="iconState"></span></summary>
       <div class="in">
@@ -82,14 +91,22 @@ const studioScriptSettings = `const SETTINGS = {
     aiNone: '还没有 AI 来过', aiPausedState: '已暂停', aiSeen: n => '今天来过 ' + n + ' 次', aiLast: d => '上次来是 ' + d,
     iconYes: '放好了', iconNo: '还没放', iconFix: '要看一下',
     later: '以后再说', why: '把你的 AI 接上，它就能先来这里查，不用你重讲。', whyGo: '连接我的 AI',
-    whyBackup: '这些只存在这台电脑里。备份一次，电脑坏了也找得回来。', goBackup: '去备份', stale: d => '上次备份是 ' + d + '，过去一个多月了。', half: '备份存好了，钥匙还没抄好、验过。没有钥匙，备份打不开。', goKey: '去抄钥匙'
+    whyBackup: '这些只存在这台电脑里。备份一次，电脑坏了也找得回来。', goBackup: '去备份', stale: d => '上次备份是 ' + d + '，过去一个多月了。', half: '备份存好了，钥匙还没抄好、验过。没有钥匙，备份打不开。', goKey: '去抄钥匙',
+    daily: '每天问一条旧的', dailyAsk: (d, s) => d + '你记下：\n「' + s + '」\n到今天还算数吗？', dailyStill: '还算数', dailyChanged: '改主意了', dailyNot: '今天先不问',
+    dailyThanks: '好，记下了：到今天还算数。明天再问你一条。', dailyOn: (s, c) => s + c ? '问过 ' + (s + c) + ' 条，改了 ' + c + ' 条' : '开着', dailyOffState: '关着', dailyStop: '先别问了', dailyStart: '每天问我一条',
+    dailyWhy: '改了主意却没记下，以后就找不对。所以每天拿一条你至少三天前自己记下的短话来问：还算数吗？\n点「还算数」，以后搜到它，会写着哪天确认过；点「改主意了」，写下现在的说法，以后先看到新的。聊天记录和长文件不问。',
+    dailyFail: '没改成：'
   },
   en: {
     title: 'Settings', back: 'Back to my memory', backup: 'Back up and move', ai: 'Connect my AI', icon: 'Desktop icon', check: 'Check for damage', lang: 'Language',
     aiNone: 'No AI has come yet', aiPausedState: 'Paused', aiSeen: n => 'Came ' + n + (n === 1 ? ' time' : ' times') + ' today', aiLast: d => 'Last came ' + d,
     iconYes: 'In place', iconNo: 'Not there yet', iconFix: 'Needs a look',
     later: 'Later', why: 'Connect your AI and it can look here first, so you need not explain things again.', whyGo: 'Connect my AI',
-    whyBackup: 'These are only on this computer. Back up once, and they survive it breaking.', goBackup: 'Back up', stale: d => 'The last backup was on ' + d + ', over a month ago.', half: 'The backup is saved, but the key is not written down and checked. Without the key it cannot be opened.', goKey: 'Write down the key'
+    whyBackup: 'These are only on this computer. Back up once, and they survive it breaking.', goBackup: 'Back up', stale: d => 'The last backup was on ' + d + ', over a month ago.', half: 'The backup is saved, but the key is not written down and checked. Without the key it cannot be opened.', goKey: 'Write down the key',
+    daily: 'One old note a day', dailyAsk: (d, s) => 'On ' + d + ' you noted:\n"' + s + '"\nDoes it still hold?', dailyStill: 'It still holds', dailyChanged: 'I changed my mind', dailyNot: 'Not today',
+    dailyThanks: 'Noted: it still holds today. Tomorrow there will be another one.', dailyOn: (s, c) => s + c ? 'Asked about ' + (s + c) + ', changed ' + c : 'On', dailyOffState: 'Off', dailyStop: 'Stop asking', dailyStart: 'Ask me one a day',
+    dailyWhy: 'A change of mind that is not written down cannot be found later. So once a day you see one short note you wrote at least three days ago, and are asked whether it still holds.\nPress "It still holds" and a search shows the day you confirmed it; press "I changed my mind", write what it is now, and that comes first from then on. Chats and long files are not asked about.',
+    dailyFail: 'Not changed: '
   }
 };
 const S = () => SETTINGS[lang];
@@ -122,6 +139,8 @@ function renderState() {
   $('aiState').textContent = ai.paused ? S().aiPausedState : ai.today ? S().aiSeen(ai.today) : ai.last ? S().aiLast(shortDate(ai.last)) : S().aiNone;
   $('backupSteps').hidden = total === 0; // nothing to back up yet: this computer is where things are brought to
   $('iconState').textContent = { ready: S().iconYes, absent: S().iconNo }[iconInfo.state] || (iconInfo.state ? S().iconFix : '');
+  $('dailyState').textContent = daily.off ? S().dailyOffState : S().dailyOn(daily.still, daily.changed);
+  $('dailyBtn').textContent = daily.off ? S().dailyStart : S().dailyStop;
   $('langState').textContent = lang === 'zh' ? '中文' : 'English';
   renderNudge();
 }
@@ -130,6 +149,7 @@ function renderState() {
 // brings the person back, then what a broken computer would take away.
 function nextStep() {
   if (nudgeOff || !total || studioStopped || waiting.length || asked()) return null; // not while something is going on
+  if (daily.item) return dailyStep(daily.item);
   if (iconInfo.state === 'absent') return [T().iconAsk, T().iconAdd, () => askIcon('add')];
   if (backup === '') return [S().whyBackup, S().goBackup, () => openSetting('setBackup')];
   if (backup && !sharesMade) return [S().half, S().goKey, () => openSetting('setBackup')];
@@ -141,10 +161,50 @@ function renderNudge() {
   const step = nextStep();
   $('nudge').hidden = !step;
   if (!step) return;
-  $('tNudge').textContent = step[0]; $('nudgeBtn').textContent = step[1]; $('nudgeBtn').onclick = step[2];
-  $('nudgeLater').textContent = S().later;
+  const [text, label, go, alt, altGo, later] = step;
+  $('tNudge').textContent = text; $('nudgeBtn').textContent = label; $('nudgeBtn').onclick = go;
+  $('nudgeAlt').hidden = !alt; $('nudgeAlt').textContent = alt || ''; $('nudgeAlt').onclick = altGo || null;
+  $('nudge').classList.toggle('wide', !!alt);
+  $('nudgeLater').textContent = alt ? S().dailyNot : S().later;
+  $('nudgeLater').onclick = () => { nudgeOff = true; if (later) later(); renderNudge(); $('note').focus(); };
 }
-$('nudgeLater').onclick = () => { nudgeOff = true; renderNudge(); $('note').focus(); };
+
+// One old note a day (daily_ask.go).
+let daily = { still: 0, changed: 0 };
+async function askDaily(body) {
+  try {
+    const r = await fetch('/api/daily', body ? { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) } : undefined);
+    if (!r.ok) throw new Error(await r.text());
+    daily = await r.json();
+  } catch (e) {
+    if (e instanceof TypeError) lost();
+    if (body) $('off' in body ? 'dailyMsg' : 'msg').textContent = S().dailyFail + e.message;
+    return false;
+  }
+  renderState();
+  return true;
+}
+function shutForm() { $('nudgeForm').hidden = true; $('nudge').classList.remove('writing'); }
+function dailyStep(m) {
+  const key = 'daily ' + m.id;
+  if (!drafts.has(key)) shutForm();
+  return [S().dailyAsk(when(m.time), withoutDate(m.text)), S().dailyStill,
+    async () => { if (await askDaily({ id: m.id, answer: 'still' })) $('msg').textContent = S().dailyThanks; doSearch(); },
+    S().dailyChanged,
+    () => {
+      const start = U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
+      if (!drafts.has(key)) drafts.set(key, { text: start, start });
+      const shut = () => { drafts.delete(key); shutForm(); };
+      const form = sentenceForm(drafts.get(key), async (text, say) => {
+        if (text.trim() === start.trim()) { say(U().unfinished); return; }
+        if (await decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say)) { shut(); await askDaily({ id: m.id, answer: 'changed' }); }
+      }, U().cancel, shut);
+      $('nudgeForm').replaceChildren(form.box); $('nudgeForm').hidden = false; $('nudge').classList.add('writing');
+      form.area.focus(); form.area.setSelectionRange(form.area.value.length, form.area.value.length);
+    },
+    () => askDaily({ id: m.id, answer: 'later' })];
+}
+$('dailyBtn').onclick = () => askDaily({ off: !daily.off });
 $('moreBtn').onclick = () => showSettings($('moreBtn').getAttribute('aria-expanded') !== 'true');
 $('moveInBtn').onclick = () => { openSetting('setBackup'); $('shA').focus(); };
 
@@ -152,6 +212,7 @@ function applySettingsLang() {
   $('tSettings').textContent = S().title;
   $('moreBtn').textContent = $('settings').hidden ? T().more : S().back;
   $('tSetBackup').textContent = S().backup; $('tSetAI').textContent = S().ai; $('tSetIcon').textContent = S().icon;
+  $('tSetDaily').textContent = S().daily; $('tDaily').textContent = S().dailyWhy;
   $('tSetCheck').textContent = S().check; $('tSetLang').textContent = S().lang;
   $('moveInBtn').textContent = T().moveIn;
   renderState();

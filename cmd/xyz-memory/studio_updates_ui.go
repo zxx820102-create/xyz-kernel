@@ -68,6 +68,7 @@ async function decide(body, draft, done, say, taken) {
   $('msg').scrollIntoView({ block: 'center' });
   // The button that had the focus is gone: go on with the next sentence, or with the search.
   ($('waitingList').querySelector('textarea') || $('note')).focus({ preventScroll: true });
+  return true;
 }
 
 // One sentence to keep and the two buttons. The words live in draft, so drawing
@@ -77,8 +78,8 @@ function sentenceForm(draft, onKeep, noText, onNo) {
   const box = document.createElement('div');
   const area = document.createElement('textarea'); area.value = draft.text; area.setAttribute('aria-label', U().label);
   const grow = () => { area.style.height = 'auto'; area.style.height = (area.scrollHeight + 4) + 'px'; };
-  area.oninput = () => { draft.text = area.value; grow(); };
   const note = line('msg', ''); note.setAttribute('role', 'status');
+  area.oninput = () => { draft.text = area.value; grow(); note.textContent = ''; };
   const say = s => { note.textContent = s; };
   const row = document.createElement('div'); row.className = 'row';
   row.append(button('primary', U().keep, () => onKeep(area.value, say)), button('soft', noText, () => onNo(say)));
@@ -127,6 +128,8 @@ function tickOld(m, ticked) {
   label.append(box, ' ' + (m.time ? shortDate(m.time) + '  ' : '') + brief160(withoutDate(m.text)));
   return label;
 }
+// Of 原来：…。现在：… only the second half counts now.
+const nowPart = s => (String(s || '').match(/^(?:原来：[\s\S]*?。现在：|Before: [\s\S]*?\. Now: )([\s\S]+)$/) || [null, s])[1];
 // The last line datedNote adds is for the program, not part of what was said.
 const withoutDate = s => String(s || '').replace(/\n(（\d{4}-\d\d-\d\d (改定|记下)[^\n]*）|\((changed|noted) \d{4}-\d\d-\d\d[^\n]*\))\s*$/, '');
 const shortDate = t => new Date(t).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium' });
@@ -167,7 +170,7 @@ $('aiPauseBtn').onclick = () => askAI({ paused: !ai.paused });
 function markUpdate(m, el, body, meta, row, q) {
   if (m.later) {
     el.classList.add('old');
-    body.append(line('later', U().later + m.later_text));
+    body.append(line('later', U().later + nowPart(m.later_text)));
     return;
   }
   if (m.replaces) { const b = document.createElement('span'); b.className = 'badge now'; b.textContent = U().now; meta.prepend(b); }
@@ -188,6 +191,6 @@ function markUpdate(m, el, body, meta, row, q) {
   (whole ? meta : row).append(open);
   if (drafts.has(key)) show(false);
 }
-window.addEventListener('focus', () => { loadWaiting(); askAI(); });
+window.addEventListener('focus', () => { loadWaiting(); askAI(); if (!daily.item) askDaily(); }); // the page may have been open since yesterday
 
 `

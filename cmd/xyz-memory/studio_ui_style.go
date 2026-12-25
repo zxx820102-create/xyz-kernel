@@ -61,6 +61,10 @@ const studioStyle = `<style>
   .msg:empty { margin:0; }
   .set .msg { color:var(--ink); }
   .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fdf4e7; border:1px solid #ead4b7; border-radius:14px; padding:12px 16px; margin-top:18px; font-size:14px; color:#5e3f24; }
+  #tNudge { flex:1; min-width:220px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  #nudge.wide #tNudge, #nudgeForm { flex-basis:100%; }
+  #nudge.writing > button { display:none; } /* one decision at a time */
+  #nudge.wide { justify-content:flex-start; font-size:15px; }
   .lost { position:sticky; top:8px; z-index:50; background:#7c2d12; color:#fff; border-color:#7c2d12; font-size:15px; margin-bottom:18px; }
   .fold { margin-top:22px; }
   .fold.small { margin-top:6px; }
