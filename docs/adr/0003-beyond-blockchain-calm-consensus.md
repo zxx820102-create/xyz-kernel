@@ -1,6 +1,6 @@
 # ADR-0003: Beyond Blockchain — CALM-Guided Hybrid Sovereign Consensus
 
-- **Status**: Accepted
+- **Status**: Superseded（未落地，已由 P2PCareNode 取代 — 见文末注）
 - **Date**: 2026-12-15
 
 ## Context
