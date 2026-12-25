@@ -17,6 +17,7 @@ const (
 	mcpDatesHow = "Each entry says when it was written, or only when it was saved here (it may have been said earlier). When entries disagree, the later one is current; tell the person its date."
 
 	mcpZeroHint  = "0 matches means these words were not found, not that it was never said. Search again with synonyms and everyday wordings before you say so.\n"
+	mcpEmptyHint = "This memory is empty: nothing has been saved or imported yet, so do not search again. The person can add something by running: xyz-memory start\n"
 	mcpLimitHint = "(limit reached; more entries may match)\n"
 )
 
@@ -68,10 +69,12 @@ func handleMCPSearch(sess *mcpSession, dir string, key [32]byte, id any, query, 
 		}
 		fmt.Fprintf(&b, "- [%s | %s | %s | %s] %s\n", m.Source, m.Role, recordID, mcpWhen(snap, m.ID), m.Text)
 	}
-	switch len(res.Matches) {
-	case 0:
+	switch {
+	case res.Total == 0:
+		b.WriteString(mcpEmptyHint)
+	case len(res.Matches) == 0:
 		b.WriteString(mcpZeroHint)
-	case limit:
+	case len(res.Matches) == limit:
 		b.WriteString(mcpLimitHint)
 	}
 	b.WriteString(res.aiNotice())

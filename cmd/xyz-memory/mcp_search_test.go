@@ -54,6 +54,9 @@ func TestMCPSearchSaysWhenEachEntryIsFrom(t *testing.T) {
 
 func TestMCPSearchIsHonestAboutZeroAndLimit(t *testing.T) {
 	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{7}
+	if out := mcpSearchText(t, dir, key, "番茄", 10); !strings.Contains(out, mcpEmptyHint) || strings.Contains(out, mcpZeroHint) {
+		t.Errorf("an empty vault must say so, not ask for another search:\n%s", out)
+	}
 	var rows []record
 	for i := range 5 {
 		rows = append(rows, makeRecord("text", zeroSHA, fmt.Sprint(i), "note", fmt.Sprintf("第%d次 番茄 笔记", i)))
