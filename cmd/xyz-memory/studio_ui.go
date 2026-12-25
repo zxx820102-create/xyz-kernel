@@ -48,6 +48,7 @@ const studioMarkup = `<!doctype html>
   .text { white-space:pre-wrap; word-break:break-word; font-size:14px; }
   .bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:999px; display:none; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; box-shadow:0 12px 32px rgba(0,0,0,.22); z-index:10; max-width:94vw; }
   .bar.show { display:flex; }
+  .bar.show ~ #xyzTrustDock { display:none; }
   .msg { white-space:pre-wrap; font-size:13px; color:var(--accent); margin-top:8px; min-height:20px; overflow-wrap:anywhere; }
   .tip { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#fdf4e7; border:1px solid #ead4b7; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:#5e3f24; }
   .tip code { background:rgba(184,93,59,.1); padding:1px 6px; border-radius:6px; font-size:12px; }
@@ -62,7 +63,7 @@ const studioMarkup = `<!doctype html>
   .badge.now { background:var(--accent); color:#fff; }
   #sharesOut .item { filter:blur(5px); transition:filter .15s ease; user-select:none; }
   #sharesOut .item:hover, #sharesOut .item:focus-within { filter:none; user-select:text; }
-  @media (max-width:600px) { .wrap { padding:16px 12px 96px; } .card { padding:14px; } input[type=text] { min-width:0; width:100%; } button { width:auto; } }
+  @media (max-width:600px) { .bar { border-radius:16px; left:12px; right:12px; transform:none; bottom:10px; padding:10px 12px; } #wisdomBtn, #failedBtn, #experienceBtn { display:none; } .wrap { padding:16px 12px 96px; } .card { padding:14px; } input[type=text] { min-width:0; width:100%; } button { width:auto; } }
 </style>
 </head>
 <body>
