@@ -103,6 +103,15 @@ func codexGuideForConfig(server map[string]any) map[string]any {
 	}
 }
 
+// thenRun separates two commands pasted together. cmd.exe knows no ";", and
+// PowerShell no "&"; both run one line after the other.
+func thenRun(goos string) string {
+	if goos == "windows" {
+		return "\n"
+	}
+	return "; "
+}
+
 // addCommand is the one line that hands the same server to a client with an
 // "mcp add" command of its own: the client's words, the environment, then the
 // program and its arguments after "--".
@@ -172,7 +181,7 @@ func buildMCPConnectGuide(exePath, vaultDir string) map[string]any {
 		// --scope user: every project on this computer, not only the current folder.
 		// An entry of an older version keeps its name and its old program, and "add"
 		// refuses to replace it: take it away first (nothing there is only a message).
-		"claude_code": map[string]any{"add_command": "claude mcp remove xyz-memory --scope user; " + addCommand("claude mcp add xyz-memory --scope user", "--env", server)},
+		"claude_code": map[string]any{"add_command": "claude mcp remove xyz-memory --scope user" + thenRun(runtime.GOOS) + addCommand("claude mcp add xyz-memory --scope user", "--env", server)},
 		"clients": []mcpClientGuide{
 			{
 				Client: "Claude Code",

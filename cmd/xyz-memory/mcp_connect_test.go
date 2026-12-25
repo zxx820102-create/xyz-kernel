@@ -105,3 +105,9 @@ func TestNoConnectionFromATemporaryPlace(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestTwoCommandsPastedTogether(t *testing.T) {
+	if thenRun("windows") != "\n" || thenRun("darwin") != "; " {
+		t.Errorf("%q %q", thenRun("windows"), thenRun("darwin"))
+	}
+}
