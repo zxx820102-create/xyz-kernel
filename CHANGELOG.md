@@ -12,7 +12,7 @@ All notable changes to `xyz-kernel` are documented here.
 - **Claude 桌面版扩展包**（`scripts/package_mcpb.py`、`release.yml`）：以后的发布多出 `XYZ-Memory.mcpb`，双击就能把本机记忆接进 Claude 桌面版，不用手写配置；Windows ARM 用 `XYZ-Memory-Windows-arm64.mcpb`。它只能搜，往里存仍要打开记忆室。官方校验工具通过，Linux 上解包真跑过；真的 Claude 桌面版、macOS、Windows 上还没试过。
 - **第二天双击就能回来**（`cmd/xyz-memory/launcher_icon.go`、`studio_icon.go`，候选措辞）：记忆室里多了「在桌面放一个图标」（macOS、Windows、Linux）。本人点了才放，不覆盖同名文件，能一键拿掉；图标里只有「打开这个程序」，没有口令和钥匙。关闭页只留一句「下次怎么回来」。`key-split` 说清打出来的三行是什么、放哪里、怎么恢复。Linux 上用鼠标真的双击走过一遍；macOS、Windows 真机还没人试过。
 
-- **许愿的人第二天回得来**（`xyz-hyper app`，`cmd/xyz-hyper/warm_return.go`、`warm_app_ui.go`，候选措辞）：许完愿当场说「放好了」、谁看得到、怎么回来；重启后同一浏览器打开原地址就能进（180 天，`--forget-browsers` 全部作废，只限本机）；自己的愿在最上面，有回应显示原话，没有就写「还没有人回应」。愿仍只存在这台电脑上，别的电脑上的人要点对点同步后才可能回应。
+- **许愿的人第二天回得来**（`xyz-hyper app`，`cmd/xyz-hyper/warm_return.go`、`warm_app_ui.go`，候选措辞）：许完愿当场说「放好了」、谁看得到、怎么回来；重启后同一浏览器打开原地址就能进（30 天没来过要重新登录，`--forget-browsers` 全部作废，只限本机）；自己的愿在最上面，有回应显示原话，没有就写「还没有人回应」。愿仍只存在这台电脑上，别的电脑上的人要点对点同步后才可能回应。
 
 ### 修正与变更
 - **和别的词一起搜时，单个汉字也能搜到了**（`cmd/xyz-memory/han_term.go`）：库里按两个字两个字切词，「猫 口味」里的「猫」以前对不上「猫换粮了」。命令行、Studio、MCP 都生效；连着写的长词（猫头鹰）不会被拆成单字。
