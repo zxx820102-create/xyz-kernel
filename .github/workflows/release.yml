@@ -80,6 +80,22 @@ jobs:
           [ "$fail" -eq 0 ] || exit 1
           echo "README commands gate: PASS"
 
+      - name: Gate - no source path of the build machine inside any built binary
+        shell: bash
+        run: |
+          # -trimpath keeps source paths relative. A binary that still names a .go file under a home or volume
+          # directory was built wrongly (or on a personal machine) and must not ship.
+          # Only paths that name a .go file count: xyz-memory's own sanitizer contains those directory words as patterns.
+          fail=0
+          for f in dist/*; do
+            case "$f" in *.txt|*.xyz) continue ;; esac
+            if strings -a "$f" | grep -E '/(Users|Volumes)/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]*\.go' >/dev/null; then
+              echo "GATE FAIL: $f carries a local source path (built without -trimpath?)"; fail=1
+            fi
+          done
+          [ "$fail" -eq 0 ] || exit 1
+          echo "binary path gate: PASS"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

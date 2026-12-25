@@ -303,6 +303,7 @@ xyz-kernel/
 People and AI assistants follow the same reproducible rules:
 - Start with [AGENTS.md](AGENTS.md), [docs/START-HERE.md](docs/START-HERE.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
 - Hard requirements: `go.mod` stays at **zero third-party dependencies**, `doctor --all` at **0 findings**, `deadcode` at **0 unreachable**, and **0 private leaks**.
+- Privacy gate: the `privacy` CI job scans commits, the tree and the PR title/body. The private-word check (names, family words) only runs when the repository has an Actions secret `PRIVACY_WORDS`; without it the job still passes but prints "私词检查未启用：未设私词表" in the log and the job summary. How to set it: see [CONTRIBUTING.md](CONTRIBUTING.md#private-word-list-for-maintainers).
 - Further reading: [docs/EVIDENCE-CIRCUIT.md](docs/EVIDENCE-CIRCUIT.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/XYZ-FORMAT-SPEC-v2.md](docs/XYZ-FORMAT-SPEC-v2.md), and [SECURITY.md](SECURITY.md).
 
 ---

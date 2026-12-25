@@ -13,7 +13,7 @@ const (
 	forgetWarningEN = "This removes the memory from the local vault. You cannot undo it. Previous exports, your backups and the original files you imported are outside the vault and remain unchanged. This cannot remove content already shared with an AI from its chat history. The system does not guarantee immediate erasure of local APFS snapshots on macOS or old data blocks on SSDs."
 )
 
-// Candidate wording (候选措辞，待 Zack 定). Without a receipt nothing records the ID, so
+// Candidate wording (候选措辞，待项目负责人定). Without a receipt nothing records the ID, so
 // a later read cannot tell that an old copy of the volume holds it.
 const noReceiptCaveat = "不留回执的提醒：没有回执，库就认不出这条。以后如果这一卷更早的旧副本（备份、整夹拷贝）放回库里，这条会重新出现，而且不会有提示。 / No-receipt note: with no receipt the vault cannot recognise this memory. If an earlier copy of this volume (a backup or a folder copy) is put back later, it comes back, with no warning.\n"
 

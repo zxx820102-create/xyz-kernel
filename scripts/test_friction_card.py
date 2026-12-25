@@ -80,7 +80,7 @@ class SanitizeTests(unittest.TestCase):
         self.assertGone("see /" + "ho" + "me/ivy/x", "ivy")  # spliced: repo gate bans the literal
         self.assertGone("see /root/.xyzw/db", "/root")
         self.assertGone("cp ~/.xyzw/private.db here", ".xyzw", "private.db")
-        self.assertGone("at /tmp/zack-vault/notes.txt", "zack-vault")
+        self.assertGone("at /tmp/demo-vault/notes.txt", "demo-vault")
 
     def test_windows_and_wsl_forms_leave_no_drive_stub(self):
         for raw, name in (
