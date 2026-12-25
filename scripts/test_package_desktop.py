@@ -199,7 +199,7 @@ class FirstOpenTextTests(unittest.TestCase):
         for need in ("macOS 15", "Privacy & Security", "Open Anyway", "隐私与安全性", "仍要打开"):
             self.assertIn(need, text)
         # Right-click -> Open only works before macOS 15; it must be tied to those versions.
-        self.assertIn("macOS 12", text)
+        self.assertIn("macOS 13", text)
         for line in text.splitlines():
             if "right-click" in line.lower() or "右键" in line:
                 self.assertRegex(line, r"1[2-5]", "right-click line without a macOS version: " + line)

@@ -28,7 +28,7 @@ MAC_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
 </dict>
 </plist>
 """
@@ -57,7 +57,7 @@ macOS 15 or later:
   2. Open System Settings -> Privacy & Security, scroll down to the line about XYZ,
      click "Open Anyway", and enter your password.
   3. Open it again. Right-click -> Open does not work on macOS 15 and later.
-macOS 12 to 14: right-click Start-XYZ.command (or XYZ.app) -> Open -> Open.
+macOS 13 or 14: right-click Start-XYZ.command (or XYZ.app) -> Open -> Open.
 If macOS asks again about the xyz-memory file inside, allow it the same way.
 
 After that, double-click Start-XYZ.command to open your private local memory studio
@@ -71,7 +71,7 @@ macOS 15 及以后：
   1. 双击一次 Start-XYZ.command（或 XYZ.app），点「完成」。
   2. 打开「系统设置 → 隐私与安全性」，往下找到关于 XYZ 的那一条，点「仍要打开」，输入密码。
   3. 再打开一次。macOS 15 及以后，右键 → 打开 已经绕不过去。
-macOS 12 到 14：右键 Start-XYZ.command（或 XYZ.app）→ 打开 → 打开。
+macOS 13、14：右键 Start-XYZ.command（或 XYZ.app）→ 打开 → 打开。
 如果系统又问到里面的 xyz-memory，用同样的办法允许。
 
 放行之后，双击 Start-XYZ.command，就会在浏览器里打开你的本地加密记忆室；

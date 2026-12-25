@@ -35,6 +35,8 @@ All notable changes to `xyz-kernel` are documented here.
 - **问句里的「什么、怎么、上次、来着」不再当搜索词**（`han_term.go`）：以前「我对什么过敏」会先搜出一堆带「什么」的句子。
 - **复制给别的 AI 的摘录带上日期和标题**，被取代的那条会标明；整行复制恢复份额（带 `Share #1:`）也认；记录旁边的 `user/assistant/note`、卷名换成「我 / AI / 笔记」。
 - **浏览器没能打开时会说出来**（`open_browser.go`）：以前双击图标、浏览器没起来，窗口仍写「正在用浏览器打开」。
+- **换成新版后，双击打开的就是新版**（`studio_session.go`）：旧版的记忆室还开着时，以前会直接打开旧的那个页面。
+- **macOS 双击包写明要 macOS 13 或更新**（`scripts/package_desktop.py`）：以前写 12，程序本身的最低要求是 13。
 - **关闭前提醒没存的字；不在默认位置的库，不再给一条会打开别的库的命令**（`studio_shutdown.go`）。
 - **Windows 双击包不再把带口令的链接打在窗口里**（`scripts/package_desktop.py`）：macOS、Linux 包本来就不打，Windows 的 `Start-XYZ.bat` 漏了同一个开关。
 
