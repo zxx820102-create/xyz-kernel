@@ -235,14 +235,7 @@ func vaultStatsDir(dir string, key [32]byte) (vaultSearchResult, error) {
 	return res, nil
 }
 
-func searchVaultDir(dir string, key [32]byte, query, sourceFilter string, limit int) (vaultSearchResult, error) {
-	snap, err := defaultVaultCache.snapshot(dir, key)
-	if err != nil {
-		return vaultSearchResult{}, err
-	}
-	return snap.search(query, sourceFilter, limit), nil
-}
-
+// search ranks entries by query, best first, at most limit (50 when unset, 100 at most).
 func (snap *vaultSnapshot) search(query, sourceFilter string, limit int) vaultSearchResult {
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -258,8 +251,7 @@ func (snap *vaultSnapshot) search(query, sourceFilter string, limit int) vaultSe
 	res.noteHidden(snap)
 	q := strings.ToLower(strings.TrimSpace(query))
 	sf := strings.TrimSpace(sourceFilter)
-	qToks := tokenizeLocal(q)
-	expQ := expandConceptTokens(qToks)
+	qToks, expQ := queryTokens(q)
 
 	ids := make([]string, 0, len(snap.byID))
 	for id := range snap.byID {

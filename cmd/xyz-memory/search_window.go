@@ -145,8 +145,7 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 	}
 	q := strings.ToLower(strings.TrimSpace(o.Query))
 	sf := strings.TrimSpace(o.Source)
-	qToks := tokenizeLocal(q)
-	expQ := expandConceptTokens(qToks)
+	qToks, expQ := queryTokens(q)
 	var hits []scoredHit
 	for _, id := range snap.order {
 		r := snap.byID[id]

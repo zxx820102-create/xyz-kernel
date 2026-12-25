@@ -35,3 +35,51 @@ func TestSingleHanWordFindsLongerText(t *testing.T) {
 		t.Fatalf("猫头鹰 found %v, want nothing", got)
 	}
 }
+
+// The 月 and 日 of a date are not words of their own: they must not pull in every
+// entry that has a moon or a day in it.
+func TestDateInQueryDoesNotSearchForMoonAndDay(t *testing.T) {
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{4}
+	rows := []record{
+		makeRecord("text", zeroSHA, "a", "note", "4月8日去看牙医"),
+		makeRecord("text", zeroSHA, "b", "note", "今晚月亮很圆"),
+		makeRecord("text", zeroSHA, "c", "note", "他是日本人"),
+	}
+	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 100); err != nil {
+		t.Fatal(err)
+	}
+	res, err := searchVaultDir(dir, key, "4月8日 牙医", "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := idsOf(res); len(got) != 1 || got[0] != rows[0]["text"] {
+		t.Fatalf("found %v, want only the dentist", got)
+	}
+}
+
+// A new person's vault holds one entry and takes a scoring path of its own.
+func TestSingleHanWordInAVaultOfOneEntry(t *testing.T) {
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{4}
+	if _, _, _, err := ingestRecordsToDir(dir, key, []record{makeRecord("text", zeroSHA, "a", "note", "猫换粮了")}, 100); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := searchVaultDir(dir, key, "猫 口味", "", 10); err != nil || len(res.Matches) != 1 {
+		t.Fatalf("matches %d, err %v; want the one entry", len(res.Matches), err)
+	}
+}
+
+// Among single characters the rarer one counts more.
+func TestRareSingleHanWordRanksFirst(t *testing.T) {
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{4}
+	rows := []record{makeRecord("text", zeroSHA, "cat", "note", "猫换粮了呀")}
+	for i, s := range []string{"我去爬山啦", "我去游泳啦", "我去上班啦", "我去买菜啦"} {
+		rows = append(rows, makeRecord("text", zeroSHA, string(rune('a'+i)), "note", s))
+	}
+	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 100); err != nil {
+		t.Fatal(err)
+	}
+	res, err := searchVaultDir(dir, key, "我 猫", "", 10)
+	if err != nil || len(res.Matches) != 5 || res.Matches[0].Text != rows[0]["text"] {
+		t.Fatalf("got %v, err %v; want all five with the cat first", idsOf(res), err)
+	}
+}

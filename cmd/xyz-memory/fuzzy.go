@@ -153,15 +153,14 @@ func scoreFuzzyMatch(query, text string) float64 {
 	if strings.Contains(lowerText, q) {
 		return 2.0
 	}
-	qToks := tokenizeLocal(q)
+	qToks, expQ := queryTokens(q)
 	if len(qToks) == 0 {
 		return 0
 	}
-	expQ := expandConceptTokens(qToks)
 	docToks := tokenizeLocal(lowerText)
 	hits := 0.0
-	for t := range docToks {
-		if !expQ[t] {
+	for t := range expQ {
+		if !inEntry(docToks, lowerText, t) {
 			continue
 		}
 		if qToks[t] {
