@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/zxx820102-create/xyz-kernel/main/sc
 - 第一次运行会生成钥匙。**请马上另开一个终端窗口**，按[下文](#快速上手启动你的本地主权记忆室)用 `key-split` 备份；钥匙丢了就再也打不开。
 - Windows 请[下载 .exe](#下载现成程序)。
 
-**下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。
+**下次回来：再运行一次 start（旧链接作废）**：打开终端，运行 `xyz start`（没有短名就用 `xyz-memory start`）。v1.0.0-alpha.6 之后的版本，也可以在记忆室里点「在桌面放一个图标」，以后双击就回来。
 
 - 提示「command not found（找不到命令）」时，直接运行完整路径：`~/.local/bin/xyz-memory start`。
 - 每次启动的链接都会换新，上次的旧链接作废。

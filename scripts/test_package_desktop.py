@@ -69,6 +69,8 @@ class DesktopPackagingTests(unittest.TestCase):
                 bat = zf.read("XYZ/Start-XYZ.bat")
                 self.assertIn(b"\r\n", bat)
                 self.assertIn(b'"%~dp0xyz.exe" start', bat)
+                # Without it the window prints the page link, access token included.
+                self.assertIn(b"\r\nset XYZ_MEMORY_LAUNCHER=1\r\n", bat)
 
             # Verify Linux bundle has 0755 Start-XYZ.sh and xyz binary.
             with zipfile.ZipFile(dist / "XYZ-Linux-amd64.zip") as zf:

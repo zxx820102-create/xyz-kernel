@@ -82,6 +82,7 @@ macOS 12 到 14：右键 Start-XYZ.command（或 XYZ.app）→ 打开 → 打开
 WIN_BAT = (
     "@echo off\r\n"
     "setlocal\r\n"
+    "set XYZ_MEMORY_LAUNCHER=1\r\n"
     "\"%~dp0xyz.exe\" start\r\n"
     "if errorlevel 1 (\r\n"
     "  echo.\r\n"

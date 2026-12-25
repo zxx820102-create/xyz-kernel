@@ -10,10 +10,13 @@ All notable changes to `xyz-kernel` are documented here.
 - **每个 MCP 工具都标明「只读」**（`mcp_search.go`）：以前只有删除交接工具标了。按 MCP 规范，不标就默认「会改动、可能有破坏性」，客户端可能因此多弹一次确认。
 - **搜索小考**（`cmd/xyz-memory/recall_exam_test.go`、`testdata/changed_mind*.jsonl`）：70 件合成小事，量「现在的说法有没有被搜出来」。容易的 30 件（改口时说清改了什么），多种说法一起搜找到 27 件。难的 25 件（「国庆去云南」→「机票退了，订了青岛的房子」）只找到 5 件，另有 18 件只翻出过时的那句：按字搜连不起来，这是还没解决的问题。没改过主意的 15 件找到 13 件。数字往下掉就红。题目少、全是合成的，只用来比较改前改后，不代表真实库的命中率。
 - **Claude 桌面版扩展包**（`scripts/package_mcpb.py`、`release.yml`）：以后的发布多出 `XYZ-Memory.mcpb`，双击就能把本机记忆接进 Claude 桌面版，不用手写配置；Windows ARM 用 `XYZ-Memory-Windows-arm64.mcpb`。它只能搜，往里存仍要打开记忆室。官方校验工具通过，Linux 上解包真跑过；真的 Claude 桌面版、macOS、Windows 上还没试过。
+- **第二天双击就能回来**（`cmd/xyz-memory/launcher_icon.go`、`studio_icon.go`，候选措辞）：记忆室里多了「在桌面放一个图标」（macOS、Windows、Linux）。本人点了才放，不覆盖同名文件，能一键拿掉；图标里只有「打开这个程序」，没有口令和钥匙。关闭页只留一句「下次怎么回来」。`key-split` 说清打出来的三行是什么、放哪里、怎么恢复。Linux 上用鼠标真的双击走过一遍；macOS、Windows 真机还没人试过。
 
 ### 修正与变更
 - **和别的词一起搜时，单个汉字也能搜到了**（`cmd/xyz-memory/han_term.go`）：库里按两个字两个字切词，「猫 口味」里的「猫」以前对不上「猫换粮了」。命令行、Studio、MCP 都生效；连着写的长词（猫头鹰）不会被拆成单字。
 - **一条记忆的正文不能再冒充另一条**（`mcp_search.go`）：正文里换行后写「- [chatgpt | user | …」，以前在交给 AI 的结果里看着像另一条记录；现在正文的后续各行都缩进。
+- **记忆室首页那张「这是内测版」卡片点掉以后，备份钥匙的入口不再一起消失**（`studio_ui*.go`）。
+- **Windows 双击包不再把带口令的链接打在窗口里**（`scripts/package_desktop.py`）：macOS、Linux 包本来就不打，Windows 的 `Start-XYZ.bat` 漏了同一个开关。
 
 ### 已知、还没改
 - `compact` 之后，自己不带时间的记录（手记、部分旧导入）的 `saved` 时间会变成压缩那天。把原来的时间写进记录会让旧版程序在某些情况下打不开库，所以这次没做。
