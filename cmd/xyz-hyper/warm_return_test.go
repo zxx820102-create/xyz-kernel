@@ -216,6 +216,15 @@ func TestWarmReturnExpiresOnServer(t *testing.T) {
 	if rec, _ := openHome(h, "", renewed); rec.Code != http.StatusOK {
 		t.Errorf("中间来过的人不该受影响，得 %d", rec.Code)
 	}
+	now = start.Add(-time.Minute)
+	if rec, _ := openHome(h, "", first); rec.Code != http.StatusOK {
+		t.Errorf("时钟往回对了一分钟，刚登录的人不该被赶出去，得 %d", rec.Code)
+	}
+	now = start.Add(-10 * 365 * day)
+	if rec, _ := openHome(h, "", first); rec.Code != http.StatusForbidden {
+		t.Errorf("时钟错了十年时发的凭证应被拒，得 %d", rec.Code)
+	}
+	now = start.Add(30*day + time.Second)
 	_, sig, _ := strings.Cut(first[0].Value, ".")
 	forged := *first[0]
 	forged.Value = strconv.FormatInt(now.Add(day).Unix(), 10) + "." + sig

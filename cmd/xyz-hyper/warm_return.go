@@ -28,6 +28,7 @@ const (
 	forgetFlag         = "--forget-browsers"
 	returnCookiePrefix = "xyz_return_"
 	returnMaxAge       = 30 * 24 * time.Hour
+	clockSlack         = 24 * time.Hour  // 电脑对时会往回拨一点；比这更远的，是时钟错得厉害时发的，不认
 	returnHeader       = "X-Warm-Return" // 告诉页面「这个浏览器下次能直接回来」，好把话说准
 )
 
@@ -95,7 +96,8 @@ func (p returnPass) sign(expiry string) string {
 func (p returnPass) valid(pass string) bool {
 	expiry, _, _ := strings.Cut(pass, ".")
 	sec, err := strconv.ParseInt(expiry, 10, 64)
-	return err == nil && tokenEqual(pass, p.sign(expiry)) && p.now().Unix() < sec
+	left := time.Unix(sec, 0).Sub(p.now())
+	return err == nil && tokenEqual(pass, p.sign(expiry)) && left > 0 && left <= returnMaxAge+clockSlack
 }
 
 // layer 套在口令守卫外面：凭证对，就替这个浏览器把当次口令补上，其余检查一条不少。
