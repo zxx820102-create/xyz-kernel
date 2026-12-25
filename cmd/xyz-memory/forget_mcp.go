@@ -155,7 +155,7 @@ func handleMCPForget(dir string, key [32]byte, id any, raw json.RawMessage) mcpR
 		return mcpErrorResp(id, mcpErrServer, err.Error())
 	}
 	text := forgetAbsentPreview
-	if snap.byID[recordID] != nil {
+	if snap.holds(recordID) {
 		text = mcpForgetHandoff(recordID, mcpDefaultVault(dir))
 	}
 	return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": text}}}}

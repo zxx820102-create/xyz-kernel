@@ -54,14 +54,17 @@ func onlyNew(a, b []record, forgotten *forgottenSet) ([]record, []record) {
 		snap.byID[r["id"]], at[r["id"]] = r, i
 		snap.order = append(snap.order, r["id"])
 	}
-	known := recognise(snap, b, nil)
+	known, named := recognise(snap, b, nil), map[string]bool{}
+	nameUpdates(named, a)
+	nameUpdates(named, b)
 	a = slices.Clone(a)
 	b = slices.DeleteFunc(b, func(r record) bool {
 		id, ok := known.as[r["id"]]
 		if ok {
 			a[at[id]], _ = mergeRecords(a[at[id]], known.stored(r))
 		}
-		return ok || known.gone[r["id"]]
+		_, dated := r.messageKey() // read as one with a's copy
+		return (ok && !(dated && named[r["id"][:shortIDLen]])) || known.gone[r["id"]]
 	})
 	return a, b
 }

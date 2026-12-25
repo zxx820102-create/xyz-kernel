@@ -31,6 +31,50 @@ func retractForget(dir string, key [32]byte, ids []string) error {
 	return dropReceiptRows(dir, key, ids)
 }
 
+// nameReceipts adds to a receipt found by an old ID the message's own name
+// (saidTag), the way a new receipt has it: from then on the message is known
+// under any ID, also where nothing tells its old number. named: old ID -> name.
+func nameReceipts(dir string, key [32]byte, named map[string]string) error {
+	forgetMu.Lock()
+	defer forgetMu.Unlock()
+	lock, err := lockForget(dir)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := recoverForget(dir, filepath.Join(dir, ".xyz-forget"), key); err != nil {
+		return err
+	}
+	target := filepath.Join(dir, forgetReceiptFile)
+	if _, err := os.Lstat(target); err != nil {
+		return err // only the plain log of a much older version: the next forget moves it
+	}
+	rows, err := readForgetReceipts(dir, key)
+	if err != nil {
+		return err
+	}
+	names := map[string]string{}
+	for id, name := range named {
+		sum := sha256.Sum256([]byte(id))
+		names[receiptTag(key, "id", id)] = name
+		names[receiptTag(key, "legacy", hex.EncodeToString(sum[:]))] = name
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	for _, row := range rows {
+		add := []forgetReceipt{row}
+		if name := names[row.IDMAC+row.LegacyMAC]; name != "" {
+			add = append(add, forgetReceipt{IDMAC: receiptTag(key, "id", name), Time: row.Time})
+		}
+		for _, r := range add {
+			if enc.Encode(r) != nil || b.Len() > maxJSON {
+				return errPublish
+			}
+		}
+	}
+	return replaceReceipt(dir, key, target, b.Bytes(), false)
+}
+
 func dropReceiptRows(dir string, key [32]byte, ids []string) error {
 	rows, err := readForgetReceipts(dir, key)
 	if err != nil || len(rows) == 0 {
@@ -66,12 +110,15 @@ func retractTags(key [32]byte, ids []string) (idTags, legacyTags map[string]bool
 	return idTags, legacyTags
 }
 
-// keptRows re-encodes the current receipt without the retracted rows.
+// keptRows re-encodes the current receipt without the retracted rows. The row of
+// a saidTag follows its ID's, with the same time, and goes with it.
 func keptRows(_ string, _ [32]byte, rows []forgetReceipt, idTags, legacyTags map[string]bool) (buf []byte, kept int, err error) {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
+	last := ""
 	for _, row := range rows {
-		if idTags[row.IDMAC] || legacyTags[row.LegacyMAC] {
+		if idTags[row.IDMAC] || legacyTags[row.LegacyMAC] || row.Time == last {
+			last = row.Time
 			continue
 		}
 		if enc.Encode(row) != nil || b.Len() > maxJSON {

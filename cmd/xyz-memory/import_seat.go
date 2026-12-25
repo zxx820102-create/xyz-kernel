@@ -80,9 +80,12 @@ var searchBudget = 3 << 30
 // goneConvs: an old export may have held this many more chats than the new one.
 const goneConvs = 500
 
+const spareSearches = 50
+
 // placeFinder proposes numbers a conversation may have had in an older export.
 type placeFinder struct {
 	left  int              // bytes still to be hashed in this step
+	spare int              // searches that may still fail for chats with nothing left to settle
 	size  map[string]int   // conversations per file
 	shift map[string][]int // per file: old number minus new number, last found first
 }
@@ -103,8 +106,9 @@ func (f *placeFinder) usual(s seat, n int) bool {
 	return slices.Contains(moved, n-s.conv) || (len(moved) == 0 && n == s.conv)
 }
 
-// numbers starts where the chats found before it moved to, and goes outward from there.
-func (f *placeFinder) numbers(s seat) iter.Seq[int] {
+// numbers starts where the chats found before it moved to, and goes outward from
+// there, unless only those numbers will do.
+func (f *placeFinder) numbers(s seat, only bool) iter.Seq[int] {
 	return func(yield func(int) bool) {
 		mid, top := s.conv, f.size[s.file]+goneConvs
 		if moved := f.shift[s.file]; len(moved) > 0 {
@@ -115,7 +119,7 @@ func (f *placeFinder) numbers(s seat) iter.Seq[int] {
 				}
 			}
 		}
-		for d := 0; d <= mid || mid+d < top; d++ {
+		for d := 0; !only && (d <= mid || mid+d < top); d++ {
 			if (d <= mid && !yield(mid-d)) || (d > 0 && mid+d < top && !yield(mid+d)) {
 				return
 			}

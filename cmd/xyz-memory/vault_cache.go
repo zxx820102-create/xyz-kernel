@@ -49,9 +49,11 @@ type vaultSnapshot struct {
 	// updatedBy maps the short ID of a replaced entry to the update that
 	// replaced it last, see updates.go.
 	updatedBy map[string]string
-	// twinOf maps an ID that is not shown to the one shown for the same message;
-	// firstOf finds that one, see twins.go.
+	named     map[string]bool // every short ID an update names, in the vault or not
+	// twinOf maps an ID that is not shown to the one shown for the same message,
+	// twins to its record; firstOf finds the one shown. See twins.go.
 	twinOf  map[string]string
+	twins   map[string]record
 	firstOf map[messageKey]string
 }
 
@@ -190,52 +192,102 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		docToks:    make(map[string]map[string]bool),
 		seq:        make(map[string]int),
 		twinOf:     make(map[string]string),
+		twins:      make(map[string]record),
 		firstOf:    make(map[messageKey]string),
 	}
-	totalToks, seenHan, forgot := 0, map[rune]bool{}, forgotten.asker()
-	for _, vp := range vols {
-		base := filepath.Base(vp)
-		for _, r := range loaded[vp].rows {
-			id := r["id"]
-			// Check before the conflict test, so a stale copy cannot block reads.
-			if forgot(id) {
-				if !slices.Contains(snap.hidden[id], base) {
-					snap.hidden[id] = append(snap.hidden[id], base)
-				}
-				snap.hiddenRows[id] = append(snap.hiddenRows[id], r)
-				continue
-			}
-			if snap.twin(r) {
-				continue
-			}
-			if prev, exists := snap.byID[id]; exists {
-				merged, ok := mergeRecords(prev, r)
-				if !ok {
-					return nil, errDirConflict
-				}
-				snap.byID[id] = merged
-				continue
-			}
-			snap.byID[id] = r
-			snap.seq[id] = len(snap.order)
-			snap.order = append(snap.order, id)
-			snap.volOf[id] = base
-			snap.bySource[r["source"]]++
-			toks := tokenizeLocal(r["text"])
-			snap.docToks[id] = toks
-			totalToks += len(toks)
-			for t := range toks {
-				snap.docFreq[t]++
-			}
-			countHan(snap.hanFreq, seenHan, r["text"])
-		}
+	merged, order, gone, err := snap.mergeVolumes(vols, loaded)
+	if err != nil {
+		return nil, err
 	}
-	if len(snap.byID) > 0 {
-		snap.avgDocLen = float64(totalToks) / float64(len(snap.byID))
-	}
+	snap.index(merged, order, gone)
+	snap.noteGone(vols, loaded, gone)
 	snap.orderConversationsByTime()
 	snap.indexUpdates()
 	return snap, nil
+}
+
+// mergeVolumes joins the copies of each ID, wherever they are: a later volume
+// may hold the time and conversation of a record an earlier one has without.
+// What a record is a copy of can only be told after that.
+func (s *vaultSnapshot) mergeVolumes(vols []string, loaded map[string]cachedVol) (merged map[string]record, order []string, gone map[string]bool, err error) {
+	merged, gone = map[string]record{}, map[string]bool{}
+	forgot := s.forgotten.hider()
+	for _, vp := range vols {
+		for _, r := range loaded[vp].rows {
+			id := r["id"]
+			prev, exists := merged[id]
+			switch {
+			case gone[id]:
+			case exists:
+				both, ok := mergeRecords(prev, r)
+				if !ok {
+					return nil, nil, nil, errDirConflict
+				}
+				merged[id] = both
+			case forgot.has(id): // before any conflict test, so a stale copy cannot block reads
+				gone[id] = true
+			default:
+				merged[id] = r
+				order = append(order, id)
+				s.volOf[id] = filepath.Base(vp)
+			}
+		}
+	}
+	return merged, order, gone, nil
+}
+
+// index makes every record searchable except those forgotten under another ID
+// (added to gone) and the second copy of one message (kept as a twin).
+func (s *vaultSnapshot) index(merged map[string]record, order []string, gone map[string]bool) {
+	totalToks, seenHan, forgot := 0, map[rune]bool{}, s.forgotten.hider()
+	for _, id := range order {
+		r := merged[id]
+		if key, ok := r.messageKey(); ok {
+			if forgot.said(r) {
+				gone[id] = true
+				delete(s.volOf, id)
+				continue
+			}
+			if first, repeated := s.firstOf[key]; repeated {
+				s.twinOf[id], s.twins[id] = first, r
+				continue
+			}
+			s.firstOf[key] = id
+		}
+		s.byID[id] = r
+		s.seq[id] = len(s.order)
+		s.order = append(s.order, id)
+		s.bySource[r["source"]]++
+		toks := tokenizeLocal(r["text"])
+		s.docToks[id] = toks
+		totalToks += len(toks)
+		for t := range toks {
+			s.docFreq[t]++
+		}
+		countHan(s.hanFreq, seenHan, r["text"])
+	}
+	if len(s.byID) > 0 {
+		s.avgDocLen = float64(totalToks) / float64(len(s.byID))
+	}
+}
+
+// noteGone finds the volumes that still hold forgotten records.
+func (s *vaultSnapshot) noteGone(vols []string, loaded map[string]cachedVol, gone map[string]bool) {
+	if len(gone) == 0 {
+		return
+	}
+	for _, vp := range vols {
+		for _, r := range loaded[vp].rows {
+			id, base := r["id"], filepath.Base(vp)
+			if !gone[id] {
+				continue
+			}
+			if !slices.Contains(s.hidden[id], base) {
+				s.hidden[id] = append(s.hidden[id], base)
+			}
+			s.hiddenRows[id] = append(s.hiddenRows[id], r)
+		}
+	}
 }
 
 // hitBefore 是所有搜索入口（CLI、Studio、MCP）共用的唯一次序：分数高的在前；

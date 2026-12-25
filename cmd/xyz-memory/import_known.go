@@ -22,11 +22,15 @@ type recogniser struct {
 	done     map[string]bool      // incoming IDs that are settled
 	taken    map[string]bool      // stored IDs that have their incoming row
 	as       map[string]string    // incoming ID -> stored ID of the same sentence
+	also     map[string][]string  // incoming ID -> older stored copies of it, without conversation or time
 	gone     map[string]bool      // incoming ID -> forgotten under another ID
 	have     map[string]bool      // incoming ID -> part of a file already stored as one entry
+	label    map[string]string    // file -> source its chats were once stored under
 	numbered map[string]bool      // stored files whose IDs hold numbers that were worked out
 	placed   map[seat]int         // old number of a conversation, by its seat in this import
-	forgot   func(id string) bool
+	plain    bool                 // some stored chat record is undated
+	forgot   *forgetAsker
+	named    map[string]string // old ID a receipt was found by -> saidTag of the message
 	find     placeFinder
 	unsure   int // rows not checked against every old receipt, see searchReceipts
 }
@@ -41,6 +45,9 @@ func convMark(r record) string                { return "conv " + r["conv"] }
 func timeMark(r record) string                { return "time " + r["time"] + " " + r["source"] }
 func fileMark(r record, source string) string { return "file " + source + " " + r["source_sha256"] }
 
+// undated: a chat record from v1.0.0-alpha.5 or before, or from scripts/memory.
+func undated(r record) bool { return r["conv"] == "" && r["time"] == "" && r["role"] != "note" }
+
 // agree: nothing says that a and b are two different messages.
 func agree(a, b record) bool {
 	for _, k := range []string{"conv", "time"} {
@@ -52,9 +59,9 @@ func agree(a, b record) bool {
 }
 
 func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recogniser {
-	k := &recogniser{snap: snap, forgot: snap.forgotten.asker(), shared: map[seat]bool{}, copies: map[copyKey][]string{},
-		done: map[string]bool{}, taken: map[string]bool{}, as: map[string]string{}, gone: map[string]bool{}, have: map[string]bool{}, numbered: map[string]bool{}, placed: map[seat]int{},
-		find: placeFinder{left: searchBudget, size: map[string]int{}, shift: map[string][]int{}}}
+	k := &recogniser{snap: snap, forgot: snap.forgotten.asker(), named: map[string]string{}, shared: map[seat]bool{}, copies: map[copyKey][]string{},
+		done: map[string]bool{}, taken: map[string]bool{}, as: map[string]string{}, gone: map[string]bool{}, have: map[string]bool{}, also: map[string][]string{}, label: map[string]string{}, numbered: map[string]bool{}, placed: map[seat]int{},
+		find: placeFinder{left: searchBudget, spare: spareSearches, size: map[string]int{}, shift: map[string][]int{}}}
 	for _, m := range seats {
 		k.seats = m
 	}
@@ -65,17 +72,18 @@ func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recog
 		}
 		if snap.holds(id) {
 			k.taken[id], k.done[id] = true, true
-		} else if k.forgot(id) {
+		} else if k.forgot.has(id) {
 			k.done[id] = true
 		}
 	}
-	if (len(snap.order) == 0 && snap.forgotten == nil) || !slices.ContainsFunc(incoming, k.open) {
+	k.plain = slices.ContainsFunc(snap.order, func(id string) bool { return undated(snap.byID[id]) })
+	if (len(snap.order) == 0 && snap.forgotten == nil) || (!k.plain && !slices.ContainsFunc(incoming, k.open)) {
 		return k
 	}
 	k.indexCopies()
 	k.pairByMarks(incoming)
 	for _, r := range incoming {
-		if tag := saidTag(r); tag != "" && k.open(r) && k.forgot(tag) {
+		if k.open(r) && k.forgot.said(r) {
 			k.forget(r["id"])
 		}
 	}
@@ -93,7 +101,7 @@ func recognise(snap *vaultSnapshot, incoming []record, seats []seatIndex) *recog
 // in parts. The person can forget the old entry and drop the file in by hand.
 func (k *recogniser) settleWhole(id, whole string) bool {
 	switch {
-	case k.forgot(whole):
+	case k.forgot.has(whole):
 		k.forget(id)
 	case k.snap.holds(whole):
 		k.done[id], k.have[id] = true, true
@@ -127,23 +135,53 @@ func (k *recogniser) indexCopies() {
 		if r["time"] != "" {
 			marks = append(marks, timeMark(r))
 		}
-		if r["conv"] == "" && r["time"] == "" {
+		if undated(r) {
 			marks = append(marks, "")
 		}
 		for _, m := range marks {
 			k.copies[keyOf(r, m)] = append(k.copies[keyOf(r, m)], id)
 		}
 	}
+	for id, r := range k.snap.twins { // no row's copy, but it may tell the number of its chat
+		k.taken[id] = true
+		k.copies[keyOf(r, convMark(r))] = append(k.copies[keyOf(r, convMark(r))], id)
+	}
 }
 
+func (k *recogniser) at(id string) (record, bool) {
+	r, ok := k.snap.byID[id]
+	if !ok {
+		r, ok = k.snap.twins[id]
+	}
+	return r, ok
+}
+
+// pair settles r with a stored copy. An older copy of a row that has one already
+// only gets its time and conversation, which shows that the two are one message.
 func (k *recogniser) pair(r record, id string) {
-	k.as[r["id"]], k.done[r["id"]], k.taken[id] = id, true, true
+	if k.open(r) {
+		k.as[r["id"]], k.done[r["id"]] = id, true
+	} else {
+		k.also[r["id"]] = append(k.also[r["id"]], id)
+	}
+	k.taken[id] = true
 	if plain := keyOf(r, ""); len(k.copies[plain]) > 0 {
 		k.copies[plain] = slices.DeleteFunc(k.copies[plain], func(v string) bool { return v == id })
 	}
 }
 
 func (k *recogniser) forget(id string) { k.gone[id], k.done[id] = true, true }
+
+// forgetAs: r was forgotten under the ID old, which only an export can tell.
+// Its receipt gets the message's own name, for whatever comes in later.
+func (k *recogniser) forgetAs(r record, old string) {
+	k.forget(r["id"])
+	if tag := saidTag(r); tag != "" {
+		k.named[old] = tag
+	}
+}
+
+func (k *recogniser) untraced(r record) bool { return k.open(r) && k.forgot.untraced(r) }
 
 func (k *recogniser) take(r record, mark string, ok func(prev record) bool) {
 	if !k.open(r) {
@@ -225,18 +263,14 @@ func (k *recogniser) ownNode(s seat) bool {
 	return s.kind == "cg" && len(s.node) >= 16 && !k.shared[seat{file: s.file, node: s.node}]
 }
 
-// mayBeForgotten: some receipt was written without a saidTag, and not before
-// this message existed.
-func (k *recogniser) mayBeForgotten(r record) bool {
-	return k.open(r) && k.snap.forgotten != nil && k.snap.forgotten.plainUntil != "" && r["time"] <= k.snap.forgotten.plainUntil
-}
-
 // clue is what one stored file says about a chat: rows of the chat it holds.
 type clue struct {
 	chat
 	file, source string
 	rows         []record // the best few, best first
 	all          int      // how many there were
+	settled      bool     // every row of the chat has its copy; this is about more
+	dated        bool     // the copies have a conversation, the same as the chat
 }
 
 // worth ranks a row as a clue: the longer the surer, but very long ones are slow to hash.
@@ -249,23 +283,27 @@ func worth(r record) int {
 
 func (k *recogniser) clues(c chat) []clue {
 	var out []clue
+	settled := !slices.ContainsFunc(c.rows, k.open)
 	for _, r := range c.rows {
 		var ids []string
 		if r["conv"] != "" {
 			ids = k.copies[keyOf(r, convMark(r))]
 		}
-		if plain := k.copies[keyOf(r, "")]; k.open(r) && len(plain) > 0 {
+		if plain := k.copies[keyOf(r, "")]; !k.gone[r["id"]] && len(plain) > 0 {
 			ids = append(slices.Clone(ids), plain[:min(len(plain), 8)]...)
 		}
 		for _, id := range ids {
-			prev := k.snap.byID[id]
+			prev, _ := k.at(id)
 			if k.done[id] { // stored under the ID it has now, which holds no number
 				continue
 			}
-			i := slices.IndexFunc(out, func(v clue) bool { return v.file == prev["source_sha256"] })
+			// Dated and undated apart: an ID with a number in it may be one file's
+			// record that took its time and conversation from another's.
+			dated := prev["conv"] != ""
+			i := slices.IndexFunc(out, func(v clue) bool { return v.file == prev["source_sha256"] && v.dated == dated })
 			if i < 0 {
 				i = len(out)
-				out = append(out, clue{chat: c, file: prev["source_sha256"], source: prev["source"]})
+				out = append(out, clue{chat: c, file: prev["source_sha256"], source: prev["source"], settled: settled, dated: dated})
 			}
 			if n := len(out[i].rows); n == 0 || out[i].rows[n-1]["id"] != r["id"] {
 				out[i].rows = append(out[i].rows, r)
@@ -286,10 +324,10 @@ func (k *recogniser) clues(c chat) []clue {
 func (k *recogniser) pairByNumber(chats []chat) {
 	ask := map[int]bool{}
 	for i, c := range chats {
-		if slices.ContainsFunc(c.rows, func(r record) bool { return k.open(r) && len(k.copies[keyOf(r, "")]) > 0 }) {
+		if slices.ContainsFunc(c.rows, func(r record) bool { return !k.gone[r["id"]] && len(k.copies[keyOf(r, "")]) > 0 }) {
 			ask[i] = true
 		}
-		if slices.ContainsFunc(c.rows, k.mayBeForgotten) { // its neighbours tell how far numbers moved
+		if slices.ContainsFunc(c.rows, k.untraced) { // its neighbours tell how far numbers moved
 			ask[i-1], ask[i], ask[i+1] = true, true, true
 		}
 	}
@@ -305,21 +343,26 @@ func (k *recogniser) pairByNumber(chats []chat) {
 		return cmp.Or(cmp.Compare(worth(b.rows[0]), worth(a.rows[0])), cmp.Compare(b.all, a.all))
 	})
 	for _, c := range all {
-		n, ok := k.number(c)
+		// With nothing left to settle, short sentences are not worth many searches:
+		// the numbers the other chats led to come first.
+		weak := c.settled && len(c.rows[0]["text"]) < longText
+		n, ok := k.number(c, weak)
+		if !ok && weak && 2*c.all >= len(c.chat.rows) && k.find.spare > 0 {
+			if n, ok = k.number(c, false); !ok {
+				k.find.spare--
+			}
+		}
 		if !ok {
 			continue
 		}
 		k.find.found(c.seat, n)
-		k.numbered[c.file], k.placed[c.seat] = true, n
+		k.numbered[c.file], k.placed[c.seat], k.label[c.seat.file] = true, n, c.source
 		for _, r := range c.chat.rows {
-			if !k.open(r) {
-				continue
-			}
 			id := k.seats[r["id"]].oldID(c.source, r).at(n)
-			if k.free(id, r) && !k.taken[id] {
+			if k.free(id, r) && !k.taken[id] && !k.gone[r["id"]] {
 				k.pair(r, id)
-			} else if k.forgot(id) {
-				k.forget(r["id"])
+			} else if k.open(r) && k.forgot.has(id) {
+				k.forgetAs(r, id)
 			}
 		}
 	}
@@ -327,31 +370,31 @@ func (k *recogniser) pairByNumber(chats []chat) {
 
 // number finds the n under which the clue's rows are stored. One hit on an own
 // node ID or on the same conversation is proof. Otherwise the chat must fit:
-// every row up to the last one found, or, if no number does that, most of them
-// with a long one among them.
-func (k *recogniser) number(c clue) (int, bool) {
+// every row up to the last one found, or, if no number does that, most of them,
+// the long ones too.
+func (k *recogniser) number(c clue, usualOnly bool) (int, bool) {
 	olds := make([]*oldID, len(c.rows))
 	for i, r := range c.rows {
 		olds[i] = k.seats[r["id"]].oldID(c.source, r)
 	}
 	nearly, ok := 0, false
-	for n := range k.find.numbers(c.seat) {
+	for n := range k.find.numbers(c.seat, usualOnly) {
 		for i, r := range c.rows {
 			if !k.find.spend(olds[i]) {
 				return nearly, ok
 			}
 			id := olds[i].at(n)
-			prev, stored := k.snap.byID[id]
-			if !stored || prev["source_sha256"] != c.file || !k.free(id, r) {
+			prev, stored := k.at(id)
+			if !stored || prev["source_sha256"] != c.file || (prev["conv"] != "") != c.dated || !k.free(id, r) {
 				continue
 			}
-			if prev["conv"] != "" || k.ownNode(k.seats[r["id"]]) {
+			if c.dated || k.ownNode(k.seats[r["id"]]) {
 				return n, true
 			}
 			switch f := k.fits(c.chat, c.source, n); {
-			case f.found == f.reach && (f.sure() || len(c.chat.rows) == 1 && k.find.usual(c.seat, n)):
+			case f.sure(c.chat.rows) || (len(c.chat.rows) == 1 && k.find.usual(c.seat, n)):
 				return n, true
-			case !ok && f.long && 2*f.found >= f.reach:
+			case !ok && f.most():
 				nearly, ok = n, true
 			}
 		}
@@ -362,53 +405,6 @@ func (k *recogniser) number(c clue) (int, bool) {
 // free: the stored record can be r's copy. One with a conversation may already
 // have its row: it still shows the number of the chat.
 func (k *recogniser) free(id string, r record) bool {
-	prev, ok := k.snap.byID[id]
+	prev, ok := k.at(id)
 	return ok && agree(prev, r) && (!k.taken[id] || prev["conv"] != "")
-}
-
-// fit says how well a chat fits an old number: how many of its rows are stored
-// or forgotten there, out of how many up to the last such row (chats only grow
-// at the end), and whether a long one is among them.
-type fit struct {
-	found, reach int
-	long         bool
-}
-
-// sure: one "好的" may well stand at the same place in another chat.
-func (f fit) sure() bool { return f.found > 1 || f.long }
-
-func (k *recogniser) fits(c chat, source string, n int) (f fit) {
-	for i, r := range c.rows {
-		old := k.seats[r["id"]].oldID(source, r)
-		k.find.spend(old)
-		if id := old.at(n); k.free(id, r) || k.forgot(id) {
-			f = fit{f.found + 1, i + 1, f.long || len(r["text"]) >= longText}
-		}
-	}
-	return f
-}
-
-// pairStrangers is for stored records without conversation or time that another
-// program wrote (scripts/memory), whose IDs say nothing here: role, text and
-// source must match, and at least one long sentence of the chat must be there.
-func (k *recogniser) pairStrangers(c chat) {
-	copyOf := func(r record) string {
-		if !k.open(r) {
-			return ""
-		}
-		for _, id := range k.copies[keyOf(r, "")] {
-			if prev := k.snap.byID[id]; prev["source"] == r["source"] && !k.numbered[prev["source_sha256"]] {
-				return id
-			}
-		}
-		return ""
-	}
-	if !slices.ContainsFunc(c.rows, func(r record) bool { return len(r["text"]) >= longText && copyOf(r) != "" }) {
-		return
-	}
-	for _, r := range c.rows {
-		if id := copyOf(r); id != "" {
-			k.pair(r, id)
-		}
-	}
 }

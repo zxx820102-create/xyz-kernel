@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -21,14 +23,7 @@ func forgetHead(r record, tty bool) string {
 // 同前缀有两条就是「不止一条」。proceed=false 时什么都不要删：没对上就说「库里没有这个 ID」（和完整 ID 没找到一样不报错），
 // 对上多条就把候选列到 out 并返回 errAmbiguous。
 func resolveForgetRef(snap *vaultSnapshot, o options, out io.Writer) (id string, proceed bool, err error) {
-	ids := make([]string, 0, len(snap.byID)+len(snap.hidden))
-	for id := range snap.byID {
-		ids = append(ids, id)
-	}
-	for id := range snap.hidden {
-		ids = append(ids, id)
-	}
-	id, err = resolveIDPrefix(ids, o.id)
+	id, err = snap.resolveID(slices.AppendSeq(slices.Collect(maps.Keys(snap.byID)), maps.Keys(snap.hidden)), o.id)
 	switch {
 	case err == nil:
 		return id, true, nil

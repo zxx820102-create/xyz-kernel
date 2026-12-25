@@ -87,7 +87,7 @@ func (o searchOpts) item(snap *vaultSnapshot, id string, query string) vaultSear
 }
 
 func resolveAround(snap *vaultSnapshot, ref string) (string, error) {
-	return resolveIDPrefix(snap.order, ref)
+	return snap.resolveID(snap.order, ref)
 }
 
 // searchVaultContext is the search behind the search command and Studio. With no

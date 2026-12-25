@@ -48,7 +48,7 @@ func waitingProposals(dir string, key [32]byte) ([]proposalView, error) {
 	for _, p := range waiting {
 		v := proposalView{ID: p.ID, Text: p.Text, At: p.At, Replaces: []vaultSearchItem{}}
 		for _, id := range p.Replaces {
-			if snap.byID[id] != nil {
+			if id = snap.shown(id); snap.byID[id] != nil {
 				v.Replaces = append(v.Replaces, searchOpts{}.item(snap, id, ""))
 			}
 		}
@@ -81,7 +81,7 @@ func keepSentence(dir string, key [32]byte, id, text string, replaces []string, 
 	if err != nil {
 		return "", err
 	}
-	if replaces, err = resolveIDs(snap, replaces); err != nil {
+	if replaces, err = resolveIDs(snap, snap.shownRefs(replaces)); err != nil {
 		return "", errKeptGone // an entry it replaces was forgotten a moment ago
 	}
 	note := datedNote(text, now.In(searchLoc).Format(time.DateOnly), replaces)
@@ -96,13 +96,13 @@ func keepSentence(dir string, key [32]byte, id, text string, replaces []string, 
 }
 
 // retoldAfterForget returns the start of every later change that still says what
-// the forgotten entry said.
-func retoldAfterForget(dir string, key [32]byte, id string) (heads []string) {
+// the forgotten entry said. ids: see retelling.
+func retoldAfterForget(dir string, key [32]byte, ids ...string) (heads []string) {
 	snap, err := defaultVaultCache.snapshot(dir, key)
 	if err != nil {
 		return nil
 	}
-	for _, other := range snap.retelling(id) {
+	for _, other := range snap.retelling(ids...) {
 		heads = append(heads, textHead(sentenceOf(snap.byID[other]), laterHead))
 	}
 	return heads
@@ -115,7 +115,7 @@ func replacedBy(dir string, key [32]byte, id string) (ids []string) {
 		return nil
 	}
 	_, short := parseUpdate(snap.byID[id])
-	ids, _ = resolveIDs(snap, short)
+	ids, _ = resolveIDs(snap, snap.shownRefs(short))
 	return ids
 }
 

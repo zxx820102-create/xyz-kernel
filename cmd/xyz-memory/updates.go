@@ -81,7 +81,7 @@ func parseUpdate(r record) (day string, replaces []string) {
 
 // indexUpdates records, for every entry an update names, the update made last.
 func (s *vaultSnapshot) indexUpdates() {
-	s.updatedBy = map[string]string{}
+	s.updatedBy, s.named = map[string]string{}, map[string]bool{}
 	days := map[string]string{}
 	shown := map[string]string{} // short ID of a twin -> short ID of the entry shown for it
 	for twin, first := range s.twinOf {
@@ -94,6 +94,7 @@ func (s *vaultSnapshot) indexUpdates() {
 		}
 		days[id] = day
 		for _, old := range replaces {
+			s.named[old] = true
 			if first, ok := shown[old]; ok {
 				old = first
 			}
@@ -133,12 +134,13 @@ func (s *vaultSnapshot) withCurrent(ids []string, limit int) []string {
 	return out
 }
 
-// retelling lists the updates that say in their own words what id said: they
-// stay when id is forgotten, and the person should know.
-func (s *vaultSnapshot) retelling(id string) []string {
+// retelling lists the updates that say in their own words what a message said:
+// they stay when it is forgotten, and the person should know. ids are all the
+// IDs it had (sameMessage, asked before it was forgotten).
+func (s *vaultSnapshot) retelling(ids ...string) []string {
 	var out []string
 	for _, other := range s.order {
-		if _, replaces := parseUpdate(s.byID[other]); slices.Contains(replaces, id[:shortIDLen]) {
+		if _, replaces := parseUpdate(s.byID[other]); slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(replaces, id[:shortIDLen]) }) {
 			out = append(out, other)
 		}
 	}

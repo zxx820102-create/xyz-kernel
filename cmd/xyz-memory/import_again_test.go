@@ -249,7 +249,7 @@ func TestNewerExportKeepsOneOfEach(t *testing.T) {
 	})
 }
 
-// 两段对话里一字不差的同一句是两条，一段里说了两遍的也是两条；库里已经翻倍过的不再加第三份。
+// 两段对话里一字不差的同一句是两条，一段里说了两遍的也是两条。
 func TestSameWordsInTwoChatsStayTwo(t *testing.T) {
 	at := int64(1_750_000_000)
 	long := "请把下面这段话翻译成英文，语气要正式一点，不要增加原文没有的意思。"
@@ -277,6 +277,7 @@ func TestSameWordsInTwoChatsStayTwo(t *testing.T) {
 	})
 }
 
+// 库里已经翻倍过的：不再加第三份；老的那份补上时间和对话号，两份从此当一份看。
 func TestAlreadyDoubledVaultGetsNoThirdCopy(t *testing.T) {
 	old := someChats(4)
 	newer := append(someChats(5)[4:], old...)
@@ -288,10 +289,10 @@ func TestAlreadyDoubledVaultGetsNoThirdCopy(t *testing.T) {
 		if _, err := ingestRecords(f.dir, f.key, oldRows(kind, againSHA[1], newer, meta), maxRecords, false); err != nil {
 			t.Fatal(err)
 		}
-		before := len(f.texts(t))
-		if j := f.again(t, newer); j["added"] != 0 || len(f.texts(t)) != before {
-			t.Fatalf("翻倍过的库又多了：%v（%d → %d）", j, before, len(f.texts(t)))
+		if j := f.again(t, newer); j["added"] != 0 {
+			t.Fatalf("翻倍过的库又多了：%v", j)
 		}
+		f.sameOnce(t, newer)
 	})
 }
 

@@ -46,11 +46,7 @@ func restoreInto(dir string, key [32]byte, file, shareA, shareB string) (res ing
 	if err != nil {
 		return res, false, err
 	}
-	rows := make([]record, 0, len(snap.order))
-	for _, id := range snap.order {
-		rows = append(rows, snap.byID[id])
-	}
-	res, err = ingestRecords(dir, key, rows, maxRecords, false)
+	res, err = ingestRecords(dir, key, snap.records(), maxRecords, false)
 	return res, old == key, err
 }
 
