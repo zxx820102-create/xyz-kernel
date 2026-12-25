@@ -2,8 +2,14 @@ package main
 
 // Bringing files and notes into the vault from the page.
 const studioScriptImport = `const MAX_IMPORT_MB = 64;
+// Asked every time the page opens, before the first thing is saved. Here it is
+// asked on the spot, so nobody has to look for the button and press save again.
+function askBeta() {
+  if (confirm(T().betaTitle + '\n\n' + T().beta + '\n\n' + T().betaAsk)) { betaAck = true; $('betaAckBtn').hidden = true; }
+  return betaAck;
+}
 async function importPayload(filename, content, b64, byHand) {
-  if (!betaAck) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; }
+  if (!betaAck) { if (!askBeta()) { $('msg').textContent = T().betaFirst; $('betaAckBtn').focus(); return; } }
   $('msg').textContent = T().importing;
   let r;
   try {
@@ -75,8 +81,8 @@ async function importFiles(list) {
   if (files.length === 1) return importFile(files[0]);
   const said = [];
   for (const f of files) {
-    if (!betaAck) { await importFile(f); return; } // says what to do first
     await importFile(f);
+    if (!betaAck) return; // it said what to do first
     said.push((said.length + 1) + '/' + files.length + ' ' + f.name + (lang === 'zh' ? '：' : ': ') + $('msg').textContent);
     $('msg').textContent = said.join('\n');
   }

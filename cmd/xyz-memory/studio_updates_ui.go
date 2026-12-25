@@ -64,7 +64,7 @@ function sayWaiting(text) { $('waitingMsg').hidden = !text; $('waitingMsg').text
 
 // decide sends the person's decision; say puts a refusal next to the form it is about.
 async function decide(body, draft, done, say) {
-  if (body.action === 'save' && !betaAck) { say(T().betaFirst); $('betaAckBtn').focus(); return; }
+  if (body.action === 'save' && !betaAck && !askBeta()) { say(T().betaFirst); $('betaAckBtn').focus(); return; }
   let r;
   try { r = await fetch('/api/proposals', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }); }
   catch (_) { lost(); say(T().notSaved); return; }

@@ -26,7 +26,7 @@ const (
 	mcpProposeRefs    = "Nothing was handed over: replaces takes at most 5 ids, each the id shown in a search result (at least 12 characters). Search for the earlier entry again and copy its id, or leave replaces out."
 	mcpProposeFull    = "Nothing was handed over: 20 sentences are already waiting. Ask the person to go through them in " + mcpStudio + " first."
 	mcpProposeEnough  = "Nothing was handed over: this connection has already handed over 10 sentences. Ask the person to go through them first."
-	mcpProposeWaiting = "Not saved yet. This sentence now waits in " + mcpStudio + " for the person to press Keep (%d waiting):\n    %s\nShow the person this sentence and tell them where it waits. Never say you have saved or remembered it."
+	mcpProposeWaiting = "Not saved yet. This sentence now waits in " + mcpStudio + " for the person to press Keep (%d waiting):\n    %s\nShow the person this sentence and tell them where it waits; offer to open it for them with " + mcpOpenTool + ". Never say you have saved or remembered it."
 )
 
 // mcpHandsOver: the tool adds a waiting sentence; it never changes or removes a memory.

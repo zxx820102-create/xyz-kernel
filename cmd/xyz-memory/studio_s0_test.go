@@ -183,7 +183,9 @@ func TestStudioBetaNoticeBeforeGate(t *testing.T) {
 	if gate < 0 || post < 0 || gate > post || !strings.Contains(fn[gate:post], "T().betaFirst") || !strings.Contains(fn[gate:post], "return;") {
 		t.Fatalf("importPayload must stop before posting until acknowledged: %q", fn)
 	}
-	for _, want := range []string{"let betaAck = false;", "坐到这台已登录电脑前的人", "Anyone sitting at this logged-in computer", "$('betaAckBtn').textContent = t.betaAck;", "$('tBeta').textContent = t.beta;"} {
+	// Asked on the spot, it shows the whole notice; both ways of saving go through it.
+	for _, want := range []string{"if (!askBeta()) { ", "&& !betaAck && !askBeta()) { say(", "confirm(T().betaTitle + '\\n\\n' + T().beta + '\\n\\n' + T().betaAsk)",
+		"let betaAck = false;", "坐到这台已登录电脑前的人", "Anyone sitting at this logged-in computer", "$('betaAckBtn').textContent = t.betaAck;", "$('tBeta').textContent = t.beta;"} {
 		if !strings.Contains(studioHTML, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -191,7 +193,7 @@ func TestStudioBetaNoticeBeforeGate(t *testing.T) {
 	if strings.Contains(studioHTML, "xyz_beta") {
 		t.Error("the acknowledgement must live only in page memory")
 	}
-	for _, k := range []string{"betaTitle:", "beta:", "betaAck:", "betaFirst:", "betaOk:", "more:"} {
+	for _, k := range []string{"betaTitle:", "beta:", "betaAck:", "betaFirst:", "betaAsk:", "betaOk:", "more:"} {
 		if strings.Count(studioHTML, "\n    "+k) != 2 {
 			t.Errorf("i18n key %s must exist in both zh and en", k)
 		}
