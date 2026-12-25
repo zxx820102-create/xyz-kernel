@@ -169,10 +169,10 @@ function sayPlaced(comesBack) {
   part(el, 'div', 'status', '放好了 · Your wish is in place');
   part(el, 'div', 'item-body', '目前只有能打开这台电脑链接的人看得到，包括用这个浏览器的人。');
   part(el, 'div', 'item-body', comesBack ?
-    '想回来看有没有人回应：用这个浏览器再打开 ' + here + ' 。程序关掉过的话，先像这次一样把它开起来。' :
+    '想回来看有没有人回应：30 天内用这个浏览器再打开 ' + here + ' （无痕窗口除外）。程序关掉过的话，先像这次一样把它开起来。' :
     '想回来看有没有人回应：请留好这次打开用的那条带口令的链接。');
   part(el, 'div', 'meta', 'For now, only people who can open this computer’s link can see it, including anyone using this browser. ' + (comesBack ?
-    'To check for a reply, open ' + here + ' in this browser again. If the program was closed, start it first.' :
+    'To check for a reply, open ' + here + ' in this browser again within 30 days (private windows will not work). If the program was closed, start it first.' :
     'To check for a reply, keep the link with the token that you used this time.'));
   el.scrollIntoView({block:'start'});
 }
@@ -248,8 +248,10 @@ async function refresh() {
     const r = await fetch('/api/state');
     if (!r.ok) throw r;
     d = await r.json();
-  } catch {
-    document.getElementById('warmthBadge').textContent = '现在连不上这台电脑上的程序，下面是上次看到的样子 · Cannot reach the program; showing what was last seen';
+  } catch (e) {
+    document.getElementById('warmthBadge').textContent = e.status === 403 ?
+      '这个浏览器要重新登录：请用带口令的链接打开。下面是上次看到的样子 · Please sign in again with the link that has the token; showing what was last seen' :
+      '现在连不上这台电脑上的程序，下面是上次看到的样子 · Cannot reach the program; showing what was last seen';
     return;
   }
   document.getElementById('warmthBadge').textContent = d.warmth_text;
@@ -291,7 +293,9 @@ async function refresh() {
 async function postWish() {
   const text = document.getElementById('wishText').value.trim(); if (!text) return;
   const author = document.getElementById('authorName').value.trim() || '我';
-  const r = await fetch('/api/wish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({author, text})});
+  let r;
+  try { r = await fetch('/api/wish', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({author, text})}); }
+  catch { alert('连不上这台电脑上的程序，没能确认这条愿放好。你写的字还在，等程序开起来再点一次。\nCannot reach the program, so we could not confirm this wish is in place. Your words are still here; start the program and try again.'); return; }
   if (!r.ok) { alert(await r.text()); return; }
   const w = await r.json(), token = r.headers.get('X-Warm-Self');
   if (onDevice && token) {

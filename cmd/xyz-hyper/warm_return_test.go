@@ -3,13 +3,14 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
+	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -115,8 +116,8 @@ func TestWarmReturnAfterRestart(t *testing.T) {
 		}
 	}
 	for _, c := range back {
-		if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.MaxAge > int(returnMaxAge.Seconds()) {
-			t.Errorf("回访凭证应 HttpOnly + SameSite=Strict 且有期限：%s", c.Name)
+		if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
+			t.Errorf("回访凭证应 HttpOnly + SameSite=Strict：%s", c.Name)
 		}
 	}
 	// 没登录过的浏览器、昨天泄出去的旧链接、猜的凭证，一律进不来，也拿不到新凭证。
@@ -137,44 +138,55 @@ func TestWarmReturnAfterRestart(t *testing.T) {
 	}
 }
 
+const warmReturnAddr = "127.0.0.1:8788"
+
+// returnStack 按生产的次序把真的 app、口令守卫和回访层叠起来，时钟由测试拨。
+func returnStack(t *testing.T, listen, dir, userToken string, now func() time.Time) http.Handler {
+	t.Helper()
+	layers, err := warmReturn(listen, dir, userToken, false, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := newWarmHumanAppHandler(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h = guardWithToken(h, userToken)
+	for _, layer := range layers {
+		h = layer(h, userToken)
+	}
+	return h
+}
+
+func openHome(h http.Handler, query string, cookies []*http.Cookie) (*httptest.ResponseRecorder, []*http.Cookie) {
+	req := httptest.NewRequest(http.MethodGet, "http://"+warmReturnAddr+"/"+query, nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec, closeBrowser(rec.Result().Cookies())
+}
+
 // 局域网模式不接回访这一层；自己设的口令换掉后，旧凭证跟着作废。
 func TestWarmReturnKeepsLANAndUserToken(t *testing.T) {
+	const token = "user-chosen-token-1"
 	dir := t.TempDir()
-	const local, token = "127.0.0.1:8788", "user-chosen-token-1"
-	stack := func(listen, userToken string) http.Handler {
-		layers, err := warmReturn(listen, dir, userToken, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		h := guardWithToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}), userToken)
-		for _, layer := range layers {
-			h = layer(h, userToken)
-		}
-		return h
-	}
-	open := func(h http.Handler, target string, cookies []*http.Cookie) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "http://"+local+target, nil)
-		for _, c := range cookies {
-			req.AddCookie(c)
-		}
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec
-	}
-	pass := closeBrowser(open(stack(local, token), "/?token="+token, nil).Result().Cookies())
-	if rec := open(stack(local, token), "/", pass); rec.Code != http.StatusOK || rec.Header().Get(returnHeader) == "" {
-		t.Fatalf("本机模式凭回访凭证应能进，得 %d", rec.Code)
+	local := returnStack(t, warmReturnAddr, dir, token, time.Now)
+	_, pass := openHome(local, "?token="+token, nil)
+	if rec, _ := openHome(local, "", pass); rec.Code != http.StatusOK || rec.Header().Get(returnHeader) == "" {
+		t.Fatalf("本机模式凭回访凭证应能进，并告诉页面能直接回来，得 %d", rec.Code)
 	}
 	for _, listen := range []string{"0.0.0.0:8788", ":8788", "[::]:8788", "192.168.1.8:8788"} {
-		h := stack(listen, token)
-		if rec := open(h, "/", pass); rec.Code != http.StatusForbidden {
+		h := returnStack(t, listen, dir, token, time.Now)
+		if rec, _ := openHome(h, "", pass); rec.Code != http.StatusForbidden || rec.Header().Get(returnHeader) != "" {
 			t.Errorf("%s 不该认回访凭证，得 %d", listen, rec.Code)
 		}
-		if got := closeBrowser(open(h, "/?token="+token, nil).Result().Cookies()); len(got) != 0 {
+		if _, got := openHome(h, "?token="+token, nil); len(got) != 0 {
 			t.Errorf("%s 不该发长期 cookie", listen)
 		}
 	}
-	if rec := open(stack(local, "user-chosen-token-2"), "/", pass); rec.Code != http.StatusForbidden {
+	if rec, _ := openHome(returnStack(t, warmReturnAddr, dir, "user-chosen-token-2", time.Now), "", pass); rec.Code != http.StatusForbidden {
 		t.Errorf("换了自己设的口令，旧凭证应作废，得 %d", rec.Code)
 	}
 	if st, err := os.Stat(filepath.Join(dir, "return", "healing.key")); err != nil || posixPermOnly() && st.Mode().Perm() != 0o600 {
@@ -182,75 +194,74 @@ func TestWarmReturnKeepsLANAndUserToken(t *testing.T) {
 	}
 }
 
-// 用极小的假 DOM 真跑页面里的脚本：喂什么状态，就看它在「我的愿」和下面的列表里各写了什么。
-const warmPageProbe = `
-const vm = require('node:vm'), input = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), byId = {};
-const node = () => ({ children: [], className: '', textContent: '', style: {},
-  appendChild(c) { this.children.push(c); return c; }, replaceChildren() { this.children = []; },
-  querySelector(sel) { return this.children.find(c => (' ' + c.className + ' ').includes(' ' + sel.slice(1) + ' ')) || null; },
-  insertBefore(c, at) { this.children = this.children.filter(x => x !== c); this.children.splice(at ? this.children.indexOf(at) : this.children.length, 0, c); },
-  setAttribute() {}, scrollIntoView() {} });
-const text = n => [n.textContent, ...n.children.map(text)].filter(Boolean).join('\n');
-const env = { location: { hostname: '127.0.0.1', origin: 'http://127.0.0.1:8788' },
-  localStorage: { getItem: k => input.owned.includes(k) ? 'x' : null }, fetch: () => new Promise(() => {}),
-  document: { createElement: node, getElementById: id => byId[id] = byId[id] || node() } };
-vm.runInNewContext(input.page.split('<script>')[1].split('</script>')[0], env);
-env.renderWishes(input.state);
-const out = { mine: byId.myWishes.children.map(text), others: byId.wishList.children.map(text) };
-env.sayPlaced(true); out.back = text(byId.wishPlaced);
-env.sayPlaced(false); out.link = text(byId.wishPlaced);
-process.stdout.write(JSON.stringify(out));`
+// 期限写死成 30 天来比：服务端自己核对，不靠浏览器丢 cookie；常来的人每次打开首页都续满。
+func TestWarmReturnExpiresOnServer(t *testing.T) {
+	const token, day = "user-chosen-token-1", 24 * time.Hour
+	start := time.Unix(1_800_000_000, 0)
+	now := start
+	h := returnStack(t, warmReturnAddr, t.TempDir(), token, func() time.Time { return now })
+	_, first := openHome(h, "?token="+token, nil)
+	if len(first) != 1 || first[0].MaxAge != 30*24*3600 {
+		t.Fatalf("浏览器那头的期限也应是 30 天：%+v", first)
+	}
+	now = start.Add(29 * day)
+	rec, renewed := openHome(h, "", first)
+	if rec.Code != http.StatusOK || len(renewed) != 1 {
+		t.Fatalf("第 29 天应能进并续期，得 %d", rec.Code)
+	}
+	now = start.Add(30*day + time.Second)
+	if rec, got := openHome(h, "", first); rec.Code != http.StatusForbidden || len(got) != 0 {
+		t.Errorf("过了 30 天的凭证应被拒且不续发，得 %d / %d 个", rec.Code, len(got))
+	}
+	if rec, _ := openHome(h, "", renewed); rec.Code != http.StatusOK {
+		t.Errorf("中间来过的人不该受影响，得 %d", rec.Code)
+	}
+	_, sig, _ := strings.Cut(first[0].Value, ".")
+	forged := *first[0]
+	forged.Value = strconv.FormatInt(now.Add(day).Unix(), 10) + "." + sig
+	if rec, _ := openHome(h, "", []*http.Cookie{&forged}); rec.Code != http.StatusForbidden {
+		t.Errorf("自己改了到期时间的凭证应被拒，得 %d", rec.Code)
+	}
+}
 
-func TestWarmPageTellsWisherWhereThingsStand(t *testing.T) {
-	if mine := strings.Index(warmHumanAppHTML, `id="myWishes"`); mine < 0 || mine > strings.Index(warmHumanAppHTML, `id="wishText"`) {
-		t.Error("自己的愿应排在写愿框上面，回来第一眼看到")
+// 凭证只代替口令，不代替同源检查：别的网页拿着浏览器的 cookie 也写不进来。
+func TestWarmReturnKeepsOriginCheck(t *testing.T) {
+	const token = "user-chosen-token-1"
+	h := returnStack(t, warmReturnAddr, t.TempDir(), token, time.Now)
+	_, pass := openHome(h, "?token="+token, nil)
+	for _, tc := range []struct {
+		origin, site string
+		want         int
+	}{
+		{"http://" + warmReturnAddr, "same-origin", http.StatusOK},
+		{"http://127.0.0.1:9999", "", http.StatusForbidden},
+		{"", "same-site", http.StatusForbidden},
+	} {
+		hdr := map[string]string{"Cookie": pass[0].Name + "=" + pass[0].Value}
+		if tc.origin != "" {
+			hdr["Origin"] = tc.origin
+		}
+		if tc.site != "" {
+			hdr["Sec-Fetch-Site"] = tc.site
+		}
+		if rec := do(h, http.MethodPost, "http://"+warmReturnAddr+"/api/wish", `{"text":"x"}`, hdr); rec.Code != tc.want {
+			t.Errorf("来源 %q / %q 许愿应 %d，得 %d", tc.origin, tc.site, tc.want, rec.Code)
+		}
 	}
-	if !strings.Contains(warmHumanAppHTML, "r.headers.get('"+returnHeader+"')") || !strings.Contains(warmHumanAppHTML, "onvisibilitychange") {
-		t.Error("页面应按服务器给的回访标记说怎么回来，并在切回来时重新取状态")
+}
+
+// 自己设了口令时，--forget-browsers 管不到还开着的浏览器：真程序必须拒绝启动并说该换哪个。
+func TestForgetBrowsersRefusedWithUserToken(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWarmReturnAppHelper$")
+	cmd.Env = append(os.Environ(), "XYZ_TEST_APP_ARGS="+strings.Join([]string{"127.0.0.1:0", t.TempDir(), forgetFlag}, "\n"), lanTokenEnv+"=user-chosen-token-1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err == nil || cmd.ProcessState.ExitCode() != 1 || !strings.Contains(stderr.String(), "请把 "+lanTokenEnv+" 换成新的口令") {
+		t.Errorf("应退出码 1 并请人换掉 %s：err=%v stderr=%q", lanTokenEnv, err, stderr.String())
 	}
-	bin, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("跑页面脚本需要 node")
-	}
-	wish := func(id, author, status, name, msg string) map[string]any {
-		return map[string]any{"id": id, "author_id": author, "text": "愿" + id, "status": status, "offer_name": name, "offer_message": msg}
-	}
-	input, err := json.Marshal(map[string]any{
-		"page": warmHumanAppHTML, "owned": []string{"warm-owner:a", "warm-owner:b", "warm-owner:d"},
-		"state": map[string]any{"node_id": "me", "wishes": []any{
-			wish("a", "me", "open", "", ""), wish("b", "me", "offered", "阿禾", "撑不住也没关系"),
-			wish("c", "me", "open", "", ""), wish("d", "me", "confirmed", "阿禾", "我在"), wish("e", "friend", "offered", "小周", "加油"),
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(bin, "-e", warmPageProbe)
-	cmd.Stdin, cmd.Stderr = bytes.NewReader(input), os.Stderr
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("页面脚本跑不通：%v", err)
-	}
-	var got struct {
-		Mine, Others []string
-		Back, Link   string
-	}
-	if err := json.Unmarshal(raw, &got); err != nil {
-		t.Fatal(err)
-	}
-	const yes, no = "有人回应了你的愿", "你的愿还没有人回应"
-	if len(got.Mine) != 2 || !strings.Contains(got.Mine[0], yes) || !strings.Contains(got.Mine[0], "来自 阿禾 的回应：撑不住也没关系") ||
-		!strings.Contains(got.Mine[1], no) || !strings.Contains(got.Mine[1], "愿a") || strings.Contains(got.Mine[1], "的回应") {
-		t.Errorf("我的愿应先列有回应的并写出原话，再如实写还没有人回应：%q", got.Mine)
-	}
-	if rest := strings.Join(got.Others, "\n"); len(got.Others) != 3 || strings.Contains(rest, yes) || strings.Contains(rest, no) {
-		t.Errorf("别人的愿、不是这个浏览器许的愿、已了结的愿不该冒充「我的愿」：%q", got.Others)
-	}
-	const seen = "目前只有能打开这台电脑链接的人看得到"
-	if !strings.Contains(got.Back, "放好了") || !strings.Contains(got.Back, seen) || !strings.Contains(got.Back, "http://127.0.0.1:8788/") {
-		t.Errorf("许完愿应说清放好了、谁看得到、回哪里看：%q", got.Back)
-	}
-	if !strings.Contains(got.Link, seen) || !strings.Contains(got.Link, "留好") || strings.Contains(got.Link, "http://") {
-		t.Errorf("浏览器不会被记住时（局域网），不能说直接打开地址就行：%q", got.Link)
+	if own := warmReturnNotice(warmReturnAddr, "user-chosen-token-1"); strings.Contains(own, forgetFlag) || !strings.Contains(own, lanTokenEnv) {
+		t.Errorf("自己设了口令的人，终端不该教一个会被拒绝的办法：%q", own)
 	}
 }

@@ -260,14 +260,15 @@ func runWarmHumanApp(listenAddr, dataDir string, lan, forget bool) {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
 		os.Exit(1)
 	}
-	outer, err := warmReturn(listenAddr, dataDir, os.Getenv(lanTokenEnv), forget)
+	userToken := os.Getenv(lanTokenEnv)
+	outer, err := warmReturn(listenAddr, dataDir, userToken, forget, time.Now)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
 		os.Exit(1)
 	}
 	fmt.Printf("XYZ WARM MUTUAL-AID PWA listening on http://%s (data=%s)\n", listenAddr, dataDir)
 	if len(outer) > 0 {
-		fmt.Printf(warmReturnHint, listenAddr)
+		fmt.Print(warmReturnNotice(listenAddr, userToken))
 	}
 	serveGuarded("warm app", listenAddr, lan, dataDir, h, outer...)
 }
