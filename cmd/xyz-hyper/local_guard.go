@@ -37,18 +37,20 @@ const (
 	tokenFileName     = "app-token"
 )
 
-// takeLanFlag 把 --lan 从参数里摘掉（保持位置参数的下标不变），返回是否出现。
-func takeLanFlag(args []string) ([]string, bool) {
+func takeLanFlag(args []string) ([]string, bool) { return takeFlag(args, lanFlag) }
+
+// takeFlag 把某个开关从参数里摘掉（保持位置参数的下标不变），返回是否出现。
+func takeFlag(args []string, flag string) ([]string, bool) {
 	out := make([]string, 0, len(args))
-	lan := false
+	seen := false
 	for _, a := range args {
-		if a == lanFlag {
-			lan = true
+		if a == flag {
+			seen = true
 			continue
 		}
 		out = append(out, a)
 	}
-	return out, lan
+	return out, seen
 }
 
 // isLoopbackListen 判断监听地址是否只在本机：空主机、0.0.0.0、:: 都等于全网卡，不算回环。
@@ -103,8 +105,11 @@ func writeTokenFile(dir, token string) (string, error) {
 	return p, nil
 }
 
+// guardLayer 套在口令守卫外面的一层，拿得到当次口令（目前只有 app 的 warmReturn 用）。
+type guardLayer func(next http.Handler, token string) http.Handler
+
 // serveGuarded 做完绑定检查、口令生成与提示打印后再监听；失败直接退出。
-func serveGuarded(name, listen string, lan bool, tokenDir string, h http.Handler) {
+func serveGuarded(name, listen string, lan bool, tokenDir string, h http.Handler, outer ...guardLayer) {
 	token, err := resolveBindAuth(listen, lan, os.Getenv)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
@@ -131,6 +136,9 @@ func serveGuarded(name, listen string, lan bool, tokenDir string, h http.Handler
 		os.Exit(1)
 	}
 	srv, lim := newProductionServer(ln, listen, h, token)
+	for _, layer := range outer {
+		srv.Handler = layer(srv.Handler, token)
+	}
 	if err := srv.Serve(lim); err != nil {
 		fmt.Fprintf(os.Stderr, "%s error: %v\n", name, err)
 		os.Exit(1)

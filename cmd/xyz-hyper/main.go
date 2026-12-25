@@ -239,12 +239,13 @@ func cmdHolo(args []string) {
 
 func cmdApp(args []string) {
 	args, lan := takeLanFlag(args)
+	args, forget := takeFlag(args, forgetFlag)
 	listen := argOr(args, 2, "127.0.0.1:8788")
 	dataDir := argOr(args, 3, os.Getenv("XYZ_CARE_DATA_DIR"))
-	runWarmHumanApp(listen, dataDir, lan)
+	runWarmHumanApp(listen, dataDir, lan, forget)
 }
 
-func runWarmHumanApp(listenAddr, dataDir string, lan bool) {
+func runWarmHumanApp(listenAddr, dataDir string, lan, forget bool) {
 	if _, err := resolveBindAuth(listenAddr, lan, os.Getenv); err != nil {
 		fmt.Fprintf(os.Stderr, "warm app: %v\n", err)
 		os.Exit(2)
@@ -259,8 +260,16 @@ func runWarmHumanApp(listenAddr, dataDir string, lan bool) {
 		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
 		os.Exit(1)
 	}
+	outer, err := warmReturn(listenAddr, dataDir, os.Getenv(lanTokenEnv), forget)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "app 启动失败：%v\n", err)
+		os.Exit(1)
+	}
 	fmt.Printf("XYZ WARM MUTUAL-AID PWA listening on http://%s (data=%s)\n", listenAddr, dataDir)
-	serveGuarded("warm app", listenAddr, lan, dataDir, h)
+	if len(outer) > 0 {
+		fmt.Printf(warmReturnHint, listenAddr)
+	}
+	serveGuarded("warm app", listenAddr, lan, dataDir, h, outer...)
 }
 
 func cmdDoctor(args []string) { runDoctorCLI(args) }

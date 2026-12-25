@@ -35,6 +35,9 @@ const warmHumanAppHTML = `<!doctype html>
   .meta { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
   .badge { background:var(--sage-soft); color:var(--sage); padding:3px 10px; border-radius:999px; font-size:12px; }
   .offer-box { margin-top:8px; padding:10px 12px; background:#fffaf0; border-radius:10px; font-size:13px; color:#7a551c; }
+  .status { font-size:15px; font-weight:600; color:var(--sage); margin-bottom:8px; }
+  .waiting .status { color:var(--muted); }
+  #myWishes .offer-box { font-size:15px; line-height:1.65; }
   .link-btn { display:inline-flex; align-items:center; color:var(--gold); text-decoration:none; border:1px solid rgba(154,100,20,0.45); padding:6px 14px; min-height:44px; border-radius:999px; font-size:13px; max-width:100%; }
   .check { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; min-height:44px; }
   .check input { width:20px; height:20px; }
@@ -57,6 +60,8 @@ const warmHumanAppHTML = `<!doctype html>
   </div>
 
   <div id="tab-wishes" class="panel active">
+    <div id="wishPlaced" role="status"></div>
+    <div id="myWishes"></div>
     <div class="card">
       <textarea id="wishText" placeholder="写下此刻的心愿、一个小需要，或一句送给陌生人的温暖…"></textarea>
       <div class="row">
@@ -157,8 +162,23 @@ function selfControls(el, w, token) {
     } catch { feedback.textContent = '这次没能存取，请检查本机连接和浏览器存储。'; }
   });
 }
+// 候选措辞，待主人定。只说此刻为真的话：谁看得到、怎么回来。
+function sayPlaced(comesBack) {
+  const box = document.getElementById('wishPlaced'); box.replaceChildren();
+  const el = part(box, 'div', 'card', ''), here = location.origin + '/';
+  part(el, 'div', 'status', '放好了 · Your wish is in place');
+  part(el, 'div', 'item-body', '目前只有能打开这台电脑链接的人看得到，包括用这个浏览器的人。');
+  part(el, 'div', 'item-body', comesBack ?
+    '想回来看有没有人回应：用这个浏览器再打开 ' + here + ' 。程序关掉过的话，先像这次一样把它开起来。' :
+    '想回来看有没有人回应：请留好这次打开用的那条带口令的链接。');
+  part(el, 'div', 'meta', 'For now, only people who can open this computer’s link can see it, including anyone using this browser. ' + (comesBack ?
+    'To check for a reply, open ' + here + ' in this browser again. If the program was closed, start it first.' :
+    'To check for a reply, keep the link with the token that you used this time.'));
+  el.scrollIntoView({block:'start'});
+}
 function renderWishes(d) {
   const wl = document.getElementById('wishList'); wl.replaceChildren();
+  const mine = document.getElementById('myWishes'); mine.replaceChildren();
   const wishes = d.wishes || [];
   const real = new Set(d.real_help_ids || []), demo = new Set(d.demo_wish_ids || []);
   const source = wishes.find(w => w.author_id === d.node_id && w.status === 'confirmed' &&
@@ -175,14 +195,20 @@ function renderWishes(d) {
     return;
   }
   wishes.forEach(w => {
-    const el = part(wl, 'div', 'item', '');
+    const own = w.author_id === d.node_id;
+    const token = own && stored('warm-owner:' + w.id);
+    // 自己还没了结的愿放在最上面，有回应的排在前头；状态只照本机存的写，不猜、不凑数。
+    const top = token && w.status !== 'confirmed', replied = w.status === 'offered';
+    const el = part(top ? mine : wl, 'div', top && !replied ? 'item waiting' : 'item', '');
+    if (top) {
+      part(el, 'div', 'status', replied ? '有人回应了你的愿 · Someone replied to your wish' : '你的愿还没有人回应 · No reply to your wish yet');
+      if (replied) mine.insertBefore(el, mine.querySelector('.waiting'));
+    }
     part(el, 'div', 'item-body', w.text);
     if (w.status !== 'offered' && w.offer_message) part(el, 'div', 'offer-box', '来自 ' + w.offer_name + ' 的回应：' + w.offer_message);
     if (w.status === 'confirmed' && w.gratitude_note) part(el, 'div', 'offer-box', '许愿人的回信：' + w.gratitude_note);
     const row = part(el, 'div', 'meta', '来自 ' + (w.author_name || '朋友'));
     row.style.marginTop = '10px';
-    const own = w.author_id === d.node_id;
-    const token = own && stored('warm-owner:' + w.id);
     if (demo.has(w.id)) {
       part(row, 'span', 'badge', '示例 · 这不是真人的愿');
       return;
@@ -199,7 +225,7 @@ function renderWishes(d) {
       offers.forEach(o => {
         const who = (o.offer_name || '一位同行者') + (offers.length > 1 ? ' · ' + o.offer_by : '');
         const box = part(el, 'div', 'offer-box', '来自 ' + who + ' 的回应：' + (o.offer_message || ''));
-        if (token) part(box, 'button', 'primary', '收到帮助 · 写一句回信', () => confirmCare(w.id, o));
+        if (token) part(part(box, 'div', 'row', ''), 'button', 'primary', '收到帮助 · 写一句回信', () => confirmCare(w.id, o));
       });
     } else if (!token) {
       part(row, 'button', 'soft', '我来伸手帮一把', () => offerHelp(w.id));
@@ -217,7 +243,15 @@ function add(parent, tag, cls, text, onClick) {
   return child;
 }
 async function refresh() {
-  const d = await (await fetch('/api/state')).json();
+  let d;
+  try {
+    const r = await fetch('/api/state');
+    if (!r.ok) throw r;
+    d = await r.json();
+  } catch {
+    document.getElementById('warmthBadge').textContent = '现在连不上这台电脑上的程序，下面是上次看到的样子 · Cannot reach the program; showing what was last seen';
+    return;
+  }
   document.getElementById('warmthBadge').textContent = d.warmth_text;
   document.getElementById('myCredits').textContent = d.my_credits_text;
   document.getElementById('myTimebank').textContent = d.my_timebank_text;
@@ -264,7 +298,9 @@ async function postWish() {
     try { localStorage.setItem('warm-owner:' + w.id, token); }
     catch { alert('愿已写下。浏览器存储不可用，暂时不能给自己留话。'); }
   }
-  document.getElementById('wishText').value = ''; refresh();
+  document.getElementById('wishText').value = '';
+  await refresh();
+  sayPlaced(onDevice && r.headers.get('X-Warm-Return'));
 }
 async function offerHelp(id, source) {
   const msg = prompt(source ? '把「' + source.text + '」收到的心传给这份愿，想说点什么？' : '写一句你愿意提供的具体帮助或温暖：', '我来帮你一起搞定这件事！');
@@ -317,6 +353,8 @@ async function syncPeer() {
   if (!r.ok) { alert(await r.text()); return; }
   refresh();
 }
+// 页面开着过了夜，切回来也要看到此刻的状态。
+document.onvisibilitychange = () => { if (!document.hidden) refresh(); };
 refresh();
 </script>
 </body>
