@@ -175,8 +175,10 @@ func TestIconNotOffered(t *testing.T) {
 	if err := os.WriteFile(tmpExe, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	fakeExecutable(t, tmpExe)
+	wantIcon(t, vault, "add", iconTemp)
 	t.Setenv("TMPDIR", filepath.Join(desk, "elsewhere")) // /tmp stays temporary all the same
-	for _, exe := range []string{tmpExe, "/private/var/folders/ab/cd/X/9F/d/XYZ.app/Contents/MacOS/xyz-memory", "/tmp/dl/xyz-memory", "/an/Library/Caches/go-build/ab/abc-d/xyz-memory"} {
+	for _, exe := range []string{"/private/var/folders/ab/cd/X/9F/d/XYZ.app/Contents/MacOS/xyz-memory", "/tmp/dl/xyz-memory", "/an/Library/Caches/go-build/ab/abc-d/xyz-memory"} {
 		if !filepath.IsAbs(exe) {
 			continue // the macOS path, on Windows
 		}

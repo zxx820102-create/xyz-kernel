@@ -82,8 +82,10 @@ func temporaryProgram(exe string) bool {
 	}
 	for _, tmp := range roots {
 		if r, err := filepath.EvalSymlinks(tmp); err == nil {
-			tmp = r
+			roots = append(roots, r) // on macOS /tmp is a link to /private/tmp
 		}
+	}
+	for _, tmp := range roots {
 		if rel, err := filepath.Rel(tmp, exe); err == nil && filepath.IsLocal(rel) {
 			return true
 		}
