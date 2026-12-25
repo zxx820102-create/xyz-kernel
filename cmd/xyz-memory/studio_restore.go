@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	core "github.com/zxx820102-create/xyz-kernel/kernel"
 )
 
 const maxRestoreFile = 1 << 30
@@ -111,6 +113,7 @@ func saveBody(file string, body io.Reader) error {
 	if err != nil {
 		return err
 	}
+	core.SecurePrivateFile(file) // before anything is in it: 0600 alone means nothing on Windows
 	_, err = io.Copy(f, body)
 	if cerr := f.Close(); err == nil {
 		err = cerr
