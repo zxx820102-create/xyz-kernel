@@ -61,7 +61,7 @@ func TestCapabilityCardHonest(t *testing.T) {
 			t.Errorf("card still reports %s", gone)
 		}
 	}
-	if c["vault_stored_locally"] != true || c["ai_reads_sent_to_ai_service"] != true || c["read_only_mcp"] != true ||
+	if c["vault_stored_locally"] != true || c["ai_reads_sent_to_ai_service"] != true || c["read_only_mcp"] != false || c["mcp_proposals_need_owner"] != true ||
 		c["mcp_search_max_per_call"] != float64(mcpSearchMaxPerCall) || c["mcp_session_max_distinct"] != float64(mcpSessionMaxDistinct) {
 		t.Errorf("card does not match behavior: %v", c)
 	}

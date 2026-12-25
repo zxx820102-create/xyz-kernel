@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func propose(t *testing.T, sess *mcpSession, dir string, key [32]byte, sentence string, replaces ...string) (text string, refused bool) {
@@ -222,5 +223,48 @@ func TestThePersonDecidesWhatIsReplaced(t *testing.T) {
 	}
 	if out := mcpSearchText(t, dir, key, "云南", 10); strings.Contains(out, "青霉素") {
 		t.Fatalf("replaced against the person's wish:\n%s", out)
+	}
+}
+
+// What the page cannot show must not be kept either; emoji joiners stay.
+func TestProposalKeepsOnlyWhatThePersonCanSee(t *testing.T) {
+	dir, key, _ := proposalRoom(t)
+	propose(t, newMCPSession(), dir, key, "改去\U000e0041\U000e0042青岛\u202e了\u200b，一家\U0001f468\u200d\U0001f467去\x07")
+	got, err := listProposals(dir, key)
+	if err != nil || len(got) != 1 || got[0].Text != "改去青岛 了，一家\U0001f468\u200d\U0001f467去" {
+		t.Fatalf("%q %v", got, err)
+	}
+}
+
+// The person saw both the old entry and what replaced it, and unticked one.
+func TestUntickedEntryStaysAsItIs(t *testing.T) {
+	dir, key, old, second := holidayVault(t)
+	propose(t, newMCPSession(), dir, key, "云南改到春节再去", old)
+	got, err := listProposals(dir, key)
+	if err != nil || len(got) != 1 || len(got[0].Replaces) != 2 || got[0].Replaces[1] != second {
+		t.Fatalf("both must be offered: %+v %v", got, err)
+	}
+	if _, err := keepSentence(dir, key, got[0].ID, got[0].Text, []string{old}, time.Date(2026, 12, 27, 4, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if snap, err := defaultVaultCache.snapshot(dir, key); err != nil || snap.current(second) != second || snap.current(old) == second {
+		t.Errorf("the untick did not count: %v", err)
+	}
+}
+
+// The page: words typed and ticks made survive a redraw, a refusal is said next
+// to its form, the pause button is always there.
+func TestStudioKeepsWhatIsBeingTyped(t *testing.T) {
+	for _, s := range []string{
+		"area.oninput = () => { draft.text = area.value; grow(); };",
+		"if (!drafts.has(p.id)) drafts.set(p.id,",
+		"if (drafts.has(key)) show(false);",
+		"if (!r.ok) { say(U().fail + await r.text());",
+		"$('aiTip').hidden = ai.paused === undefined;",
+		"replaces: [...ticked] }",
+	} {
+		if !strings.Contains(studioScriptUpdates, s) {
+			t.Errorf("missing %q", s)
+		}
 	}
 }

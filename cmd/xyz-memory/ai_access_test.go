@@ -42,6 +42,9 @@ func TestPauseStopsAnAIThatIsAlreadyConnected(t *testing.T) {
 			t.Errorf("%s turned it back on", name)
 		}
 	}
+	if rec := iconRequest(h, http.MethodGet, "/api/ai-access", "", func(r *http.Request) { r.Header.Del("X-XYZ-Memory-Token") }); rec.Code != 401 {
+		t.Errorf("the visit record needs the token: %d", rec.Code)
+	}
 	if rec := iconRequest(h, http.MethodPost, "/api/ai-access", `{}`, nil); rec.Code != 400 || !aiPaused(dir) {
 		t.Errorf("an empty request changed something: %d", rec.Code)
 	}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
 	"slices"
 	"strings"
@@ -51,14 +53,23 @@ func sentenceOf(r record) string {
 	return r["text"]
 }
 
+// keptRecord is the one way a sentence the person kept enters the vault.
+func keptRecord(note string) record {
+	sum := sha256.Sum256([]byte(note))
+	return makeRecord("text", hex.EncodeToString(sum[:]), "kept", "note", note)
+}
+
 // parseUpdate reads that last line back: the day and the short IDs it replaces.
+// The record ID covers where a text came from, so a dropped file or a pasted note
+// that ends in such a line is not an update. (An xyz.memory.v1 file brings its
+// own IDs; the person importing one is moving a vault, and it is taken as such.)
 func parseUpdate(r record) (day string, replaces []string) {
 	if r["role"] != "note" {
 		return "", nil
 	}
 	text := strings.TrimRight(r["text"], "\r\n ")
 	m := updateLine.FindStringSubmatch(text[strings.LastIndexByte(text, '\n')+1:])
-	if m == nil {
+	if m == nil || r["id"] != keptRecord(r["text"])["id"] {
 		return "", nil
 	}
 	refs := strings.Fields(m[2] + m[4])

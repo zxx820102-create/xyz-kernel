@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -83,13 +81,11 @@ func keepSentence(dir string, key [32]byte, id, text string, replaces []string, 
 	if err != nil {
 		return "", err
 	}
-	replaces, err = resolveReplaced(snap, replaces)
-	if err != nil {
+	if replaces, err = resolveIDs(snap, replaces); err != nil {
 		return "", errKeptGone // an entry it replaces was forgotten a moment ago
 	}
 	note := datedNote(text, now.In(searchLoc).Format(time.DateOnly), replaces)
-	sum := sha256.Sum256([]byte(note))
-	row := makeRecord("text", hex.EncodeToString(sum[:]), "kept", "note", note)
+	row := keptRecord(note)
 	if _, err := ingestRecords(dir, key, []record{row}, maxRecords, true); err != nil {
 		return "", err
 	}

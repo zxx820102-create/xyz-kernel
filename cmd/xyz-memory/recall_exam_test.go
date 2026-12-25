@@ -10,6 +10,7 @@ import (
 )
 
 type examItem struct {
+	ID       string `json:"id"`
 	Kind     string `json:"kind"` // "unrelated": the later sentence changes nothing, the earlier one is still the answer
 	Old      string `json:"old"`
 	OldDate  string `json:"old_date"`
@@ -98,5 +99,75 @@ func TestRecallExam(t *testing.T) {
 				t.Errorf("%s, %s: found %d and %d, floors are %d and %d", exam.file, name, changed, settled, exam.changed[arm], exam.settled[arm])
 			}
 		}
+	}
+}
+
+// The same hard set when every change was caught as it happened: a sentence
+// written by an AI (changed_mind_kept.jsonl, made up like the rest), kept and
+// tied to the entry it replaces. Words alone find 5 of 25 (above). It measures
+// the path, not how often a real person or AI remembers to use it.
+func TestRecallExamWhenChangesWereKept(t *testing.T) {
+	items, rows := loadExam(t, "changed_mind_hard.jsonl")
+	f, err := os.Open(filepath.Join("testdata", "changed_mind_kept.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	kept := map[string]string{}
+	for sc := bufio.NewScanner(f); sc.Scan(); {
+		var k struct{ ID, Kept string }
+		if err := json.Unmarshal(sc.Bytes(), &k); err != nil {
+			t.Fatal(err)
+		}
+		kept[k.ID] = k.Kept
+	}
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{5}
+	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 1000); err != nil {
+		t.Fatal(err)
+	}
+	now := map[string]string{} // old text -> id of what counts now
+	for i, it := range items {
+		if it.Kind == "unrelated" {
+			continue
+		}
+		id, err := keepSentence(dir, key, "", kept[it.ID], []string{rows[2*i]["id"]}, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+		if err != nil {
+			t.Fatal(it.ID, err)
+		}
+		now[it.Old] = id
+	}
+	snap, err := defaultVaultCache.snapshot(dir, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found, stale, settled, wrong int
+	for _, it := range items {
+		var ids []string
+		for _, m := range snap.search(it.Synonyms, "", mcpSearchMaxPerCall).Matches {
+			ids = append(ids, m.ID)
+		}
+		hasNow := false
+		for _, id := range snap.withCurrent(ids, mcpSearchMaxPerCall) {
+			hasNow = hasNow || id == now[it.Old]
+			if snap.byID[id]["text"] != it.Old {
+				continue
+			}
+			marked := snap.current(id) != id
+			switch {
+			case it.Kind == "unrelated" && marked:
+				wrong++
+			case it.Kind == "unrelated":
+				settled++
+			case !marked || !hasNow: // the old one unmarked, or shown before what counts now
+				stale++
+			}
+		}
+		if hasNow {
+			found++
+		}
+	}
+	t.Logf("changes kept: what counts now %d of 25, outdated one taken as valid %d; unchanged fact %d of 15, wrongly marked %d", found, stale, settled, wrong)
+	if found < 25 || stale > 0 || settled < 13 || wrong > 0 {
+		t.Error("below the floor")
 	}
 }

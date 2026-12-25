@@ -207,7 +207,7 @@ python3 -I -S scripts/memory/memory_import.py --source chatgpt /path/to/export.z
 
 ## 接进你在用的 AI
 
-- **支持 MCP（stdio）的本地 AI 客户端**（例如 Claude Desktop、Cursor；Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等按同样方式配置，我们没有逐个测过）：`xyz-memory` 内置 MCP 服务，填一段配置就能让 AI 搜索你的加密 `.xyze` 卷。AI 改不了库：你改主意时，它可以拟一句话递到记忆室，你点「存下」才算；以后搜到旧的那条，会先看到现在算数的。记忆室里看得到 AI 今天查过几次，也能一键暂停。数据存在本机；AI 读到的内容会发给那家 AI 服务（接 Claude Desktop、Cursor 这类云端模型时，就是发给那家公司，按它的规则保存）。导出里记了时间的，会告诉 AI 是什么时候写下的；没记的只说什么时候存进来，那个时间分不出两句话谁新谁旧。搜索按字词匹配，所以工具说明会请 AI 一次多递几种说法，搜到 0 条也别当成「没说过」；照不照做看那家 AI。每次搜索至少 2 个字、最多回 10 条；一次连接最多读到 100 条不同的记忆，要看更多请你本人打开本机 Studio。即使设了 `XYZ_MCP_ALLOW_FORGET=1`，AI 也删不了，只能把 `forget` 命令交给你自己运行；这个交接工具要同时设了 `XYZ_MCP_AUDIT_LOG` 才会出现（Studio 生成的配置已带），每次调用都会留一行审计（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
+- **支持 MCP（stdio）的本地 AI 客户端**（例如 Claude Desktop、Cursor；Antigravity、Codex、Windsurf、Zed、Cline、Roo Code、OpenCode 等按同样方式配置，我们没有逐个测过）：`xyz-memory` 内置 MCP 服务，填一段配置就能让 AI 搜索你的加密 `.xyze` 卷。AI 经这个接口改不了库：你改主意时，它可以拟一句话递到记忆室，你点「存下」才算；以后搜到旧的那条，会先看到现在算数的。用记忆室给的配置接上，就看得到 AI 今天来查过几次，也能一键暂停。能在你电脑上运行命令的 AI（比如 Claude Code）不经这个接口也能写，它要运行命令时请看一眼再点同意。数据存在本机；AI 读到的内容会发给那家 AI 服务（接 Claude Desktop、Cursor 这类云端模型时，就是发给那家公司，按它的规则保存）。导出里记了时间的，会告诉 AI 是什么时候写下的；没记的只说什么时候存进来，那个时间分不出两句话谁新谁旧。搜索按字词匹配，所以工具说明会请 AI 一次多递几种说法，搜到 0 条也别当成「没说过」；照不照做看那家 AI。每次搜索至少 2 个字、最多回 10 条；一次连接最多读到 100 条不同的记忆，要看更多请你本人打开本机 Studio。即使设了 `XYZ_MCP_ALLOW_FORGET=1`，AI 也删不了，只能把 `forget` 命令交给你自己运行；这个交接工具要同时设了 `XYZ_MCP_AUDIT_LOG` 才会出现（Studio 生成的配置已带），每次调用都会留一行审计（无参数 `["mcp"]` 自动复用 `start` 默认密钥与库目录，也可显式传 `--key` 与 `--dir`）：
 ```json
 {
   "mcpServers": {

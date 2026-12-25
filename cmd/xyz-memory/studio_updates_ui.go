@@ -25,8 +25,8 @@ const studioScriptUpdates = `const UPDATES = {
     label: '要记下的这一句', fail: '没存成：',
     change: '改主意了', start: s => '原来：' + s + '。现在：', unfinished: '请把现在的说法写完，再点「存下」。',
     later: '后来改了，现在算数的是：', now: '现在算数',
-    aiToday: (n, t) => 'AI 今天从这里查到过 ' + n + ' 次' + (t ? '，最近一次来是 ' + t : '') + '。只记次数，不记内容。',
-    aiPaused: '已暂停：AI 现在读不到这里，也不能递话过来。', aiUnusable: 'AI 来访的记录读不出来，不知道查过几次。',
+    aiToday: (n, t) => (t ? 'AI 今天来查过 ' + n + ' 次，最近一次来是 ' + t + '。只记次数，不记内容。' : '还没有 AI 来过的记录。只有用「连接我的 AI」里的配置接上的，才会记在这里。'),
+    aiPaused: '已暂停：AI 读不到这里，也不能递话过来。如果某个 AI 接的是旧版程序（v1.0.0-alpha.6 或更早），它不认这个开关，要去那个 AI 的设置里关掉。', aiUnusable: 'AI 来访的记录读不出来，不知道查过几次。',
     aiPause: '暂停 AI 读取', aiResume: '恢复 AI 读取', aiFail: '没改成：',
     retold: s => ' 还有一条改主意的话里也写着它：「' + s + '」。想一起忘掉，搜到它再点「忘记」。'
   },
@@ -40,14 +40,15 @@ const studioScriptUpdates = `const UPDATES = {
     label: 'The sentence to keep', fail: 'Not saved: ',
     change: 'I changed my mind', start: s => 'Before: ' + s + '. Now: ', unfinished: 'Please finish what it is now, then press Keep.',
     later: 'Changed later. What counts now: ', now: 'counts now',
-    aiToday: (n, t) => 'AI found something here ' + n + (n === 1 ? ' time' : ' times') + ' today' + (t ? '; its last visit was ' + t : '') + '. Only the count is kept, never the content.',
-    aiPaused: 'Paused: no AI can read here or hand anything over now.', aiUnusable: 'The record of AI visits cannot be read, so the count is unknown.',
+    aiToday: (n, t) => (t ? 'An AI searched here ' + n + (n === 1 ? ' time' : ' times') + ' today; the last visit was ' + t + '. Only the count is kept, never the content.' : 'No AI visit on record. Only AIs connected with the config under "Connect my AI" are recorded here.'),
+    aiPaused: 'Paused: no AI can read here or hand anything over. An AI connected to an older program (v1.0.0-alpha.6 or earlier) does not know this switch; turn it off in that AI\'s settings.', aiUnusable: 'The record of AI visits cannot be read, so the count is unknown.',
     aiPause: 'Pause AI access', aiResume: 'Let AI read again', aiFail: 'Not changed: ',
     retold: s => ' A later change still mentions it: "' + s + '". To forget that too, find it and press Forget.'
   }
 };
 const U = () => UPDATES[lang];
 let waiting = [], waitingShown = '';
+const drafts = new Map(); // what the person has typed or ticked and not decided yet, by proposal or entry id
 
 function button(cls, text, onclick) {
   const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.onclick = onclick;
@@ -56,24 +57,36 @@ function button(cls, text, onclick) {
 function line(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
 function sayWaiting(text) { $('waitingMsg').hidden = !text; $('waitingMsg').textContent = text; }
 
-async function decide(body, done) {
-  if (body.action === 'save' && !betaAck) { sayWaiting(T().betaFirst); $('betaAckBtn').focus(); return; }
+// decide sends the person's decision; say puts a refusal next to the form it is about.
+async function decide(body, draft, done, say) {
+  if (body.action === 'save' && !betaAck) { say(T().betaFirst); $('betaAckBtn').focus(); return; }
   let r;
   try { r = await fetch('/api/proposals', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) }); }
-  catch (e) { sayWaiting(U().fail + e.message); return; }
-  if (!r.ok) { sayWaiting(U().fail + await r.text()); if (r.status === 409) loadWaiting(); return; }
+  catch (e) { say(U().fail + e.message); return; }
+  if (!r.ok) { say(U().fail + await r.text()); if (r.status === 409) loadWaiting(); return; }
+  drafts.delete(draft);
   sayWaiting(done);
   await loadWaiting();
-  doSearch();
+  await doSearch();
+  $('waitingMsg').scrollIntoView({ block: 'center' });
+  // The button that had the focus is gone: go on with the next sentence, or with the search.
+  ($('waitingList').querySelector('textarea') || $('q')).focus({ preventScroll: true });
 }
 
-// One sentence to keep: what it was, what it is now, and the two buttons.
-function sentenceForm(text, onKeep, noText, onNo) {
+// One sentence to keep and the two buttons. The words live in draft, so drawing
+// the page again never loses them; the box grows, so no part of a long sentence
+// is kept unseen.
+function sentenceForm(draft, onKeep, noText, onNo) {
   const box = document.createElement('div');
-  const area = document.createElement('textarea'); area.value = text; area.setAttribute('aria-label', U().label);
+  const area = document.createElement('textarea'); area.value = draft.text; area.setAttribute('aria-label', U().label);
+  const grow = () => { area.style.height = 'auto'; area.style.height = (area.scrollHeight + 4) + 'px'; };
+  area.oninput = () => { draft.text = area.value; grow(); };
+  const note = line('msg', ''); note.setAttribute('role', 'status');
+  const say = s => { note.textContent = s; };
   const row = document.createElement('div'); row.className = 'row';
-  row.append(button('primary', U().keep, () => onKeep(area.value)), button('soft', noText, onNo));
-  box.append(area, row);
+  row.append(button('primary', U().keep, () => onKeep(area.value, say)), button('soft', noText, () => onNo(say)));
+  box.append(area, row, note);
+  requestAnimationFrame(grow);
   return { box, area };
 }
 
@@ -87,10 +100,11 @@ function renderWaiting(force) {
   $('waitingList').replaceChildren(...waiting.map(p => {
     const el = document.createElement('div'); el.className = 'item';
     const body = document.createElement('div'); body.className = 'item-body';
-    const ticked = new Set(p.replaces.map(m => m.id));
-    const form = sentenceForm(p.text,
-      text => decide({ action: 'save', id: p.id, text, replaces: [...ticked] }, ticked.size ? U().kept : U().keptNew),
-      U().no, () => decide({ action: 'drop', id: p.id }, U().dropped));
+    if (!drafts.has(p.id)) drafts.set(p.id, { text: p.text, ticked: new Set(p.replaces.map(m => m.id)) });
+    const draft = drafts.get(p.id), ticked = draft.ticked;
+    const form = sentenceForm(draft,
+      (text, say) => decide({ action: 'save', id: p.id, text, replaces: [...ticked] }, p.id, ticked.size ? U().kept : U().keptNew, say),
+      U().no, say => decide({ action: 'drop', id: p.id }, p.id, U().dropped, say));
     const old = p.replaces.length ? p.replaces : p.maybe || [];
     if (old.length) form.area.after(line('sub', p.replaces.length ? U().was : U().maybe), ...old.map(m => tickOld(m, ticked)));
     body.append(form.box); el.append(body);
@@ -120,7 +134,7 @@ async function loadWaiting() {
 
 let ai = {};
 function renderAI() {
-  $('aiTip').hidden = !(ai.paused || ai.last || ai.unusable); // nobody came yet: nothing to say
+  $('aiTip').hidden = ai.paused === undefined; // always there once known: an AI connected by hand leaves no record
   const when = ai.last ? new Date(ai.last).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   $('tAI').textContent = ai.paused ? U().aiPaused : ai.unusable ? U().aiUnusable : U().aiToday(ai.today, when);
   $('aiPauseBtn').textContent = ai.paused ? U().aiResume : U().aiPause;
@@ -142,17 +156,21 @@ function markUpdate(m, el, body, meta) {
     return;
   }
   if (m.replaces) { const b = document.createElement('span'); b.className = 'badge now'; b.textContent = U().now; meta.prepend(b); }
+  const key = 'change ' + m.id;
+  const show = focus => {
+    const draft = drafts.get(key);
+    const form = sentenceForm(draft,
+      (text, say) => text.trim() === draft.start.trim() ? say(U().unfinished) : decide({ action: 'save', text, replaces: [m.id] }, key, U().kept, say),
+      U().cancel, () => { drafts.delete(key); form.box.remove(); open.hidden = false; open.focus(); });
+    body.append(form.box); open.hidden = true;
+    if (focus) { form.area.focus(); form.area.setSelectionRange(draft.text.length, draft.text.length); }
+  };
   const open = button('soft around', U().change, () => {
     const start = U().start(brief(withoutDate(m.text)).replace(/[。.]$/, ''));
-    const form = sentenceForm(start,
-      text => text.trim() === start.trim() ? sayUnder(U().unfinished) : decide({ action: 'save', text, replaces: [m.id] }, U().kept),
-      U().cancel, () => { form.box.remove(); open.hidden = false; });
-    const note = line('msg', '');
-    const sayUnder = s => { note.textContent = s; };
-    form.box.append(note); body.append(form.box);
-    open.hidden = true; form.area.focus(); form.area.setSelectionRange(start.length, start.length);
+    drafts.set(key, { text: start, start }); show(true);
   });
   meta.append(open);
+  if (drafts.has(key)) show(false);
 }
 window.addEventListener('focus', () => { loadWaiting(); askAI(); });
 

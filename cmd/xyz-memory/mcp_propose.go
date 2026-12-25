@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -55,7 +56,7 @@ func handleMCPPropose(sess *mcpSession, dir string, key [32]byte, id any, raw js
 		return mcpErrorResp(id, mcpErrInvalidParams, "invalid params")
 	}
 	// One line: a sentence cannot bring its own "replaces" line along.
-	text := strings.Join(strings.Fields(mcpOneEntry.Replace(termSafe(call.Arguments.Sentence, false))), " ")
+	text := strings.Join(strings.Fields(mcpOneEntry.Replace(seenByAll(call.Arguments.Sentence))), " ")
 	if n := utf8.RuneCountInString(text); n < 4 || n > maxProposalLen || updateLine.MatchString(text) {
 		return mcpToolRefusal(id, mcpProposeEmpty)
 	}
@@ -66,11 +67,11 @@ func handleMCPPropose(sess *mcpSession, dir string, key [32]byte, id any, raw js
 	if err != nil {
 		return mcpErrorResp(id, mcpErrServer, err.Error())
 	}
-	replaces, err := resolveReplaced(snap, call.Arguments.Replaces)
+	replaces, err := resolveIDs(snap, call.Arguments.Replaces)
 	if err != nil || len(call.Arguments.Replaces) > maxProposalRefs {
 		return mcpToolRefusal(id, mcpProposeRefs)
 	}
-	waiting, err := addProposal(dir, key, text, replaces)
+	waiting, err := addProposal(dir, key, text, snap.withWhatCountsNow(replaces))
 	if errors.Is(err, errProposalFull) {
 		return mcpToolRefusal(id, mcpProposeFull)
 	}
@@ -81,9 +82,8 @@ func handleMCPPropose(sess *mcpSession, dir string, key [32]byte, id any, raw js
 	return mcpResponse{JSONRPC: "2.0", ID: id, Result: map[string]any{"content": []map[string]string{{"type": "text", "text": fmt.Sprintf(mcpProposeWaiting, waiting, text)}}}}
 }
 
-// resolveReplaced turns the ids an AI or the page names into full record IDs.
-// The entry that counts now is replaced too, or it would go on counting.
-func resolveReplaced(snap *vaultSnapshot, refs []string) ([]string, error) {
+// resolveIDs turns the ids an AI or the page names into full record IDs.
+func resolveIDs(snap *vaultSnapshot, refs []string) ([]string, error) {
 	out := []string{}
 	for _, ref := range refs {
 		if len(normalizeIDRef(ref)) < shortIDLen {
@@ -93,11 +93,34 @@ func resolveReplaced(snap *vaultSnapshot, refs []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, r := range []string{id, snap.current(id)} {
-			if !slices.Contains(out, r) {
-				out = append(out, r)
-			}
+		if !slices.Contains(out, id) {
+			out = append(out, id)
 		}
 	}
 	return out, nil
+}
+
+// withWhatCountsNow adds, for an entry that was replaced before, the one that
+// counts now: a proposal about the old one is about that too. The person sees
+// both ticked and may untick either.
+func (s *vaultSnapshot) withWhatCountsNow(ids []string) []string {
+	out := slices.Clone(ids)
+	for _, id := range ids {
+		if now := s.current(id); !slices.Contains(out, now) {
+			out = append(out, now)
+		}
+	}
+	return out
+}
+
+// seenByAll drops what a page does not show but a file would keep: control
+// characters, bidi overrides, and invisible or private characters. The two
+// joiners stay, emoji and some scripts need them.
+func seenByAll(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\u200d' && r != '\u200c' && unicode.In(r, unicode.Cf, unicode.Co, unicode.Cs) {
+			return -1
+		}
+		return r
+	}, termSafe(s, false))
 }

@@ -56,7 +56,7 @@ func handleStudioCapabilities(dir, token string) http.HandlerFunc {
 			Capabilities: localCapabilityFlags{
 				VaultStoredLocally:     true,
 				AIReadsSentToAIService: true,
-				ReadOnlyMCP:            true,
+				ReadOnlyMCP:            false, // it can leave a sentence waiting for the owner
 				ProposalsNeedOwner:     true,
 				MCPSearchMaxPerCall:    mcpSearchMaxPerCall,
 				MCPSessionMaxDistinct:  mcpSessionMaxDistinct,
