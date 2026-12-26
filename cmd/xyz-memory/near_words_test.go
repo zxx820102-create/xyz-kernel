@@ -66,8 +66,9 @@ func nearTexts(t *testing.T, texts []string, q string, edit func(*searchOpts)) (
 }
 
 func TestOtherWordsForTheSameThing(t *testing.T) {
-	old := nearGroups
-	defer func() { nearGroups = old }()
+	old, oldSenses := nearGroups, senses
+	defer func() { nearGroups, senses = old, oldSenses }()
+	senses = func() *wordSense { return nil } // the list alone, as when the vectors cannot be read
 	nearGroups = func() []nearGroup {
 		return []nearGroup{{[]string{"饮品", "喝的", "茶"}, []string{"咖啡", "可乐", "coffee"}}, {[]string{"牙医", "看牙"}, []string{"智齿"}}}
 	}
@@ -106,8 +107,9 @@ func TestOtherWordsForTheSameThing(t *testing.T) {
 
 // A replaced entry found this way shows what counts now before it.
 func TestOtherWordsShowWhatCountsNow(t *testing.T) {
-	old := nearGroups
-	defer func() { nearGroups = old }()
+	old, oldSenses := nearGroups, senses
+	defer func() { nearGroups, senses = old, oldSenses }()
+	senses = func() *wordSense { return nil } // the list alone, as when the vectors cannot be read
 	nearGroups = func() []nearGroup { return []nearGroup{{[]string{"假期", "国庆"}, nil}} }
 	dir, key, was, now := holidayVault(t)
 	res, err := searchVaultContext(dir, key, searchOpts{Query: "假期", ForPage: true})

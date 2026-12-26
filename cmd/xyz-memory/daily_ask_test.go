@@ -233,6 +233,7 @@ func TestDailyQuestionOnThePage(t *testing.T) {
 		"if (nudgeOff === todayIs() || !total",                                   // a page left open asks again tomorrow
 		"before.filter(p => !waiting.some(w => w.id === p.id)).forEach(rescue);", // decided on another page
 		"if (!asked()) $('note').value = T().sampleText;",
+		"$('note').value = asked() ? $('note').value.trimEnd() + '\\n' + d.text : d.text;", // rescued words never push out others
 	} {
 		if !strings.Contains(studioScript, s) {
 			t.Errorf("missing %q", s)

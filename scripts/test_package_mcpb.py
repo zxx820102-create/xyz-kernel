@@ -122,6 +122,7 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(self.dist / bundle) as zf:
                 data = json.loads(zf.read("manifest.json"))
                 self.assertIn(data["server"]["entry_point"], zf.namelist())
+                self.assertIn(b"ConceptNet Numberbatch", zf.read("NOTICE.txt"))
                 self.assertEqual(data["version"], "1.0.0-alpha.7")
 
     def test_refuses_missing_program_or_bad_version(self):

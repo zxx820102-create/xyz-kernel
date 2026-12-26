@@ -55,6 +55,7 @@ type vaultSnapshot struct {
 	twinOf  map[string]string
 	twins   map[string]record
 	firstOf map[messageKey]string
+	sense   *senseCache // what each sentence is about, worked out when first needed
 }
 
 type vaultCache struct {
@@ -157,6 +158,9 @@ func (c *vaultCache) snapshot(dir string, key [32]byte) (*vaultSnapshot, error) 
 		return nil, err
 	}
 	snap.receiptErr = ferr != nil
+	if snap.sense = new(senseCache); ent != nil && ent.snap != nil {
+		snap.sense = ent.snap.sense
+	}
 	c.entries[ck] = &cachedVaultEntry{vols: nextVols, receipts: stamp, snap: snap}
 	return snap, nil
 }

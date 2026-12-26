@@ -1,2 +1,20 @@
 XYZ (xyz-kernel)
 Copyright 2026 XYZ Contributors
+
+cmd/xyz-memory/word_vectors.bin is not under the Apache License. It is adapted
+from ConceptNet Numberbatch 19.08 and licensed under CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/):
+
+  This data contains semantic vectors from ConceptNet Numberbatch, by
+  Luminoso Technologies, Inc. You may redistribute or modify the data under
+  the terms of the CC-By-SA 4.0 license.
+
+  Robyn Speer, Joshua Chin, and Catherine Havasi (2017). "ConceptNet 5.5: An
+  Open Multilingual Graph of General Knowledge." In proceedings of AAAI 2017.
+
+Changes made: Chinese words only, traditional characters turned into simplified
+ones, 28,500 words chosen by how common they are, 96 directions kept of 300 and
+rounded to shared pieces, 26,000 rarer words replaced by the nearest of these
+(scripts/build_word_vectors.py). The word counts and kinds of words come
+from jieba (MIT License, Copyright 2013 Sun Junyi), the table of characters from
+OpenCC (Apache License 2.0, BYVoid and contributors).

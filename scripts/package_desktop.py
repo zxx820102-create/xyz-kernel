@@ -124,6 +124,11 @@ to open your private local memory studio in your browser.
 """
 
 
+def notice() -> bytes:
+    """Whose work is inside the program; it has to travel with every copy."""
+    return (Path(__file__).resolve().parents[1] / "NOTICE").read_bytes()
+
+
 def write_zip_entry(zf: zipfile.ZipFile, arcname: str, data: bytes, mode: int) -> None:
     info = zipfile.ZipInfo(arcname, date_time=FIXED_ZIP_TIME)
     info.compress_type = zipfile.ZIP_DEFLATED
@@ -143,6 +148,7 @@ def build_macos_bundle(dist: Path, arch: str) -> Path | None:
         write_zip_entry(zf, "XYZ.app/Contents/MacOS/xyz-memory", src.read_bytes(), 0o755)
         write_zip_entry(zf, "Start-XYZ.command", MAC_COMMAND.encode("utf-8"), 0o755)
         write_zip_entry(zf, "README-OPEN.txt", MAC_README.encode("utf-8"), 0o644)
+        write_zip_entry(zf, "NOTICE.txt", notice(), 0o644)
     return out
 
 
@@ -155,6 +161,7 @@ def build_windows_bundle(dist: Path, arch: str) -> Path | None:
         write_zip_entry(zf, "XYZ/xyz.exe", src.read_bytes(), 0o755)
         write_zip_entry(zf, "XYZ/Start-XYZ.bat", WIN_BAT.encode("utf-8"), 0o644)
         write_zip_entry(zf, "XYZ/README-OPEN.txt", WIN_README.encode("utf-8"), 0o644)
+        write_zip_entry(zf, "XYZ/NOTICE.txt", notice(), 0o644)
     return out
 
 
@@ -168,6 +175,7 @@ def build_linux_bundle(dist: Path, arch: str) -> Path | None:
         write_zip_entry(zf, "XYZ/Start-XYZ.sh", LINUX_LAUNCH.encode("utf-8"), 0o755)
         write_zip_entry(zf, "XYZ/XYZ.desktop", LINUX_DESKTOP.encode("utf-8"), 0o644)
         write_zip_entry(zf, "XYZ/README-OPEN.txt", LINUX_README.encode("utf-8"), 0o644)
+        write_zip_entry(zf, "XYZ/NOTICE.txt", notice(), 0o644)
     return out
 
 

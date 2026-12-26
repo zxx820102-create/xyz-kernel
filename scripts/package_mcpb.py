@@ -17,7 +17,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from package_desktop import write_zip_entry  # noqa: E402
+from package_desktop import notice, write_zip_entry  # noqa: E402
 
 REPO = "https://github.com/zxx820102-create/xyz-kernel"
 SEMVER = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
@@ -131,6 +131,7 @@ def manifest(version: str, server: dict, platforms: list[str]) -> bytes:
 def write_bundle(out: Path, manifest_json: bytes, binaries: list[Path], launcher: bool) -> Path:
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         write_zip_entry(zf, "manifest.json", manifest_json, 0o644)
+        write_zip_entry(zf, "NOTICE.txt", notice(), 0o644)
         if launcher:
             write_zip_entry(zf, "server/launch.sh", LAUNCH.encode("utf-8"), 0o755)
         for src in binaries:

@@ -13,3 +13,6 @@
 *.zip binary
 *.pdf binary
 *.wasm binary
+
+# Computed data, embedded in the program.
+*.bin binary

@@ -49,6 +49,8 @@ type vaultSearchResult struct {
 	Matches  []vaultSearchItem `json:"matches"`
 	Matched  int               `json:"matched,omitempty"`  // matches before the limit cut
 	Near     []vaultSearchItem `json:"near,omitempty"`     // none of the words asked for, but others for the same thing
+	Mixed    bool              `json:"mixed,omitempty"`    // Matches holds both kinds in turn: the question met little by its words alone
+	Sure     bool              `json:"sure,omitempty"`     // the best match holds every word asked for
 	Undated  int               `json:"undated,omitempty"`  // matches left out of a date window: volume has no time
 	Repeated int               `json:"repeated,omitempty"` // entries that repeat a shown one, see twins.go
 	// Old volumes holding forgotten records (never shown), and whether the

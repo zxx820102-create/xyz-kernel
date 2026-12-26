@@ -85,9 +85,9 @@ async function doSearch() {
 // The line above the entries: what they are. Below it only what needs saying.
 function renderHead(d, q) {
   const n = (d.matches || []).length, picked = activeSrc || $('dateFrom').value || $('dateTo').value;
-  $('listHead').textContent = aroundId ? T().aroundNote : q ? (d.matched ? T().hits(d.matched) : d.near ? T().otherWords : picked ? T().noneHere : sentence(q) ? T().newToMe : T().empty) : picked ? T().hits(d.matched || 0) : T().recent;
+  $('listHead').textContent = aroundId ? T().aroundNote : q ? (d.mixed ? T().mixed : d.matched ? T().hits(d.matched) : d.near ? T().otherWords : picked ? T().noneHere : sentence(q) ? T().newToMe : T().empty) : picked ? T().hits(d.matched || 0) : T().recent;
   const notes = [];
-  if (q && !aroundId && d.matched > n) notes.push(T().shown(n, d.matched));
+  if (q && !aroundId && !d.mixed && d.matched > n) notes.push(T().shown(n, d.matched));
   if (d.undated) notes.push(T().undated(d.undated));
   if (d.repeated && !q) notes.push(T().repeated(d.repeated));
   if (d.receipts_unreadable) notes.push(T().receiptsUnreadable);
@@ -113,8 +113,14 @@ function renderList(d, q) {
   const all = d.matches || [], browsing = !q && !aroundId && !activeSrc && !$('dateFrom').value && !$('dateTo').value;
   passages.clear(); lastMatched = d.matched || 0;
   $('list').replaceChildren(...(browsing && !listAll ? all.slice(0, FEW) : all).map(m => entry(m, q)));
-  if (d.near && all.length) $('list').append(line('nearHead', T().alsoOther));
-  $('list').append(...(d.near || []).map(m => entry(m, q)));
+  // Said in other words: behind a line once the words themselves were found, else in sight.
+  if (d.near && d.sure) {
+    const fold = document.createElement('details'), head = document.createElement('summary'); fold.className = 'fold';
+    head.textContent = T().alsoOther; fold.append(head, ...d.near.map(m => entry(m, q))); $('list').append(fold);
+  } else if (d.near) {
+    if (all.length) $('list').append(line('nearHead', T().alsoOther));
+    $('list').append(...d.near.map(m => entry(m, q)));
+  }
   $('olderBtn').hidden = !browsing || listAll || all.length <= FEW;
   if (browsing && listAll && d.matched > all.length) $('searchNote').textContent = T().older(all.length);
 }

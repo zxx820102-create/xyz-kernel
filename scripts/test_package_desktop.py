@@ -38,6 +38,7 @@ class DesktopPackagingTests(unittest.TestCase):
 
             # Verify macOS XYZ.app bundle layout, Info.plist XML, Start-XYZ.command, and 0755 exec bits.
             with zipfile.ZipFile(dist / "XYZ-macOS-arm64.zip") as zf:
+                self.assertIn(b"ConceptNet Numberbatch", zf.read("NOTICE.txt"))
                 names = set(zf.namelist())
                 self.assertEqual(
                     names,
@@ -47,6 +48,7 @@ class DesktopPackagingTests(unittest.TestCase):
                         "XYZ.app/Contents/MacOS/xyz-memory",
                         "Start-XYZ.command",
                         "README-OPEN.txt",
+                        "NOTICE.txt",
                     },
                 )
                 ET.fromstring(zf.read("XYZ.app/Contents/Info.plist"))
@@ -64,7 +66,7 @@ class DesktopPackagingTests(unittest.TestCase):
             with zipfile.ZipFile(dist / "XYZ-Windows-amd64.zip") as zf:
                 self.assertEqual(
                     set(zf.namelist()),
-                    {"XYZ/xyz.exe", "XYZ/Start-XYZ.bat", "XYZ/README-OPEN.txt"},
+                    {"XYZ/xyz.exe", "XYZ/Start-XYZ.bat", "XYZ/README-OPEN.txt", "XYZ/NOTICE.txt"},
                 )
                 bat = zf.read("XYZ/Start-XYZ.bat")
                 self.assertIn(b"\r\n", bat)
@@ -76,7 +78,7 @@ class DesktopPackagingTests(unittest.TestCase):
             with zipfile.ZipFile(dist / "XYZ-Linux-amd64.zip") as zf:
                 self.assertEqual(
                     set(zf.namelist()),
-                    {"XYZ/xyz", "XYZ/Start-XYZ.sh", "XYZ/XYZ.desktop", "XYZ/README-OPEN.txt"},
+                    {"XYZ/xyz", "XYZ/Start-XYZ.sh", "XYZ/XYZ.desktop", "XYZ/README-OPEN.txt", "XYZ/NOTICE.txt"},
                 )
                 for exe in ("XYZ/xyz", "XYZ/Start-XYZ.sh"):
                     mode = stat.S_IMODE(zf.getinfo(exe).external_attr >> 16)

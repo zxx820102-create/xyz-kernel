@@ -237,8 +237,8 @@ func (o searchOpts) rankedResult(snap *vaultSnapshot, res vaultSearchResult) vau
 	for _, id := range ids {
 		res.Matches = append(res.Matches, o.item(snap, id, o.Query))
 	}
-	if o.ForPage && q != "" && len(ids) < nearWhen {
-		res.Near = o.nearItems(snap, ids)
+	if o.ForPage && q != "" {
+		o.addNear(snap, &res, ids, q, qToks)
 	}
 	return res
 }

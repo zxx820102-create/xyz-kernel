@@ -138,8 +138,8 @@ const brief160 = s => { s = String(s || '').trim(); return s.length > 160 ? s.sl
 // Decided on another page while words were being changed here: the words move to the box.
 function rescue(p) {
   const d = drafts.get(p.id); drafts.delete(p.id);
-  if (!d || d.text.trim() === p.text.trim() || asked()) return;
-  $('note').value = d.text; growBox(); $('msg').textContent = U().elsewhere;
+  if (!d || d.text.trim() === p.text.trim()) return;
+  $('note').value = asked() ? $('note').value.trimEnd() + '\n' + d.text : d.text; growBox(); $('msg').textContent = U().elsewhere;
 }
 async function loadWaiting() {
   try {
