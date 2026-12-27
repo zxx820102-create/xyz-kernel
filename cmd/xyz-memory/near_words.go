@@ -24,7 +24,7 @@ const (
 	nearWhen = 10   // with this many matches there is enough to look at
 	nearAsk  = 8    // characters from which on it is a question, not a word to look for
 	nearSure = 0.99 // from here on the best match holds every word asked for
-	nearAll  = 50   // entries of a list that holds both kinds
+	nearAll  = 10   // entries of a list that holds both kinds
 	fuseFrom = 5    // the smaller, the more a first place counts
 	nearHalf = 0.5  // a best match that holds less than this of a question was met by chance
 )
@@ -146,7 +146,7 @@ func (o searchOpts) addNear(snap *vaultSnapshot, res *vaultSearchResult, ids []s
 	}
 	listed, alike, by := o.otherWords(snap, skip)
 	if !chance {
-		for _, id := range snap.withCurrent(cut(fuse(listed, alike), nearMost), nearMost+2) {
+		for _, id := range o.withCurrent(snap, cut(fuse(listed, alike), nearMost), nearMost+2) {
 			if !slices.Contains(ids, id) {
 				res.Near = append(res.Near, o.nearItem(snap, id, by[id]))
 			}
@@ -161,7 +161,7 @@ func (o searchOpts) addNear(snap *vaultSnapshot, res *vaultSearchResult, ids []s
 		item[m.ID] = m
 	}
 	res.Matches, res.Mixed = nil, true
-	for _, id := range snap.withCurrent(cut(fuse(ids, listed, alike), nearAll), nearAll) {
+	for _, id := range o.withCurrent(snap, cut(fuse(ids, listed, alike), nearAll), nearAll) {
 		m, ok := item[id]
 		if !ok {
 			m = o.nearItem(snap, id, by[id])
@@ -185,6 +185,15 @@ func fuse(lists ...[]string) (out []string) {
 	}
 	slices.SortStableFunc(out, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
 	return out
+}
+
+// withCurrent: a source or dates the person picked stay exactly that; the entry
+// itself says what replaced it.
+func (o searchOpts) withCurrent(snap *vaultSnapshot, ids []string, limit int) []string {
+	if strings.TrimSpace(o.Source) != "" || o.windowed() {
+		return cut(ids, limit)
+	}
+	return snap.withCurrent(ids, limit)
 }
 
 func cut(ids []string, n int) []string { return ids[:min(len(ids), n)] }

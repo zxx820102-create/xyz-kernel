@@ -112,14 +112,14 @@ const FEW = 8; // entries shown when nothing was asked for
 function renderList(d, q) {
   const all = d.matches || [], browsing = !q && !aroundId && !activeSrc && !$('dateFrom').value && !$('dateTo').value;
   passages.clear(); lastMatched = d.matched || 0;
-  $('list').replaceChildren(...(browsing && !listAll ? all.slice(0, FEW) : all).map(m => entry(m, q)));
+  $('list').replaceChildren(...(browsing && !listAll ? all.slice(0, FEW) : all).map((m, i) => entry(m, q, i)));
   // Said in other words: behind a line once the words themselves were found, else in sight.
   if (d.near && d.sure) {
     const fold = document.createElement('details'), head = document.createElement('summary'); fold.className = 'fold';
-    head.textContent = T().alsoOther; fold.append(head, ...d.near.map(m => entry(m, q))); $('list').append(fold);
+    head.textContent = T().alsoOther; fold.append(head, ...d.near.map((m, i) => entry(m, q, all.length + i))); $('list').append(fold);
   } else if (d.near) {
     if (all.length) $('list').append(line('nearHead', T().alsoOther));
-    $('list').append(...d.near.map(m => entry(m, q)));
+    $('list').append(...d.near.map((m, i) => entry(m, q, all.length + i)));
   }
   $('olderBtn').hidden = !browsing || listAll || all.length <= FEW;
   if (browsing && listAll && d.matched > all.length) $('searchNote').textContent = T().older(all.length);
@@ -141,7 +141,7 @@ function marked(text, spans) {
 
 // entry draws one memory: what was said, when and by whom. What can be done
 // with it opens on request, so a page of entries is not a page of buttons.
-function entry(m, q) {
+function entry(m, q, at) {
   if (m.snippet && q) passages.set(m.id, aroundHit(m.snippet));
   const el = document.createElement('div'); el.className = 'item';
   const body = document.createElement('div'); body.className = 'item-body';
@@ -181,7 +181,7 @@ function entry(m, q) {
     row.hidden = !row.hidden; acts.setAttribute('aria-expanded', String(!row.hidden));
   };
   body.append(txt, meta);
-  markUpdate(m, el, body, meta, row, q);
+  markUpdate(m, el, body, meta, row, at < 3 ? q : '');
   meta.append(acts);
   body.append(row); el.append(body);
   if (selected.has(m.id)) acts.onclick();

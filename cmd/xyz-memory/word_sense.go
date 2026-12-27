@@ -26,7 +26,8 @@ var wordVectorsFile []byte
 
 const (
 	senseMagic  = "XYZWV2\n"
-	senseClose  = 0.20 // below this a sentence has nothing to do with what is asked
+	senseClose  = 0.25 // below this a sentence has nothing to do with what is asked
+	middleFrom  = 30   // sentences
 	askedWords  = 40   // of a question; a page pasted into the box is not read to its end
 	senseMark   = 0.45 // from here on a word is shown as the reason
 	senseWord   = 4    // characters of the longest word
@@ -234,7 +235,7 @@ func (s *vaultSnapshot) aboutAll(sense *wordSense) *senseIndex {
 			}
 		}
 		for i := range x.middle {
-			x.middle[i] /= float64(max(x.count, 1))
+			x.middle[i] /= float64(x.count) + middleFrom // a few sentences have no middle worth speaking of
 		}
 		x.off = make([][]float64, len(x.entries))
 		for i, list := range x.entries {
@@ -260,7 +261,7 @@ type askedFor struct {
 	shift  float64
 	words  []uint16
 	weight []float64
-	close  []map[uint16]float64 // for each word, how near the words met so far are
+	close  [][]float32 // by word, 2 for not looked at yet: for each word, how near the words met so far are
 	all    float64
 }
 
@@ -289,7 +290,7 @@ func (x *senseIndex) ask(s *wordSense, q string) (*askedFor, bool) {
 		if utf8.RuneCountInString(s.words[w]) == 1 {
 			weight /= 2
 		}
-		a.words, a.weight, a.close = append(a.words, w), append(a.weight, weight), append(a.close, map[uint16]float64{})
+		a.words, a.weight, a.close = append(a.words, w), append(a.weight, weight), append(a.close, slices.Repeat([]float32{2}, len(s.words)))
 		a.all += weight
 	}
 	return a, a.all > 0
@@ -304,16 +305,16 @@ func (a *askedFor) near(one aboutOne, off float64) float64 {
 	}
 	met := 0.0
 	for i, w := range a.words {
-		best := 0.0
+		best, close := float32(0), a.close[i]
 		for _, o := range one.words {
-			c, ok := a.close[i][o]
-			if !ok {
-				c = a.sense.between(w, o)
-				a.close[i][o] = c
+			c := close[o]
+			if c == 2 {
+				c = float32(a.sense.between(w, o))
+				close[o] = c
 			}
 			best = max(best, c)
 		}
-		met += a.weight[i] * best
+		met += a.weight[i] * float64(best)
 	}
 	return (whole/off + met/a.all) / 2
 }

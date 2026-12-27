@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 // Two exams nobody had seen when the program was first held against them. One AI
@@ -16,13 +18,15 @@ import (
 // questions avoid every word that was said: by the words alone 45, 57 and 2 of
 // 120 are found. In asked_naturally.jsonl people ask as they would: 127, 133
 // and 134 of 150. Now that they have been seen they only guard against losing
-// ground: raise a floor when a number rises, never lower one.
+// ground: raise a floor when a number rises, never lower one. A whole question
+// gets a list of ten; with one of fifty it found 106 and 149, but nobody reads
+// that far.
 func TestOtherWordsExam(t *testing.T) {
 	type item struct{ ID, Said, Question, One, Short string }
 	type floor struct{ found, first3 int }
 	for file, floors := range map[string][3]floor{
-		"other_words.jsonl":     {{92, 89}, {110, 101}, {106, 79}},
-		"asked_naturally.jsonl": {{142, 141}, {148, 146}, {149, 144}},
+		"other_words.jsonl":     {{92, 89}, {110, 101}, {98, 80}},
+		"asked_naturally.jsonl": {{142, 141}, {148, 146}, {147, 144}},
 	} {
 		f, err := os.Open(filepath.Join("testdata", file))
 		if err != nil {
@@ -191,6 +195,46 @@ func TestSureOnlyWhenEveryWordIsThere(t *testing.T) {
 	for q, want := range map[string]bool{"假牙": true, "假牙 杯里": true, "假牙 清洗": false, "芫荽": false} {
 		if res, err := searchVaultContext(dir, key, searchOpts{Query: q, ForPage: true}); err != nil || res.Sure != want {
 			t.Errorf("%s: %v %v", q, res.Sure, err)
+		}
+	}
+}
+
+// A list that holds both kinds is short, and the dates the person picked hold
+// for what replaced an entry too.
+func TestMixedListIsShortAndKeepsToTheDates(t *testing.T) {
+	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{6}
+	var rows []record
+	for i, day := range []string{"2026-11-05", "2026-11-20", "2026-12-03"} {
+		at, err := time.Parse(time.DateOnly, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for j := range 12 {
+			s := []string{"芫荽现在能吃一点了", "要不要去爬山看天气", "外卖的袋子攒了一堆"}[j%3] + strings.Repeat("，又说了一遍", i*12+j)
+			rows = append(rows, withMeta(makeRecord("chatgpt", zeroSHA, s, "user", s), at, "", ""))
+		}
+	}
+	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 100); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := keepSentence(dir, key, "", "芫荽又不吃了", []string{rows[0]["id"]}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	o := searchOpts{Query: "点外卖的时候香菜要不要放", ForPage: true}
+	res, err := searchVaultContext(dir, key, o)
+	if err != nil || !res.Mixed || len(res.Matches) > nearAll {
+		t.Fatalf("mixed %v, %d entries, %v", res.Mixed, len(res.Matches), err)
+	}
+	o.From, o.To = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for _, q := range []string{o.Query, "香菜"} {
+		o.Query = q
+		if res, err = searchVaultContext(dir, key, o); err != nil || len(res.Matches)+len(res.Near) == 0 {
+			t.Fatalf("%s: %+v %v", q, res, err)
+		}
+		for _, m := range append(res.Matches, res.Near...) {
+			if !strings.HasPrefix(m.Time, "2026-11") {
+				t.Errorf("%s: %s is from %s", q, m.Text, m.Time)
+			}
 		}
 	}
 }

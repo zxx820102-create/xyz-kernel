@@ -37,7 +37,10 @@ func TestFirstPageStaysQuiet(t *testing.T) {
 		t.Error("the AI's sentences must be asked about one at a time")
 	}
 	// An entry shows its words; what can be done with it opens on request.
-	entry := studioScript[strings.Index(studioScript, "function entry(m, q) {"):strings.Index(studioScript, "function fillActs(")]
+	entry := studioScript[strings.Index(studioScript, "function entry(m, q, at) {"):strings.Index(studioScript, "function fillActs(")]
+	if !strings.Contains(entry, "at < 3 ? q : ''") {
+		t.Error("the offer to change one's mind stands beside every entry again")
+	}
 	if !strings.Contains(entry, "row.hidden = true;") || strings.Contains(entry, "forgetBtn") {
 		t.Error("every entry shows its buttons again")
 	}
