@@ -9,61 +9,65 @@ import (
 	"testing"
 )
 
-// The exam nobody had seen: one AI made up what 120 people said in passing and
-// how they would ask for it months later without using the same words; another,
-// seeing only the questions, typed what it would type. Both were kept from the
-// program and from each other, and it was opened once the program was done. By
-// the words alone: 45, 57 and 2 of 120; with near_words.txt: 68, 85 and 52.
-// Now that it has been seen it only guards against losing ground. The vectors
-// it was opened with took 3.7 MB and found 93, 105 and 86; the floors are what
-// is left of that in a file the repository accepts (1 MB at most).
+// Two exams nobody had seen when the program was first held against them. One AI
+// made up what people said in passing and how they would ask for it months
+// later; another, seeing only the questions, typed what it would type. Both
+// were kept from the program and from each other. In other_words.jsonl the
+// questions avoid every word that was said: by the words alone 45, 57 and 2 of
+// 120 are found. In asked_naturally.jsonl people ask as they would: 127, 133
+// and 134 of 150. Now that they have been seen they only guard against losing
+// ground: raise a floor when a number rises, never lower one.
 func TestOtherWordsExam(t *testing.T) {
-	f, err := os.Open(filepath.Join("testdata", "other_words.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
 	type item struct{ ID, Said, Question, One, Short string }
-	var items []item
-	var rows []record
-	for sc := bufio.NewScanner(f); sc.Scan(); {
-		var it item
-		if err := json.Unmarshal(sc.Bytes(), &it); err != nil {
+	type floor struct{ found, first3 int }
+	for file, floors := range map[string][3]floor{
+		"other_words.jsonl":     {{92, 89}, {110, 101}, {106, 79}},
+		"asked_naturally.jsonl": {{142, 141}, {148, 146}, {149, 144}},
+	} {
+		f, err := os.Open(filepath.Join("testdata", file))
+		if err != nil {
 			t.Fatal(err)
 		}
-		items = append(items, it)
-		rows = append(rows, makeRecord("text", zeroSHA, it.ID, "note", it.Said))
-	}
-	dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{5}
-	if _, _, _, err := ingestRecordsToDir(dir, key, rows, 1000); err != nil {
-		t.Fatal(err)
-	}
-	for _, arm := range []struct {
-		name          string
-		typed         func(item) string
-		found, first3 int // floors: raise them when a number rises, never lower one
-	}{
-		{"one word", func(it item) string { return it.One }, 87, 84},
-		{"a few words", func(it item) string { return it.Short }, 103, 94},
-		{"the whole question", func(it item) string { return it.Question }, 81, 68},
-	} {
-		found, first3 := 0, 0
-		for _, it := range items {
-			res, err := searchVaultContext(dir, key, searchOpts{Query: arm.typed(it), ForPage: true})
-			if err != nil {
+		defer f.Close()
+		var items []item
+		var rows []record
+		for sc := bufio.NewScanner(f); sc.Scan(); {
+			var it item
+			if err := json.Unmarshal(sc.Bytes(), &it); err != nil {
 				t.Fatal(err)
 			}
-			at := slices.IndexFunc(append(slices.Clone(res.Matches), res.Near...), func(m vaultSearchItem) bool { return m.Text == it.Said })
-			if at >= 0 {
-				found++
-			}
-			if at >= 0 && at < 3 {
-				first3++
-			}
+			items = append(items, it)
+			rows = append(rows, makeRecord("text", zeroSHA, it.ID, "note", it.Said))
 		}
-		t.Logf("%s: found %d of %d, %d in the first three", arm.name, found, len(items), first3)
-		if found < arm.found || first3 < arm.first3 {
-			t.Errorf("%s: below the floor of %d and %d", arm.name, arm.found, arm.first3)
+		dir, key := filepath.Join(t.TempDir(), "vault"), [32]byte{5}
+		if _, _, _, err := ingestRecordsToDir(dir, key, rows, 1000); err != nil {
+			t.Fatal(err)
+		}
+		for arm, typed := range []func(item) (string, string){
+			func(it item) (string, string) { return "one word", it.One },
+			func(it item) (string, string) { return "a few words", it.Short },
+			func(it item) (string, string) { return "the whole question", it.Question },
+		} {
+			found, first3, name := 0, 0, ""
+			for _, it := range items {
+				var q string
+				name, q = typed(it)
+				res, err := searchVaultContext(dir, key, searchOpts{Query: q, ForPage: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				at := slices.IndexFunc(append(slices.Clone(res.Matches), res.Near...), func(m vaultSearchItem) bool { return m.Text == it.Said })
+				if at >= 0 {
+					found++
+				}
+				if at >= 0 && at < 3 {
+					first3++
+				}
+			}
+			t.Logf("%s, %s: found %d of %d, %d in the first three", file, name, found, len(items), first3)
+			if found < floors[arm].found || first3 < floors[arm].first3 {
+				t.Errorf("%s, %s: below the floor of %d and %d", file, name, floors[arm].found, floors[arm].first3)
+			}
 		}
 	}
 }
@@ -74,12 +78,12 @@ func TestWordsThatMeanNearlyTheSame(t *testing.T) {
 		t.Fatal("word_vectors.bin cannot be read")
 	}
 	near := func(a, b string) float64 {
-		x, ok1 := s.query(a)
-		y, ok2 := s.query(b)
-		if !ok1 || !ok2 {
+		_, x, ok1 := s.query(a)
+		_, y, ok2 := s.query(b)
+		if !ok1 || !ok2 || len(x) != 1 || len(y) != 1 {
 			t.Fatalf("%s, %s: not known", a, b)
 		}
-		return x.near(y)
+		return s.between(x[0], y[0])
 	}
 	for _, p := range [][3]string{{"芫荽", "香菜", "保险"}, {"善款", "捐款", "跑步"}, {"住处", "住所", "手机"}, {"着装", "衣服", "医院"}, {"月租", "包月", "孩子"}} {
 		if a, b := near(p[0], p[1]), near(p[0], p[2]); a < 0.4 || a < b+0.3 {
@@ -88,7 +92,7 @@ func TestWordsThatMeanNearlyTheSame(t *testing.T) {
 	}
 	// Nothing in it that a sentence could be about: no guess.
 	for _, q := range []string{"", "hello world", "？？？"} {
-		if _, ok := s.query(q); ok {
+		if _, _, ok := s.query(q); ok {
 			t.Errorf("%q was given a meaning", q)
 		}
 	}

@@ -22,6 +22,7 @@ help:
 	@echo "  make land TASK=A1      MAINTAINER ONLY, run in the main folder: verify ../xyz-wt-A1, merge feat/A1 into local main, mark A1 done (never pushes; see docs/MERGE.md)"
 	@echo "  make onboard           Live AST-computed repo health & open tasks"
 	@echo "  make gate              Fast fail-closed check (0 deps, 0 leaks, 0 warnings, valid JSON)"
+	@echo "  make readings          Recompute every search score in docs/LADDER.md (a few seconds)"
 	@echo "  make install-hooks     Install local pre-commit safety net"
 
 next: build
@@ -92,6 +93,9 @@ worktree:
 
 clean:
 	go clean ./...
+
+readings:
+	@go test -count=1 -v -run '^(TestRecallExam.*|TestOtherWordsExam)$$' ./cmd/xyz-memory | grep -E 'found|current answer|what counts now|^(ok|FAIL|---)'
 
 test:
 	go vet ./...

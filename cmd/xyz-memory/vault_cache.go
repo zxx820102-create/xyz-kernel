@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 type volCacheKey struct {
@@ -46,6 +47,7 @@ type vaultSnapshot struct {
 	// seq is the inverse. Old and new volumes alike have this order.
 	order []string
 	seq   map[string]int
+	times map[string]time.Time // see timeOf; zero: not known
 	// updatedBy maps the short ID of a replaced entry to the update that
 	// replaced it last, see updates.go.
 	updatedBy map[string]string
@@ -55,7 +57,11 @@ type vaultSnapshot struct {
 	twinOf  map[string]string
 	twins   map[string]record
 	firstOf map[messageKey]string
-	sense   *senseCache // what each sentence is about, worked out when first needed
+	// sense is what each sentence is about, about what they are like together;
+	// both are worked out when first needed, see word_sense.go.
+	sense     *senseCache
+	aboutOnce sync.Once
+	about     *senseIndex
 }
 
 type vaultCache struct {
@@ -204,6 +210,11 @@ func buildVaultSnapshot(vols []string, loaded map[string]cachedVol, forgotten *f
 		return nil, err
 	}
 	snap.index(merged, order, gone)
+	times := make(map[string]time.Time, len(snap.byID))
+	for id := range snap.byID {
+		times[id], _ = snap.timeOf(id)
+	}
+	snap.times = times
 	snap.noteGone(vols, loaded, gone)
 	snap.orderConversationsByTime()
 	snap.indexUpdates()

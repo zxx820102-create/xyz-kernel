@@ -70,6 +70,30 @@
 
 **底和槛是两回事。** 香农底是下限，只能逼近，永远到不了头，而且没有办法证明「已经最短了」。第 4 层是一道槛，过了就不一样：改错比出错快，记忆才会越积越准；慢，就越积越错，存得越多害处越大。**香农底管我们做得多省，这道槛管我们做得大不大得起来。所以先过槛，再贴底。**
 
+## 自己怎么越变越好
+
+一圈五步，每圈只修最窄的那一段：
+
+1. **量**：用考卷找出最窄处。凭感觉找，多半找错。
+2. **学**：看别人怎么解决同一件事：公开的项目、论文、数据。学的是办法，不是照搬；看清许可，写明是谁的。
+3. **考**：先在旧卷上练，再请互不通气的人出一份没人看过的新卷，只考一次。
+4. **留**：涨分、又没让别处变差的才留；其余扔掉，但记下来，免得后来的人再走一遍。
+5. **还**：考卷、办法、改正，放到别人拿得到的地方。
+
+**它能改自己，但不能改尺子。** 考卷、分数线、文件大小、权限、什么算好，由人定；写的人不验收自己；每一步都退得回去。少了这几条，「自己变好」就会变成「自己说自己好」。
+
+已经走过的几圈（重算：`make readings`）：
+
+| 想修的 | 向谁学 | 考下来 | 留没留 |
+|---|---|---|---|
+| 换了说法就找不到 | 没看过考题的人写的日常词表 | 只打一个词，70 件里 27 → 44 | 留 |
+| 同上 | ConceptNet Numberbatch 词向量 | 120 件里 68 → 93，但文件 3.7 MB，超了 1 MB 的规矩 | 压到 1 MB 以内再留，剩 87 |
+| 同上 | wordfreq 的口语词频，用来挑词 | 没有更好 | 扔 |
+| 整句问找不准 | 让「意思最像的」排最前 | 考卷上涨了，真实库里第一条就对的从 19 题掉到 1 题 | 扔 |
+| 同上 | 倒数名次相加（Cormack 等，2009）；去掉所有句子共有的成分（Arora 等，2017）；逐词对照（ColBERT 的思路） | 一个字节没加：87 → 92、103 → 110、81 → 106。另出的新卷上 24 个数全涨，三万条时还快了四倍 | 留 |
+
+**第 5 步「还」，到现在是零。** 两份考卷在 `cmd/xyz-memory/testdata/`，全是编的，谁都能拿去考自己的搜索；合进主线、发布出去，才算真的还了。
+
 ## 眼下只做一级
 
 现在在 0.8 到 0.9 之间。要上 0.9，只看一个读数：**本人这一周还有几件事要重讲。** 每多讲一次，就记下是「没存下、没找到、还是给了旧的」，修那一处，用同一份考卷再考，涨分才算修好。
@@ -78,4 +102,4 @@
 
 ---
 
-**English summary.** Each stage adds one thing that was not possible before and has a reading an outsider can check; without the reading we are not there, and we do not build the next stage first. 0.x: one person's words are kept, found, corrected and forgotten on demand. 1.x: strangers come back on day 7. 2.x: any AI picks up where another left off. 3.x–4.x: between two people, then within a group. 5.x–6.x: one handover in one profession, then between organisations. 7.x–8.x: every conclusion says who said it, what would refute it and what it replaced, and corrections travel. 9.x: it runs without us. 10 and beyond is a direction: a public convention, files that outlive software, and in the end a habit like writing. Four things never change: it belongs to the person, it can be corrected, it can be undone and forgotten, and the core keeps getting smaller. Today we are between 0.8 and 0.9.
+**English summary.** Each stage adds one thing that was not possible before and has a reading an outsider can check; without the reading we are not there, and we do not build the next stage first. 0.x: one person's words are kept, found, corrected and forgotten on demand. 1.x: strangers come back on day 7. 2.x: any AI picks up where another left off. 3.x–4.x: between two people, then within a group. 5.x–6.x: one handover in one profession, then between organisations. 7.x–8.x: every conclusion says who said it, what would refute it and what it replaced, and corrections travel. 9.x: it runs without us. 10 and beyond is a direction: a public convention, files that outlive software, and in the end a habit like writing. It gets better in laps: measure the narrowest part, learn how others solve it, hold it against an exam nobody has seen, keep only what gains, give it back. It may change itself but never the ruler it is measured with; giving back stands at zero so far. Four things never change: it belongs to the person, it can be corrected, it can be undone and forgotten, and the core keeps getting smaller. Today we are between 0.8 and 0.9.

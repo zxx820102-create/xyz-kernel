@@ -221,7 +221,7 @@ func TestRecallExamWithOneWordOnThePage(t *testing.T) {
 		}
 	}
 	t.Logf("one word on the page: found %d of 70, %d in the first three; the words alone %d", found, first3, wordsOnly)
-	if found < 55 || first3 < 51 {
+	if found < 60 || first3 < 51 {
 		t.Error("below the floor")
 	}
 }

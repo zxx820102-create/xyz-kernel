@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	_ "embed"
 	"math"
 	"slices"
@@ -22,7 +23,9 @@ const (
 	nearMost = 5    // entries offered for other words
 	nearWhen = 10   // with this many matches there is enough to look at
 	nearAsk  = 8    // characters from which on it is a question, not a word to look for
-	nearAll  = 0.99 // from here on the best match holds every word asked for
+	nearSure = 0.99 // from here on the best match holds every word asked for
+	nearAll  = 50   // entries of a list that holds both kinds
+	fuseFrom = 5    // the smaller, the more a first place counts
 	nearHalf = 0.5  // a best match that holds less than this of a question was met by chance
 )
 
@@ -123,9 +126,8 @@ func (s *vaultSnapshot) near(q string, shown []string, fits func(id string) bool
 }
 
 // addNear offers entries that say it in other words: after the matches when
-// there are few, and in turn with them when a whole question met its matches
-// only by a word or two. In turn, not before them: in a real vault the first
-// match is the right one more often than not.
+// there are few, and in one list with them when a whole question met its matches
+// only by a word or two.
 func (o searchOpts) addNear(snap *vaultSnapshot, res *vaultSearchResult, ids []string, q string, qToks map[string]bool) {
 	held := 0.0
 	for i, id := range ids[:min(len(ids), 2)] {
@@ -133,32 +135,59 @@ func (o searchOpts) addNear(snap *vaultSnapshot, res *vaultSearchResult, ids []s
 			held = max(held, snap.covered(id, q, qToks))
 		}
 	}
-	res.Sure = held > nearAll
+	res.Sure = held > nearSure
 	chance := len(ids) > 0 && utf8.RuneCountInString(q) >= nearAsk && held < nearHalf
 	if !chance && len(ids) >= nearWhen {
 		return
 	}
+	skip := ids
+	if chance {
+		skip = nil
+	}
+	listed, alike, by := o.otherWords(snap, skip)
 	if !chance {
-		res.Near = o.nearItems(snap, ids)
+		for _, id := range snap.withCurrent(cut(fuse(listed, alike), nearMost), nearMost+2) {
+			if !slices.Contains(ids, id) {
+				res.Near = append(res.Near, o.nearItem(snap, id, by[id]))
+			}
+		}
 		return
 	}
-	near := o.nearItems(snap, nil)
-	if len(near) == 0 {
+	if len(listed)+len(alike) == 0 {
 		return
 	}
-	item, order := map[string]vaultSearchItem{}, [2][]string{}
-	for i, list := range [][]vaultSearchItem{near, res.Matches} { // a match keeps its own marks
-		for _, m := range list {
-			item[m.ID] = m
-			order[i] = append(order[i], m.ID)
+	item := map[string]vaultSearchItem{} // a match keeps its own marks
+	for _, m := range res.Matches {
+		item[m.ID] = m
+	}
+	res.Matches, res.Mixed = nil, true
+	for _, id := range snap.withCurrent(cut(fuse(ids, listed, alike), nearAll), nearAll) {
+		m, ok := item[id]
+		if !ok {
+			m = o.nearItem(snap, id, by[id])
+		}
+		res.Matches = append(res.Matches, m)
+	}
+}
+
+// fuse makes one list of several: an entry counts for its place in each, the
+// first places most (reciprocal rank fusion, by Cormack and others). The scores
+// themselves cannot be compared with each other; the places can.
+func fuse(lists ...[]string) (out []string) {
+	score := map[string]float64{}
+	for _, list := range lists {
+		for i, id := range list {
+			if score[id] == 0 {
+				out = append(out, id)
+			}
+			score[id] += 1 / float64(fuseFrom+i)
 		}
 	}
-	both := []vaultSearchItem{}
-	for _, id := range takeTurns(order[1], order[0], len(item)) {
-		both = append(both, item[id])
-	}
-	res.Matches, res.Mixed = both, true
+	slices.SortStableFunc(out, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
+	return out
 }
+
+func cut(ids []string, n int) []string { return ids[:min(len(ids), n)] }
 
 // covered is how much of the question the entry holds, its rare words counting most.
 func (s *vaultSnapshot) covered(id, q string, qToks map[string]bool) float64 {
@@ -179,39 +208,22 @@ func (s *vaultSnapshot) covered(id, q string, qToks map[string]bool) float64 {
 	return held / all
 }
 
-// nearItems keeps to the source and dates the person picked, and like every
-// list shows what counts now before what it replaced.
-func (o searchOpts) nearItems(snap *vaultSnapshot, shown []string) (items []vaultSearchItem) {
+// otherWords finds what says it in other words, by the list and by the
+// vectors. Both keep to the source and the dates the person picked.
+func (o searchOpts) otherWords(snap *vaultSnapshot, skip []string) (listed, alike []string, by map[string][]string) {
 	sf := strings.TrimSpace(o.Source)
 	fits := func(id string) bool {
 		in, dated := o.inWindow(snap, id)
 		return (sf == "" || snap.byID[id]["source"] == sf) && (!o.windowed() || (in && dated))
 	}
-	listed, by := snap.near(o.Query, shown, fits)
-	alike := snap.alike(o.Query, func(id string) bool { return slices.Contains(shown, id) || !fits(id) })
-	for _, id := range snap.withCurrent(takeTurns(listed, alike, nearMost), nearMost+2) {
-		if slices.Contains(shown, id) {
-			continue
-		}
-		words := by[id]
-		if s := senses(); len(words) == 0 && s != nil {
-			words = s.reasons(o.Query, snap.byID[id]["text"])
-		}
-		items = append(items, o.item(snap, id, strings.Join(words, " ")))
-	}
-	return items
+	listed, by = snap.near(o.Query, skip, fits)
+	return listed, snap.alike(o.Query, func(id string) bool { return slices.Contains(skip, id) || !fits(id) }), by
 }
 
-// takeTurns gives the first n of two lists, one from each in turn. The list
-// people wrote and the one computed from texts find different things, and
-// neither knows better which is right.
-func takeTurns(a, b []string, n int) (out []string) {
-	for i := 0; len(out) < n && (i < len(a) || i < len(b)); i++ {
-		for _, list := range [][]string{a, b} {
-			if i < len(list) && len(out) < n && !slices.Contains(out, list[i]) {
-				out = append(out, list[i])
-			}
-		}
+// nearItem marks the words it was found by.
+func (o searchOpts) nearItem(snap *vaultSnapshot, id string, words []string) vaultSearchItem {
+	if s := senses(); len(words) == 0 && s != nil {
+		words = s.reasons(o.Query, snap.byID[id]["text"])
 	}
-	return out
+	return o.item(snap, id, strings.Join(words, " "))
 }

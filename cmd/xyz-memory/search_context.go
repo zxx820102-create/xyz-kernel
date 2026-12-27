@@ -30,6 +30,9 @@ func volumeTime(base string) (time.Time, bool) {
 // timeOf is the time the record was written when it says so, else the sealing
 // time of the volume that holds id, if its name has one.
 func (s *vaultSnapshot) timeOf(id string) (time.Time, bool) {
+	if at, ok := s.times[id]; ok { // sorting a big vault asks for this many thousand times
+		return at, !at.IsZero()
+	}
 	if t, err := time.Parse(timeLayout, s.byID[id]["time"]); err == nil {
 		return t, true
 	}

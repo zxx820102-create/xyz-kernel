@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 )
 
 // word_vectors.bin places the common Chinese words in a space where words that
@@ -25,7 +26,8 @@ var wordVectorsFile []byte
 
 const (
 	senseMagic  = "XYZWV2\n"
-	senseClose  = 0.30 // below this two sentences have nothing to do with each other
+	senseClose  = 0.20 // below this a sentence has nothing to do with what is asked
+	askedWords  = 40   // of a question; a page pasted into the box is not read to its end
 	senseMark   = 0.45 // from here on a word is shown as the reason
 	senseWord   = 4    // characters of the longest word
 	sentencesOf = 60   // of one entry; the rest of a very long one is not looked at
@@ -39,7 +41,7 @@ type wordSense struct {
 	pieces  int
 	words   []string // the rare ones last
 	rare    []byte   // uint16 each: the word it stands for
-	index   map[string]int
+	index   map[string]uint16
 	shared  []byte    // pieces * 256 * 4 int8
 	says    []byte    // how much a word says: 吉他 much, 现在 little
 	which   []byte    // pieces bytes per word
@@ -58,10 +60,10 @@ func readWordVectors(b []byte) *wordSense {
 	n, pieces := int(binary.LittleEndian.Uint32(b)), int(binary.LittleEndian.Uint32(b[4:]))
 	rare := int(binary.LittleEndian.Uint32(b[8:]))
 	b = b[12:]
-	if n <= 0 || pieces <= 0 || pieces > 256 || rare < 0 || rare > len(b)/2 || len(b) < pieces*senseShared*senseWide || len(b)/(1+pieces) < n {
+	if n <= 0 || pieces <= 0 || pieces > 256 || rare < 0 || rare > len(b)/2 || n+rare > 1<<16 || len(b) < pieces*senseShared*senseWide || len(b)/(1+pieces) < n {
 		return nil
 	}
-	s := &wordSense{pieces: pieces, index: make(map[string]int, n+rare), inverse: make([]float32, n)}
+	s := &wordSense{pieces: pieces, index: make(map[string]uint16, n+rare), inverse: make([]float32, n)}
 	for _, part := range []struct {
 		to   *[]byte
 		size int
@@ -86,7 +88,7 @@ func readWordVectors(b []byte) *wordSense {
 	}
 	v := make([]float32, s.dims())
 	for i, w := range s.words {
-		s.index[w] = i
+		s.index[w] = uint16(i)
 		if i >= n {
 			continue
 		}
@@ -109,11 +111,11 @@ func length(v []float32) float64 {
 }
 
 // common is the word whose vector is used for word, and how much word says.
-func (s *wordSense) common(word int) (int, float32) {
-	if n := len(s.says); word >= n {
-		return int(binary.LittleEndian.Uint16(s.rare[2*(word-n):])), 255
+func (s *wordSense) common(word uint16) (int, float32) {
+	if n := len(s.says); int(word) >= n {
+		return int(binary.LittleEndian.Uint16(s.rare[2*(int(word)-n):])), 255
 	}
-	return word, float32(s.says[word])
+	return int(word), float32(s.says[word])
 }
 
 func (s *wordSense) addTo(v []float32, word int, weight float32) {
@@ -127,7 +129,7 @@ func (s *wordSense) addTo(v []float32, word int, weight float32) {
 }
 
 // cut splits the Han part of a text into known words, longest first.
-func (s *wordSense) cut(text string) (words []int) {
+func (s *wordSense) cut(text string) (words []uint16) {
 	r := []rune(text)
 	for i := 0; i < len(r); {
 		step := 1
@@ -148,7 +150,7 @@ func (s *wordSense) cut(text string) (words []int) {
 // much it says, at length one. Kept in a byte per number, for big vaults.
 type senseVec []int8
 
-func (s *wordSense) of(words []int) (senseVec, bool) {
+func (s *wordSense) of(words []uint16) (senseVec, bool) {
 	v := make([]float32, s.dims())
 	for _, w := range words {
 		word, says := s.common(w)
@@ -165,12 +167,10 @@ func (s *wordSense) of(words []int) (senseVec, bool) {
 	return out, true
 }
 
-func (a senseVec) near(b senseVec) float64 {
-	sum := 0
-	for i, x := range a {
-		sum += int(x) * int(b[i])
-	}
-	return float64(sum) / (127 * 127)
+// aboutOne is a sentence, taken apart once: its words, and what it is about.
+type aboutOne struct {
+	vec   senseVec
+	words []uint16
 }
 
 // senseCache keeps the sentences of a vault from one snapshot to the next, so
@@ -178,23 +178,25 @@ func (a senseVec) near(b senseVec) float64 {
 // only and gone with the program.
 type senseCache struct {
 	mu      sync.Mutex
-	entries map[string][]senseVec
+	entries map[string][]aboutOne
 }
 
-func (c *senseCache) of(s *wordSense, order []string, byID map[string]record) [][]senseVec {
+func (c *senseCache) of(s *wordSense, order []string, byID map[string]record) [][]aboutOne {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	next, out := make(map[string][]senseVec, len(order)), make([][]senseVec, len(order))
+	next, out := make(map[string][]aboutOne, len(order)), make([][]aboutOne, len(order))
 	for i, id := range order {
-		vecs, ok := c.entries[id]
+		list, ok := c.entries[id]
 		if !ok {
 			for _, sentence := range sentencesIn(byID[id]["text"]) {
-				if v, ok := s.of(s.cut(sentence)); ok {
-					vecs = append(vecs, v)
+				if words := s.cut(sentence); len(words) > 0 {
+					if v, ok := s.of(words); ok {
+						list = append(list, aboutOne{v, words})
+					}
 				}
 			}
 		}
-		next[id], out[i] = vecs, vecs
+		next[id], out[i] = list, list
 	}
 	c.entries = next // what was forgotten is not carried on
 	return out
@@ -205,21 +207,150 @@ func sentencesIn(text string) []string {
 	return parts[:min(len(parts), sentencesOf)]
 }
 
+// senseIndex is what one vault as a whole is like: the middle of all its
+// sentences, which tells nothing about any of them, and how common each word is.
+type senseIndex struct {
+	entries [][]aboutOne // in vault order
+	middle  []float64
+	off     [][]float64 // how far each sentence is from the middle
+	count   int
+	in      map[uint16]int // sentences a word is in
+}
+
+func (s *vaultSnapshot) aboutAll(sense *wordSense) *senseIndex {
+	s.aboutOnce.Do(func() {
+		x := &senseIndex{entries: s.sense.of(sense, s.order, s.byID), middle: make([]float64, sense.dims()), in: map[uint16]int{}}
+		for _, list := range x.entries {
+			for _, one := range list {
+				x.count++
+				for i, v := range one.vec {
+					x.middle[i] += float64(v) / 127
+				}
+				for i, w := range one.words {
+					if !slices.Contains(one.words[:i], w) {
+						x.in[w]++
+					}
+				}
+			}
+		}
+		for i := range x.middle {
+			x.middle[i] /= float64(max(x.count, 1))
+		}
+		x.off = make([][]float64, len(x.entries))
+		for i, list := range x.entries {
+			x.off[i] = make([]float64, len(list))
+			for j, one := range list {
+				sum := 0.0
+				for k, v := range one.vec {
+					d := float64(v)/127 - x.middle[k]
+					sum += d * d
+				}
+				x.off[i][j] = max(math.Sqrt(sum), 1e-6)
+			}
+		}
+		s.about = x
+	})
+	return s.about
+}
+
+// askedFor is a question, ready to be held against every sentence.
+type askedFor struct {
+	sense  *wordSense
+	dir    []float64 // from the middle of the vault towards what is asked
+	shift  float64
+	words  []uint16
+	weight []float64
+	close  []map[uint16]float64 // for each word, how near the words met so far are
+	all    float64
+}
+
+func (x *senseIndex) ask(s *wordSense, q string) (*askedFor, bool) {
+	v, words, ok := s.query(q)
+	if !ok {
+		return nil, false
+	}
+	a := &askedFor{sense: s, dir: make([]float64, len(v))}
+	sum := 0.0
+	for i := range v {
+		a.dir[i] = float64(v[i])/127 - x.middle[i]
+		sum += a.dir[i] * a.dir[i]
+	}
+	n := max(math.Sqrt(sum), 1e-6)
+	for i := range a.dir {
+		a.dir[i] /= n
+		a.shift += a.dir[i] * x.middle[i]
+	}
+	for i, w := range words {
+		if slices.Contains(words[:i], w) || len(a.words) == askedWords {
+			continue
+		}
+		_, says := s.common(w)
+		weight := float64(says) * math.Log(1+float64(x.count)/float64(1+x.in[w]))
+		if utf8.RuneCountInString(s.words[w]) == 1 {
+			weight /= 2
+		}
+		a.words, a.weight, a.close = append(a.words, w), append(a.weight, weight), append(a.close, map[uint16]float64{})
+		a.all += weight
+	}
+	return a, a.all > 0
+}
+
+// near is half what the sentence is about as a whole, half how well each word
+// asked for is met by the word in it that comes nearest.
+func (a *askedFor) near(one aboutOne, off float64) float64 {
+	whole := -a.shift
+	for i, v := range one.vec {
+		whole += a.dir[i] * float64(v) / 127
+	}
+	met := 0.0
+	for i, w := range a.words {
+		best := 0.0
+		for _, o := range one.words {
+			c, ok := a.close[i][o]
+			if !ok {
+				c = a.sense.between(w, o)
+				a.close[i][o] = c
+			}
+			best = max(best, c)
+		}
+		met += a.weight[i] * best
+	}
+	return (whole/off + met/a.all) / 2
+}
+
+// between is how near two words are, from -1 to 1.
+func (s *wordSense) between(a, b uint16) float64 {
+	if a == b {
+		return 1
+	}
+	x, y := make([]float32, s.dims()), make([]float32, s.dims())
+	ca, _ := s.common(a)
+	cb, _ := s.common(b)
+	s.addTo(x, ca, 1)
+	s.addTo(y, cb, 1)
+	sum := 0.0
+	for i := range x {
+		sum += float64(x[i]) * float64(y[i])
+	}
+	return sum
+}
+
 // alike ranks the entries by how near their nearest sentence is to q.
 func (s *vaultSnapshot) alike(q string, skip func(id string) bool) (ids []string) {
 	sense := senses()
 	if sense == nil || s.sense == nil {
 		return nil
 	}
-	want, ok := sense.query(q)
+	all := s.aboutAll(sense)
+	want, ok := all.ask(sense, q)
 	if !ok {
 		return nil
 	}
 	score := map[string]float64{}
-	for i, vecs := range s.sense.of(sense, s.order, s.byID) {
+	for i, list := range all.entries {
 		best := 0.0
-		for _, v := range vecs {
-			best = max(best, want.near(v))
+		for j, one := range list {
+			best = max(best, want.near(one, all.off[i][j]))
 		}
 		if id := s.order[i]; best >= senseClose && !skip(id) {
 			score[id] = best
@@ -235,24 +366,22 @@ func (s *vaultSnapshot) alike(q string, skip func(id string) bool) (ids []string
 	return ids
 }
 
-func (s *wordSense) query(q string) (senseVec, bool) {
+func (s *wordSense) query(q string) (senseVec, []uint16, bool) {
 	words := s.cut(topicOf(q))
 	if len(words) == 0 {
 		words = s.cut(q)
 	}
-	return s.of(words)
+	v, ok := s.of(words)
+	return v, words, ok
 }
 
 // reasons are the words of text that are nearest to a word of q, to be marked.
 func (s *wordSense) reasons(q, text string) (out []string) {
 	asked := s.cut(topicOf(q))
 	for _, w := range s.cut(text) {
-		v, _ := s.of([]int{w})
-		if len([]rune(s.words[w])) > 1 && !slices.Contains(out, s.words[w]) && slices.ContainsFunc(asked, func(a int) bool {
-			u, ok := s.of([]int{a})
-			return ok && v != nil && u.near(v) >= senseMark
-		}) {
-			out = append(out, s.words[w])
+		word := s.words[w]
+		if utf8.RuneCountInString(word) > 1 && !slices.Contains(out, word) && slices.ContainsFunc(asked, func(a uint16) bool { return s.between(a, w) >= senseMark }) {
+			out = append(out, word)
 		}
 	}
 	return out
